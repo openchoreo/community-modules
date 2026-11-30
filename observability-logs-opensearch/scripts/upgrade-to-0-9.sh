@@ -38,7 +38,7 @@ trap cleanup EXIT
 
 step "Port-forwarding $OS_SERVICE -> localhost:$LOCAL_PORT"
 # The port-forward takes seconds to fail on a taken port, so the probe below would reach that listener first.
-if curl -sS -k "https://localhost:$LOCAL_PORT" >/dev/null 2>&1; then
+if curl -sS -k --connect-timeout 2 --max-time 5 "https://localhost:$LOCAL_PORT" >/dev/null 2>&1; then
   fail "localhost:$LOCAL_PORT is already in use; set LOCAL_PORT to a free port"
   exit 1
 fi
@@ -52,7 +52,7 @@ for _ in $(seq 1 30); do
     fail "port-forward exited; is localhost:$LOCAL_PORT already in use? set LOCAL_PORT to a free port"
     exit 1
   fi
-  if curl -sS -k "https://localhost:$LOCAL_PORT" >/dev/null 2>&1; then PF_READY=1; break; fi
+  if curl -sS -k --connect-timeout 2 --max-time 5 "https://localhost:$LOCAL_PORT" >/dev/null 2>&1; then PF_READY=1; break; fi
   sleep 1
 done
 [ "$PF_READY" -eq 1 ] || { fail "port-forward to $OS_SERVICE never became ready"; exit 1; }
@@ -61,7 +61,8 @@ ok "tunnel ready (pid $PF_PID)"
 OS_USER=$(kubectl get secret -n "$NS" "$OS_SECRET" -o jsonpath='{.data.username}' | base64 -d)
 OS_PASS=$(kubectl get secret -n "$NS" "$OS_SECRET" -o jsonpath='{.data.password}' | base64 -d)
 BASE="https://localhost:$LOCAL_PORT"
-OS() { curl -sS -k -u "$OS_USER:$OS_PASS" -H 'Content-Type: application/json' "$@"; }
+# Bounded so a stalled OpenSearch fails the script instead of hanging it; a mapping update can take a while.
+OS() { curl -sS -k --connect-timeout 10 --max-time 300 -u "$OS_USER:$OS_PASS" -H 'Content-Type: application/json' "$@"; }
 
 expect_ack() {
   local what="$1" resp="$2"

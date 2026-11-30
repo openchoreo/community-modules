@@ -96,16 +96,9 @@ func (h *MetricsHandler) QueryMetrics(ctx context.Context, request gen.QueryMetr
 		return badRequestMetrics("searchScope.namespace is required"), nil
 	}
 
-	step := defaultMetricsStep
-	if request.Body.Step != nil && *request.Body.Step != "" {
-		parsed, err := time.ParseDuration(*request.Body.Step)
-		if err != nil {
-			return badRequestMetrics(fmt.Sprintf("invalid step format: %s", *request.Body.Step)), nil
-		}
-		if parsed <= 0 {
-			return badRequestMetrics("step must be greater than 0"), nil
-		}
-		step = parsed
+	step, msg := parseStep(request.Body.Step)
+	if msg != "" {
+		return badRequestMetrics(msg), nil
 	}
 
 	componentUID := derefString(scope.ComponentUid)
@@ -132,7 +125,7 @@ func (h *MetricsHandler) QueryMetrics(ctx context.Context, request gen.QueryMetr
 	var err error
 	switch request.Body.Metric {
 	case gen.MetricsQueryRequestMetricResource:
-		resp, err = h.queryResourceMetrics(ctx, labelFilter, sumByClause, groupLeftClause, startTime, endTime, step)
+		resp, err = h.queryComponentResourceMetrics(ctx, labelFilter, sumByClause, groupLeftClause, startTime, endTime, step)
 	case gen.MetricsQueryRequestMetricHttp:
 		resp, err = h.queryHTTPMetrics(ctx, labelFilter, sumByClause, groupLeftClause, startTime, endTime, step)
 	default:
@@ -145,12 +138,46 @@ func (h *MetricsHandler) QueryMetrics(ctx context.Context, request gen.QueryMetr
 	return resp, err
 }
 
-func (h *MetricsHandler) queryResourceMetrics(
+// parseStep returns a query's step, defaultMetricsStep when it is unset, or why it is invalid.
+func parseStep(step *string) (time.Duration, string) {
+	if step == nil || *step == "" {
+		return defaultMetricsStep, ""
+	}
+	parsed, err := time.ParseDuration(*step)
+	if err != nil {
+		return 0, fmt.Sprintf("invalid step format: %s", *step)
+	}
+	if parsed <= 0 {
+		return 0, "step must be greater than 0"
+	}
+	return parsed, ""
+}
+
+func (h *MetricsHandler) queryComponentResourceMetrics(
 	ctx context.Context,
 	labelFilter, sumByClause, groupLeftClause string,
 	startTime, endTime time.Time,
 	step time.Duration,
 ) (gen.QueryMetricsResponseObject, error) {
+	result, err := h.resourceMetricsSeries(ctx, labelFilter, sumByClause, groupLeftClause, startTime, endTime, step)
+	if err != nil {
+		return serverErrorMetrics(err.Error()), nil
+	}
+
+	var response gen.MetricsQueryResponse
+	if err := response.FromResourceMetricsTimeSeries(result); err != nil {
+		return serverErrorMetrics(fmt.Sprintf("failed to build response: %v", err)), nil
+	}
+	return metricsQueryOKResponse{MetricsQueryResponse: response}, nil
+}
+
+// resourceMetricsSeries runs the CPU and memory queries over the pods labelFilter selects.
+func (h *MetricsHandler) resourceMetricsSeries(
+	ctx context.Context,
+	labelFilter, sumByClause, groupLeftClause string,
+	startTime, endTime time.Time,
+	step time.Duration,
+) (gen.ResourceMetricsTimeSeries, error) {
 	result := gen.ResourceMetricsTimeSeries{}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -209,15 +236,7 @@ func (h *MetricsHandler) queryResourceMetrics(
 	}
 
 	wg.Wait()
-	if firstErr != nil {
-		return serverErrorMetrics(firstErr.Error()), nil
-	}
-
-	var response gen.MetricsQueryResponse
-	if err := response.FromResourceMetricsTimeSeries(result); err != nil {
-		return serverErrorMetrics(fmt.Sprintf("failed to build response: %v", err)), nil
-	}
-	return metricsQueryOKResponse{MetricsQueryResponse: response}, nil
+	return result, firstErr
 }
 
 func (h *MetricsHandler) queryHTTPMetrics(
@@ -1259,7 +1278,7 @@ func buildRuntimeTopologyEdges(
 			Id:       fmt.Sprintf("%s->%s", key.srcUID, key.dstUID),
 			Source:   source,
 			Target:   target,
-			Protocol: gen.RuntimeTopologyEdgeProtocolHttp,
+			Protocol: gen.RuntimeTopologyEdgeProtocol("http"), // the generated constant's name changes with enum collisions
 			Metrics: &gen.RuntimeTopologyMetrics{
 				RequestCount:             &requestCount,
 				UnsuccessfulRequestCount: &errorCount,

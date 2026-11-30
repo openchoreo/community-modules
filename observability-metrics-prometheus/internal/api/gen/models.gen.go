@@ -81,9 +81,14 @@ const (
 	MetricsQueryRequestMetricResource MetricsQueryRequestMetric = "resource"
 )
 
+// Defines values for ResourceMetricsQueryRequestMetric.
+const (
+	ResourceMetricsQueryRequestMetricResource ResourceMetricsQueryRequestMetric = "resource"
+)
+
 // Defines values for RuntimeTopologyEdgeProtocol.
 const (
-	RuntimeTopologyEdgeProtocolHttp RuntimeTopologyEdgeProtocol = "http"
+	Http RuntimeTopologyEdgeProtocol = "http"
 )
 
 // Defines values for RuntimeTopologyNodeComponentKind.
@@ -321,6 +326,27 @@ type MetricsTimeSeriesItem struct {
 	Value *float64 `json:"value,omitempty"`
 }
 
+// ResourceMetricsQueryRequest A metrics query over one OpenChoreo Resource. Only the CPU and memory query, metric resource, applies to Resources.
+type ResourceMetricsQueryRequest struct {
+	// EndTime The end time of the query
+	EndTime time.Time `json:"endTime"`
+
+	// Metric The type of query to execute
+	Metric ResourceMetricsQueryRequestMetric `json:"metric"`
+
+	// SearchScope One OpenChoreo Resource in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+	SearchScope ResourceSearchScope `json:"searchScope"`
+
+	// StartTime The start time of the query
+	StartTime time.Time `json:"startTime"`
+
+	// Step The step of the query to determine the number of points to return. E.g. 1m, 5m, 15m, 30m, 1h
+	Step *string `json:"step,omitempty"`
+}
+
+// ResourceMetricsQueryRequestMetric The type of query to execute
+type ResourceMetricsQueryRequestMetric string
+
 // ResourceMetricsTimeSeries defines model for ResourceMetricsTimeSeries.
 type ResourceMetricsTimeSeries struct {
 	CpuLimits            *[]MetricsTimeSeriesItem `json:"cpuLimits,omitempty"`
@@ -333,6 +359,19 @@ type ResourceMetricsTimeSeries struct {
 	MemoryUsage          *[]MetricsTimeSeriesItem `json:"memoryUsage,omitempty"`
 	NetworkReceiveBytes  *[]MetricsTimeSeriesItem `json:"networkReceiveBytes,omitempty"`
 	NetworkTransmitBytes *[]MetricsTimeSeriesItem `json:"networkTransmitBytes,omitempty"`
+}
+
+// ResourceSearchScope One OpenChoreo Resource in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+type ResourceSearchScope struct {
+	// EnvironmentUid The UID of the environment, matched on openchoreo.dev/environment-uid
+	EnvironmentUid string `json:"environmentUid"`
+	Namespace      string `json:"namespace"`
+
+	// ProjectUid The UID of the project that owns the Resource, matched on openchoreo.dev/project-uid
+	ProjectUid string `json:"projectUid"`
+
+	// ResourceUid The UID of the Resource, matched on openchoreo.dev/resource-uid
+	ResourceUid string `json:"resourceUid"`
 }
 
 // RuntimeTopologyEdge An observed traffic flow from a source node to a target node.
@@ -568,6 +607,9 @@ type HandleAlertWebhookJSONRequestBody = HandleAlertWebhookJSONBody
 
 // QueryRuntimeTopologyJSONRequestBody defines body for QueryRuntimeTopology for application/json ContentType.
 type QueryRuntimeTopologyJSONRequestBody = RuntimeTopologyRequest
+
+// QueryResourceMetricsJSONRequestBody defines body for QueryResourceMetrics for application/json ContentType.
+type QueryResourceMetricsJSONRequestBody = ResourceMetricsQueryRequest
 
 // AsResourceMetricsTimeSeries returns the union data inside the MetricsQueryResponse as a ResourceMetricsTimeSeries
 func (t MetricsQueryResponse) AsResourceMetricsTimeSeries() (ResourceMetricsTimeSeries, error) {

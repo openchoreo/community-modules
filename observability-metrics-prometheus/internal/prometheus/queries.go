@@ -17,6 +17,7 @@ const (
 	// LabelReleaseLineComponentUID is the component UID on a release line's pods, which don't
 	// carry LabelComponentUID.
 	LabelReleaseLineComponentUID = "openchoreo.dev/release-line-component-uid"
+	LabelResourceUID             = "openchoreo.dev/resource-uid"
 	LabelNamespace               = "openchoreo.dev/namespace"
 	LabelComponent               = "openchoreo.dev/component"
 	LabelProject                 = "openchoreo.dev/project"
@@ -133,6 +134,24 @@ func BuildGroupLeftClause(scopeLabels []string) string {
 		return "group_left"
 	}
 	return fmt.Sprintf("group_left (%s)", strings.Join(scopeLabels, ", "))
+}
+
+// BuildResourcePodLabels builds the kube_pod_labels selector of one Resource's pods in one environment.
+func BuildResourcePodLabels(namespace, resourceUID, projectUID, environmentUID string) string {
+	return podLabelsExpr([]string{fmt.Sprintf("%s=%q,%s=%q,%s=%q,%s=%q",
+		prometheusLabelName(LabelNamespace), namespace,
+		prometheusLabelName(LabelProjectUID), projectUID,
+		prometheusLabelName(LabelResourceUID), resourceUID,
+		prometheusLabelName(LabelEnvironmentUID), environmentUID)})
+}
+
+// ResourceScopeLabelNames returns the Prometheus label names a Resource's metrics are grouped by.
+func ResourceScopeLabelNames() []string {
+	return []string{
+		prometheusLabelName(LabelResourceUID),
+		prometheusLabelName(LabelProjectUID),
+		prometheusLabelName(LabelEnvironmentUID),
+	}
 }
 
 // BuildComponentPodLabels builds the kube_pod_labels selector of an alert rule's component and

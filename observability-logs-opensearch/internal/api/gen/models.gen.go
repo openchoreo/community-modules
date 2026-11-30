@@ -162,6 +162,26 @@ const (
 	PlatformLogsQueryRequestSortOrderDesc PlatformLogsQueryRequestSortOrder = "desc"
 )
 
+// Defines values for ResourceEventsQueryRequestSortOrder.
+const (
+	ResourceEventsQueryRequestSortOrderAsc  ResourceEventsQueryRequestSortOrder = "asc"
+	ResourceEventsQueryRequestSortOrderDesc ResourceEventsQueryRequestSortOrder = "desc"
+)
+
+// Defines values for ResourceLogsQueryRequestLogLevels.
+const (
+	DEBUG ResourceLogsQueryRequestLogLevels = "DEBUG"
+	ERROR ResourceLogsQueryRequestLogLevels = "ERROR"
+	INFO  ResourceLogsQueryRequestLogLevels = "INFO"
+	WARN  ResourceLogsQueryRequestLogLevels = "WARN"
+)
+
+// Defines values for ResourceLogsQueryRequestSortOrder.
+const (
+	ResourceLogsQueryRequestSortOrderAsc  ResourceLogsQueryRequestSortOrder = "asc"
+	ResourceLogsQueryRequestSortOrderDesc ResourceLogsQueryRequestSortOrder = "desc"
+)
+
 // AlertRuleRequest defines model for AlertRuleRequest.
 type AlertRuleRequest struct {
 	Condition struct {
@@ -891,6 +911,12 @@ type EventEntry struct {
 
 		// ProjectUid The OpenChoreo project UID the event is associated with
 		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+
+		// ResourceName The OpenChoreo Resource name the event is associated with. Set on resource-scoped queries.
+		ResourceName *string `json:"resourceName,omitempty"`
+
+		// ResourceUid The OpenChoreo Resource UID the event is associated with. Set on resource-scoped queries.
+		ResourceUid *string `json:"resourceUid,omitempty"`
 	} `json:"metadata,omitempty"`
 
 	// Reason The short, machine-readable reason for the event (e.g. SawCompletedJob)
@@ -1143,6 +1169,123 @@ type PlatformLogsResponse struct {
 	Total int `json:"total"`
 }
 
+// ResourceEventsQueryRequest defines model for ResourceEventsQueryRequest.
+type ResourceEventsQueryRequest struct {
+	// EndTime The end time of the query
+	EndTime time.Time `json:"endTime"`
+
+	// Limit The maximum number of items to return
+	Limit *int `json:"limit,omitempty"`
+
+	// SearchScope One Resource in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+	SearchScope ResourceSearchScope `json:"searchScope"`
+
+	// SortOrder The sort order of the query
+	SortOrder *ResourceEventsQueryRequestSortOrder `json:"sortOrder,omitempty"`
+
+	// StartTime The start time of the query
+	StartTime time.Time `json:"startTime"`
+}
+
+// ResourceEventsQueryRequestSortOrder The sort order of the query
+type ResourceEventsQueryRequestSortOrder string
+
+// ResourceLogEntry defines model for ResourceLogEntry.
+type ResourceLogEntry struct {
+	// Level The log level
+	Level *string `json:"level,omitempty"`
+
+	// Log The log message
+	Log string `json:"log"`
+
+	// Metadata The metadata of the log entry
+	Metadata *struct {
+		// ContainerName The container name that generated the log
+		ContainerName *string `json:"containerName,omitempty"`
+
+		// EnvironmentName The OpenChoreo environment name that generated the log
+		EnvironmentName *string `json:"environmentName,omitempty"`
+
+		// EnvironmentUid The OpenChoreo environment UID that generated the log
+		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
+
+		// NamespaceName The OpenChoreo namespace name that generated the log
+		NamespaceName *string `json:"namespaceName,omitempty"`
+
+		// PodName The Kubernetes pod name that generated the log
+		PodName *string `json:"podName,omitempty"`
+
+		// PodNamespace The namespace of the Kubernetes pod that generated the log
+		PodNamespace *string `json:"podNamespace,omitempty"`
+
+		// ProjectName The OpenChoreo project name that generated the log
+		ProjectName *string `json:"projectName,omitempty"`
+
+		// ProjectUid The OpenChoreo project UID that generated the log
+		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+
+		// ResourceName The OpenChoreo Resource name that generated the log, from the openchoreo.dev/resource label
+		ResourceName *string `json:"resourceName,omitempty"`
+
+		// ResourceUid The OpenChoreo Resource UID that generated the log, from the openchoreo.dev/resource-uid label
+		ResourceUid *string `json:"resourceUid,omitempty"`
+	} `json:"metadata,omitempty"`
+
+	// Timestamp The timestamp of the log entry
+	Timestamp time.Time `json:"timestamp"`
+}
+
+// ResourceLogsQueryRequest defines model for ResourceLogsQueryRequest.
+type ResourceLogsQueryRequest struct {
+	// EndTime The end time of the query
+	EndTime time.Time `json:"endTime"`
+
+	// Limit The maximum number of items to return
+	Limit        *int                                 `json:"limit,omitempty"`
+	LogLevels    *[]ResourceLogsQueryRequestLogLevels `json:"logLevels,omitempty"`
+	SearchPhrase *string                              `json:"searchPhrase,omitempty"`
+
+	// SearchScope One Resource in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+	SearchScope ResourceSearchScope `json:"searchScope"`
+
+	// SortOrder The sort order of the query
+	SortOrder *ResourceLogsQueryRequestSortOrder `json:"sortOrder,omitempty"`
+
+	// StartTime The start time of the query
+	StartTime time.Time `json:"startTime"`
+}
+
+// ResourceLogsQueryRequestLogLevels defines model for ResourceLogsQueryRequest.LogLevels.
+type ResourceLogsQueryRequestLogLevels string
+
+// ResourceLogsQueryRequestSortOrder The sort order of the query
+type ResourceLogsQueryRequestSortOrder string
+
+// ResourceLogsQueryResponse defines model for ResourceLogsQueryResponse.
+type ResourceLogsQueryResponse struct {
+	// Logs The logs queried successfully
+	Logs *[]ResourceLogEntry `json:"logs,omitempty"`
+
+	// TookMs The time taken to query the logs in milliseconds
+	TookMs *int `json:"tookMs,omitempty"`
+
+	// Total The total number of matching log entries, capped at 1000
+	Total *int `json:"total,omitempty"`
+}
+
+// ResourceSearchScope One Resource in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+type ResourceSearchScope struct {
+	// EnvironmentUid The UID of the environment, matched on openchoreo.dev/environment-uid
+	EnvironmentUid string `json:"environmentUid"`
+	Namespace      string `json:"namespace"`
+
+	// ProjectUid The UID of the project that owns the Resource, matched on openchoreo.dev/project-uid
+	ProjectUid string `json:"projectUid"`
+
+	// ResourceUid The UID of the Resource, matched on openchoreo.dev/resource-uid
+	ResourceUid string `json:"resourceUid"`
+}
+
 // WorkflowLogEntry defines model for WorkflowLogEntry.
 type WorkflowLogEntry struct {
 	// Log The log message
@@ -1214,6 +1357,12 @@ type QueryPlatformLogFilterValuesJSONRequestBody = PlatformLogFilterValuesReques
 
 // QueryPlatformLogsJSONRequestBody defines body for QueryPlatformLogs for application/json ContentType.
 type QueryPlatformLogsJSONRequestBody = PlatformLogsQueryRequest
+
+// QueryResourceEventsJSONRequestBody defines body for QueryResourceEvents for application/json ContentType.
+type QueryResourceEventsJSONRequestBody = ResourceEventsQueryRequest
+
+// QueryResourceLogsJSONRequestBody defines body for QueryResourceLogs for application/json ContentType.
+type QueryResourceLogsJSONRequestBody = ResourceLogsQueryRequest
 
 // AsComponentSearchScope returns the union data inside the EventsQueryRequest_SearchScope as a ComponentSearchScope
 func (t EventsQueryRequest_SearchScope) AsComponentSearchScope() (ComponentSearchScope, error) {

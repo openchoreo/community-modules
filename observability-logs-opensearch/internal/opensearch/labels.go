@@ -19,6 +19,8 @@ const (
 	ReleaseLineID = "openchoreo.dev/release-line-uid"
 	// ReleaseLineComponentID is the component UID on a release line's pods, which don't carry ComponentID.
 	ReleaseLineComponentID = "openchoreo.dev/release-line-component-uid"
+	ResourceID             = "openchoreo.dev/resource-uid"
+	ResourceName           = "openchoreo.dev/resource"
 	ReleaseLineName        = "openchoreo.dev/release-line"
 	ComponentName          = "openchoreo.dev/component"
 	EnvironmentName        = "openchoreo.dev/environment"
@@ -60,6 +62,7 @@ var (
 	OSReleaseLineID = KubernetesLabelsPrefix + "." + ReplaceDots(ReleaseLineID)
 	// OSReleaseLineComponentID is the component UID label path on a release line's pods.
 	OSReleaseLineComponentID = KubernetesLabelsPrefix + "." + ReplaceDots(ReleaseLineComponentID)
+	OSResourceID             = KubernetesLabelsPrefix + "." + ReplaceDots(ResourceID)
 	OSVersion                = KubernetesLabelsPrefix + "." + ReplaceDots(Version)
 	OSVersionID              = KubernetesLabelsPrefix + "." + ReplaceDots(VersionID)
 	OSNamespaceName          = KubernetesLabelsPrefix + "." + ReplaceDots(NamespaceName)

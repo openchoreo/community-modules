@@ -181,6 +181,69 @@ func (qb *QueryBuilder) BuildComponentLogsQueryV1(params ComponentLogsQueryParam
 	return query, nil
 }
 
+// BuildResourceLogsQuery builds a query for the logs of one Resource in one environment.
+func (qb *QueryBuilder) BuildResourceLogsQuery(params ResourceLogsQueryParams) (map[string]interface{}, error) {
+	if params.StartTime == "" || params.EndTime == "" {
+		return nil, fmt.Errorf("start time and end time are required")
+	}
+	scope, err := resourceScopeConditions(logResourceScopeFields,
+		params.NamespaceName, params.ProjectID, params.ResourceID, params.EnvironmentID)
+	if err != nil {
+		return nil, err
+	}
+
+	mustConditions := addTimeRangeFilter([]map[string]interface{}{}, params.StartTime, params.EndTime)
+	mustConditions = append(mustConditions, scope...)
+	mustConditions = addSearchPhraseFilter(mustConditions, params.SearchPhrase)
+	mustConditions = addLogLevelFilter(mustConditions, params.LogLevels)
+
+	limit := params.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+
+	sortOrder := params.SortOrder
+	if sortOrder == "" {
+		sortOrder = "desc"
+	}
+
+	return map[string]interface{}{
+		"size": limit,
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": mustConditions,
+			},
+		},
+		"sort": []map[string]interface{}{
+			{"@timestamp": map[string]interface{}{"order": sortOrder}},
+		},
+	}, nil
+}
+
+// resourceScopeFields are the label fields that place a document on one Resource in one environment.
+type resourceScopeFields struct {
+	namespace, project, resource, environment string
+}
+
+var (
+	logResourceScopeFields   = resourceScopeFields{OSNamespaceName, OSProjectID, OSResourceID, OSEnvironmentID}
+	eventResourceScopeFields = resourceScopeFields{EvNamespaceName, EvProjectID, EvResourceID, EvEnvironmentID}
+)
+
+// resourceScopeConditions matches the documents of one Resource in one environment. Every ID is
+// required, since leaving one out would match other Resources' documents.
+func resourceScopeConditions(f resourceScopeFields, namespace, projectID, resourceID, environmentID string) ([]map[string]interface{}, error) {
+	if namespace == "" || projectID == "" || resourceID == "" || environmentID == "" {
+		return nil, fmt.Errorf("namespace name, project ID, resource ID, and environment ID are required")
+	}
+	return []map[string]interface{}{
+		{"term": map[string]interface{}{f.namespace: namespace}},
+		{"term": map[string]interface{}{f.project: projectID}},
+		{"term": map[string]interface{}{f.resource: resourceID}},
+		{"term": map[string]interface{}{f.environment: environmentID}},
+	}, nil
+}
+
 // BuildWorkflowRunLogsQuery builds a query for workflow run logs with wildcard search.
 func (qb *QueryBuilder) BuildWorkflowRunLogsQuery(params WorkflowRunQueryParams) map[string]interface{} {
 	sanitizedWorkflowRunID := sanitizeWildcardValue(params.WorkflowRunID)
@@ -460,6 +523,42 @@ func (qb *QueryBuilder) BuildComponentEventsQuery(params EventsQueryParams) (map
 	}
 
 	return query, nil
+}
+
+// BuildResourceEventsQuery builds a query for the events of one Resource's objects in one environment.
+func (qb *QueryBuilder) BuildResourceEventsQuery(params ResourceEventsQueryParams) (map[string]interface{}, error) {
+	if params.StartTime == "" || params.EndTime == "" {
+		return nil, fmt.Errorf("start time and end time are required")
+	}
+	scope, err := resourceScopeConditions(eventResourceScopeFields,
+		params.NamespaceName, params.ProjectID, params.ResourceID, params.EnvironmentID)
+	if err != nil {
+		return nil, err
+	}
+
+	mustConditions := addEventsTimeRangeFilter([]map[string]interface{}{}, params.StartTime, params.EndTime)
+	mustConditions = append(mustConditions, scope...)
+
+	limit := params.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+
+	sortOrder := params.SortOrder
+	if sortOrder == "" {
+		sortOrder = "desc"
+	}
+
+	return map[string]interface{}{
+		"size":             limit,
+		"track_total_hits": eventsTrackTotalHits(limit),
+		"query": map[string]interface{}{
+			"bool": map[string]interface{}{
+				"must": mustConditions,
+			},
+		},
+		"sort": eventsSort(sortOrder),
+	}, nil
 }
 
 // BuildReasonFilteredEventsQuery builds an unscoped events query restricted

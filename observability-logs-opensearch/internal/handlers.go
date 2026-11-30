@@ -512,16 +512,32 @@ func (h *LogsHandler) executeEventsQuery(
 	ctx context.Context, query map[string]interface{}, startTime, endTime, namespace string, limit int,
 	releaseLineHeader string,
 ) (gen.QueryEventsResponseObject, error) {
+	resp, err := h.searchEvents(ctx, query, startTime, endTime, namespace, limit)
+	if err != nil {
+		return gen.QueryEvents500JSONResponse{
+			Title:   ptr(gen.InternalServerError),
+			Message: ptr("internal server error"),
+		}, nil
+	}
+
+	return gen.QueryEvents200JSONResponse{
+		Body:    resp,
+		Headers: gen.QueryEvents200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineHeader},
+	}, nil
+}
+
+// searchEvents runs an events query against the events indices and assembles the response body.
+// It logs a failure before returning it.
+func (h *LogsHandler) searchEvents(
+	ctx context.Context, query map[string]interface{}, startTime, endTime, namespace string, limit int,
+) (gen.EventsQueryResponse, error) {
 	indices, err := h.eventsQueryBuilder.GenerateIndices(startTime, endTime)
 	if err != nil {
 		h.logger.Error("Failed to generate event indices",
 			slog.String("function", "QueryEvents"),
 			slog.Any("error", err),
 		)
-		return gen.QueryEvents500JSONResponse{
-			Title:   ptr(gen.InternalServerError),
-			Message: ptr("internal server error"),
-		}, nil
+		return gen.EventsQueryResponse{}, err
 	}
 
 	result, err := h.osClient.Search(ctx, indices, query)
@@ -531,10 +547,7 @@ func (h *LogsHandler) executeEventsQuery(
 			slog.String("namespace", namespace),
 			slog.Any("error", err),
 		)
-		return gen.QueryEvents500JSONResponse{
-			Title:   ptr(gen.InternalServerError),
-			Message: ptr("internal server error"),
-		}, nil
+		return gen.EventsQueryResponse{}, err
 	}
 
 	hits := result.Hits.Hits
@@ -550,10 +563,7 @@ func (h *LogsHandler) executeEventsQuery(
 				slog.String("function", "QueryEvents"),
 				slog.Any("error", err),
 			)
-			return gen.QueryEvents500JSONResponse{
-				Title:   ptr(gen.InternalServerError),
-				Message: ptr("internal server error"),
-			}, nil
+			return gen.EventsQueryResponse{}, err
 		}
 		hits = completed
 	}
@@ -582,23 +592,15 @@ func (h *LogsHandler) executeEventsQuery(
 				slog.String("function", "QueryEvents"),
 				slog.Any("error", err),
 			)
-			return gen.QueryEvents500JSONResponse{
-				Title:   ptr(gen.InternalServerError),
-				Message: ptr("internal server error"),
-			}, nil
+			return gen.EventsQueryResponse{}, err
 		}
 		total = recounted
 	}
 	took := result.Took
-	resp := gen.EventsQueryResponse{
+	return gen.EventsQueryResponse{
 		Events: &entries,
 		Total:  total,
 		TookMs: &took,
-	}
-
-	return gen.QueryEvents200JSONResponse{
-		Body:    resp,
-		Headers: gen.QueryEvents200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineHeader},
 	}, nil
 }
 
@@ -1369,6 +1371,8 @@ func toEventEntry(e *opensearch.EventEntry) gen.EventEntry {
 			ObjectNamespace *string             `json:"objectNamespace,omitempty"`
 			ProjectName     *string             `json:"projectName,omitempty"`
 			ProjectUid      *openapi_types.UUID `json:"projectUid,omitempty"`
+			ResourceName    *string             `json:"resourceName,omitempty"`
+			ResourceUid     *string             `json:"resourceUid,omitempty"`
 		}{
 			ComponentName:   strPtr(e.ComponentName),
 			EnvironmentName: strPtr(e.EnvironmentName),
@@ -1377,6 +1381,8 @@ func toEventEntry(e *opensearch.EventEntry) gen.EventEntry {
 			ObjectName:      strPtr(e.ObjectName),
 			ObjectNamespace: strPtr(e.ObjectNamespace),
 			ProjectName:     strPtr(e.ProjectName),
+			ResourceName:    strPtr(e.ResourceName),
+			ResourceUid:     strPtr(e.ResourceID),
 		},
 	}
 

@@ -55,6 +55,9 @@ func TestBuildResourceLogsQuery_Defaults(t *testing.T) {
 	if query["size"] != 100 {
 		t.Errorf("expected default size 100, got %v", query["size"])
 	}
+	if query["track_total_hits"] != 1000 {
+		t.Errorf("expected the total to be counted to 1000, the contract's cap, got %v", query["track_total_hits"])
+	}
 	sort := query["sort"].([]map[string]interface{})
 	if order := sort[0]["@timestamp"].(map[string]interface{})["order"]; order != "desc" {
 		t.Errorf("expected default sort desc, got %v", order)

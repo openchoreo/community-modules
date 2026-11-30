@@ -181,6 +181,10 @@ func (qb *QueryBuilder) BuildComponentLogsQueryV1(params ComponentLogsQueryParam
 	return query, nil
 }
 
+// resourceLogsMaxTotal is the most a resource logs total reports: the adapter contract caps it at
+// 1000, and counting further would only cost.
+const resourceLogsMaxTotal = 1000
+
 // BuildResourceLogsQuery builds a query for the logs of one Resource in one environment.
 func (qb *QueryBuilder) BuildResourceLogsQuery(params ResourceLogsQueryParams) (map[string]interface{}, error) {
 	if params.StartTime == "" || params.EndTime == "" {
@@ -208,7 +212,8 @@ func (qb *QueryBuilder) BuildResourceLogsQuery(params ResourceLogsQueryParams) (
 	}
 
 	return map[string]interface{}{
-		"size": limit,
+		"size":             limit,
+		"track_total_hits": resourceLogsMaxTotal,
 		"query": map[string]interface{}{
 			"bool": map[string]interface{}{
 				"must": mustConditions,

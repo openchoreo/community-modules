@@ -29,8 +29,8 @@ func (h *LogsHandler) QueryResourceLogs(ctx context.Context, request gen.QueryRe
 
 	scope := req.SearchScope
 	params := opensearch.ResourceLogsQueryParams{
-		StartTime:     req.StartTime.Format(time.RFC3339),
-		EndTime:       req.EndTime.Format(time.RFC3339),
+		StartTime:     req.StartTime.Format(time.RFC3339Nano),
+		EndTime:       req.EndTime.Format(time.RFC3339Nano),
 		NamespaceName: scope.Namespace,
 		ProjectID:     scope.ProjectUid,
 		ResourceID:    scope.ResourceUid,
@@ -99,8 +99,8 @@ func (h *LogsHandler) QueryResourceEvents(ctx context.Context, request gen.Query
 		limit = *req.Limit
 	}
 	params := opensearch.ResourceEventsQueryParams{
-		StartTime:     req.StartTime.Format(time.RFC3339),
-		EndTime:       req.EndTime.Format(time.RFC3339),
+		StartTime:     req.StartTime.Format(time.RFC3339Nano),
+		EndTime:       req.EndTime.Format(time.RFC3339Nano),
 		NamespaceName: scope.Namespace,
 		ProjectID:     scope.ProjectUid,
 		ResourceID:    scope.ResourceUid,

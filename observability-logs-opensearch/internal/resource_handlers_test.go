@@ -231,6 +231,58 @@ func TestQueryResourceEvents_Success(t *testing.T) {
 	}
 }
 
+// timeRange returns the bounds of a search body's range filter on field.
+func timeRange(t *testing.T, query map[string]interface{}, field string) map[string]interface{} {
+	t.Helper()
+	must, _ := query["query"].(map[string]interface{})["bool"].(map[string]interface{})["must"].([]interface{})
+	for _, c := range must {
+		r, _ := c.(map[string]interface{})["range"].(map[string]interface{})
+		if bounds, ok := r[field].(map[string]interface{}); ok {
+			return bounds
+		}
+	}
+	t.Fatalf("no range filter on %s in %v", field, must)
+	return nil
+}
+
+// A window narrower than a second, or a page cursor, must not round to whole seconds.
+func TestResourceQueries_KeepFractionalSeconds(t *testing.T) {
+	start := time.Date(2026, 11, 16, 10, 0, 0, 200_000_000, time.UTC)
+	end := time.Date(2026, 11, 16, 10, 0, 0, 800_000_000, time.UTC)
+
+	t.Run("logs", func(t *testing.T) {
+		var captured map[string]interface{}
+		server := capturingSearchServer(t, map[string]interface{}{"@timestamp": "2026-11-16T10:00:00.5Z", "log": "ready"}, &captured)
+		defer server.Close()
+		handler := NewLogsHandler(newTestOSClient(t, server.URL), osearch.NewQueryBuilder("container-logs-"), nil, nil, nil, testLogger())
+		if _, err := handler.QueryResourceLogs(context.Background(), gen.QueryResourceLogsRequestObject{Body: &gen.ResourceLogsQueryRequest{
+			StartTime: start, EndTime: end, SearchScope: testResourceScope(),
+		}}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		bounds := timeRange(t, captured, "@timestamp")
+		if bounds["gt"] != "2026-11-16T10:00:00.2Z" || bounds["lt"] != "2026-11-16T10:00:00.8Z" {
+			t.Errorf("expected the bounds to keep fractional seconds, got %v", bounds)
+		}
+	})
+
+	t.Run("events", func(t *testing.T) {
+		var captured map[string]interface{}
+		server := capturingSearchServer(t, map[string]interface{}{"@timestamp": "2026-11-16T10:00:00.5Z", "body": "Started"}, &captured)
+		defer server.Close()
+		handler := NewLogsHandler(newTestOSClient(t, server.URL), nil, osearch.NewQueryBuilder("k8s-events-"), nil, nil, testLogger())
+		if _, err := handler.QueryResourceEvents(context.Background(), gen.QueryResourceEventsRequestObject{Body: &gen.ResourceEventsQueryRequest{
+			StartTime: start, EndTime: end, SearchScope: testResourceScope(),
+		}}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		bounds := timeRange(t, captured, osearch.EvTimestamp)
+		if bounds["gte"] != "2026-11-16T10:00:00.2Z" || bounds["lt"] != "2026-11-16T10:00:00.8Z" {
+			t.Errorf("expected the bounds to keep fractional seconds, got %v", bounds)
+		}
+	})
+}
+
 func TestResourceScope_InvalidRequests(t *testing.T) {
 	start := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
 	end := start.Add(time.Hour)

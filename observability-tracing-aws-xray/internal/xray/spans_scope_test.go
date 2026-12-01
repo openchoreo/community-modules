@@ -225,8 +225,11 @@ func TestGetSpans_MixedScopeTraceKeepsOnlyMatchingSpans(t *testing.T) {
 				t.Errorf("%s (includeAttributes=%v): expected total %d, got %d", tt.name, includeAttributes, len(tt.want), result.Total)
 			}
 			for _, s := range result.Spans {
-				if v := s.Attributes["annotation.openchoreo.dev_namespace"]; v != nil && v != tt.scope.Namespace {
-					t.Errorf("%s: span %s leaks foreign namespace annotation %v", tt.name, s.SpanID, v)
+				// The identity annotations are returned as resource attributes only.
+				for _, k := range identityKeys {
+					if v, ok := s.Attributes[k.annotation]; ok {
+						t.Errorf("%s: span %s returns the identity annotation %s=%v as a span attribute", tt.name, s.SpanID, k.annotation, v)
+					}
 				}
 				if v := s.ResourceAttributes["openchoreo.dev/namespace"]; v != nil && v != tt.scope.Namespace {
 					t.Errorf("%s: span %s leaks foreign namespace resource %v", tt.name, s.SpanID, v)

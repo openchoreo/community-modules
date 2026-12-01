@@ -26,15 +26,27 @@ The chart deploys two workloads in the OpenChoreo observability plane:
 
 1. An **OpenTelemetry Collector** Deployment that receives traces via
    OTLP (gRPC on port 4317 and HTTP on port 4318), enriches them with
-   Kubernetes pod labels via the `k8sattributes` processor, applies
-   tail sampling for rate limiting, and exports them to AWS X-Ray via
-   the `awsxray` exporter.
+   Kubernetes pod labels via the `k8sattributes` processor, copies the
+   OpenChoreo labels, the span name, kind and status code, and the attributes
+   the exporter would rename into span attributes, applies tail sampling for
+   rate limiting, and exports them to AWS X-Ray via the `awsxray` exporter.
 2. A Go **X-Ray Tracing Adapter** Deployment that implements the
    OpenChoreo Tracing Adapter API and queries traces from X-Ray.
 
 The collector runs in **Deployment mode** (not DaemonSet) because traces
 are push-based — instrumented applications send OTLP traces to the
 collector's Service endpoint.
+
+The collector reads its configuration once, when it starts. The chart sets the
+`openchoreo.dev/helm-revision` annotation on the collector pods to the Helm
+release revision, so every `helm upgrade` restarts the collector with the
+current configuration. A tool that renders the chart with `helm template`, such
+as Argo CD, always renders revision `1`. With such a tool, restart the collector
+after a change to its configuration:
+
+```bash
+kubectl -n "$NS" rollout restart deployment/opentelemetry-collector
+```
 
 The `awsxray` exporter is configured with `indexed_attributes` so that
 OpenChoreo labels are stored as filterable X-Ray annotations:
@@ -56,8 +68,8 @@ trace retrieval.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /api/v1alpha1/traces/query` | Queries X-Ray `GetTraceSummaries` for traces matching the search scope. |
-| `POST /api/v1alpha1/traces/{traceId}/spans/query` | Fetches a trace via `BatchGetTraces`, flattens the segment tree and returns only the spans (segments + subsegments) that match the search scope and time window. |
+| `POST /api/v1alpha1/traces/query` | Queries X-Ray `GetTraceSummaries` for traces matching the search scope, then reads each trace with `BatchGetTraces` and summarizes the spans that match the search scope and time window. A trace without a [root span](#traces) among them is left out. |
+| `POST /api/v1alpha1/traces/{traceId}/spans/query` | Fetches a trace via `BatchGetTraces`, flattens the segment tree and returns only the spans (segments + subsegments) that match the search scope and time window, sorted by start time: newest first by default, as in the OpenSearch module, and oldest first with `sortOrder: asc`. `limit` is applied after sorting, so a trace with more spans than `limit` can be returned without its root span. `sortOrder: asc` returns the earliest spans, which hold the root span unless another matching span starts before it. |
 | `GET /api/v1alpha1/traces/{traceId}/spans/{spanId}` | Returns full detail for a specific span within a trace, including attributes and resource attributes. Returns `404` when the trace or span is missing, or the span has no OpenChoreo namespace. |
 | `GET /healthz` | Readiness and liveness check. Returns `200` once the adapter is ready. |
 
@@ -75,6 +87,152 @@ A filter expression matches a whole trace, which may hold spans of other compone
 
 X-Ray indexes annotations when it records a span. Spans recorded by a collector from an earlier chart version have no release line annotations and can't be matched by release line, so upgrade the chart on every data-plane cluster before creating release lines.
 
+### Traces
+
+Each trace in the traces response describes the spans of the trace that match
+the search scope and time window. These are the spans the spans endpoint
+matches for the trace, before it applies its `limit`:
+
+| Field | Value |
+| --- | --- |
+| `rootSpanId`, `rootSpanName`, `rootSpanKind`, `traceName` | The root span of the trace for the search scope, picked as described below. |
+| `spanCount` | The number of matching spans. |
+| `startTime`, `endTime`, `durationNs` | The earliest start and the latest end of the matching spans. |
+| `hasErrors` | Whether any matching span has the `error` status. |
+
+The root span is picked from the spans in the search scope:
+
+- A span with no parent is the root span, as in the OpenSearch module.
+- A trace that starts outside the scope, at a gateway or in another namespace,
+  project, environment or component, has no such span in scope. Its root span
+  is the span through which it enters the scope: a span in scope whose parent
+  is a span outside the scope. A query scoped to a component therefore lists
+  the traces that pass through the component as well as the traces that start
+  in it, each with the component's own first span as the root span. The
+  OpenSearch module lists only the traces that start in the scope.
+- The parent of that span can be missing from the trace, when the caller
+  exports no spans and only passes the trace context on. The span is then the
+  root span only if it is a server or consumer span. Another kind of span with
+  a missing parent belongs under a span that X-Ray has yet to receive.
+
+When several spans qualify under the same rule, the earliest is the root span.
+
+A trace whose root span starts before or ends after the time window is left out
+and not counted in `total`, as in the OpenSearch module. The root span is picked
+before the time window is applied, so a time window that cuts through a trace
+never makes another of its spans the root span. The OpenSearch module looks for
+a span with no parent inside the time window, which differs only for a trace
+with more than one such span in scope. A trace whose root span crosses the edge
+of the time window is in neither of two adjacent windows. Nor is a trace that
+starts before the time window and enters the scope inside it, because X-Ray
+selects traces by their start time. Only the traces read for the response are
+checked, so `total` can still count traces beyond `limit` that would be left
+out.
+
+X-Ray receives a span when it ends. A trace in progress is therefore listed
+once its root span has ended. While a caller in scope has not ended its own
+spans, a server span it called can be listed as the root span, until the
+caller's spans reach X-Ray.
+
+`total` is at most 1001, one more than the largest `limit`. A response that
+holds 1000 traces can therefore still show, with a larger `total`, that the time
+range holds more traces. Narrow the time range to reach them.
+
+X-Ray lists the newest traces of a time range first and takes no sort order:
+
+- With `sortOrder: desc`, the default, the adapter reads trace summaries until
+  it has one more than `limit`, and returns the newest `limit` of the traces
+  read. `total` counts the traces read, not every trace in the time range. It
+  is larger than the number of traces returned whenever the time range holds
+  more traces, so a caller can tell that there are more. Compare `total` with
+  the number of traces in the same response, not with the `total` of an earlier
+  response, which can be the same while more traces remain.
+- With `sortOrder: asc`, it reads every trace summary in the time range, up to
+  10,000 for each filter expression, and returns the oldest `limit` traces. A
+  time range that holds more traces returns the oldest of its newest 10,000, and
+  the adapter logs a warning. The response has no field to mark this. Narrow
+  the time range to reach older traces.
+
+In both orders the traces are selected by the start time X-Ray records for the
+whole trace, and returned in the order of `startTime`, the earliest matching
+span. The two differ for a trace that starts outside the scope. A larger
+`limit` can therefore place a trace ahead of the traces a smaller `limit`
+returned.
+
+The traces are then read five at a time, the most `BatchGetTraces` accepts in
+one call. A call that fails is retried once, on top of the AWS SDK's own
+retries, unless the request was cancelled or X-Ray rejected it as invalid. If it
+fails again, the request fails. A trace that X-Ray lists but returns no segments
+for, such as one it has not finished processing, is left out and not counted in
+`total`, and the adapter logs its ID.
+
+### Span names, kinds and attributes
+
+The `awsxray` exporter does not keep every span field. It names a server
+span's segment after its service, records no span kind, and sets the segment's
+fault and error flags from HTTP status codes as well as from the span status.
+The collector's `transform/openchoreo_span_fields` processor copies the span's
+own name, kind and status code into the `openchoreo.dev/span-name`,
+`openchoreo.dev/span-kind` and `openchoreo.dev/span-status` attributes, and the
+adapter returns them as `spanName`, `spanKind` and `status.code`. `spanKind` is
+one of `SERVER`, `CLIENT`, `INTERNAL`, `PRODUCER` and `CONSUMER`. A span
+exported without a kind is returned as `INTERNAL`. The OpenSearch module returns
+the kind as its collector stores it, for example `Server`, and `Unspecified` for
+a span exported without one. Spans recorded by a collector without that
+processor fall back to the segment name and a span kind guessed from the
+segment. A span name longer than 4096 bytes is copied cut to 4096 bytes, because
+a segment is limited to 64 KB. The processor also copies the description of an
+error status, see [Span status](#span-status).
+
+The exporter also moves some HTTP, network, database, RPC, AWS SDK and user
+attributes of a span into the segment's `http`, `sql`, `aws` and `user` fields.
+It renames them there, for example `http.method` to `http.request.method` and
+`aws.request_id` to the `aws` block's `request_id`, and drops some of them, for
+example `server.address`. The same processor therefore copies the attributes
+the exporter consumes into one map attribute, `openchoreo.dev/span-attributes`,
+which the exporter stores unchanged. The collector configuration lists them, as
+of `awsxray` exporter v0.166.0, and the list has to follow the exporter when the
+collector image is upgraded.
+
+A segment is limited to 64 KB, so the copy is kept small. Only the attributes
+the exporter reads are copied. A copied attribute takes its size twice: the
+segment also holds it in the field the exporter moves it to, or in
+`metadata.default` when the exporter leaves it there, as it does for the `db.*`
+attributes of a database that is not an SQL database. A span with a long URL,
+for example, takes about twice the length of the URL. A copy larger than 16 KB
+is therefore not made, and the span is returned as one recorded without the
+copy, described below. The SQL text (`db.query.text`, `db.statement`) is copied
+with an empty value. The adapter takes the text from the segment's `sql` block,
+where the exporter stores it for SQL databases, and from the attribute itself
+for other databases, where the exporter leaves it in place. When a span has both
+SQL text attributes with different text, the exporter stores `db.query.text`
+only, so `db.statement` is copied as it is.
+
+`attributes` holds the span attributes under the keys the span was exported
+with, as the OpenSearch module returns them:
+
+| Source in the X-Ray segment | Returned as |
+| --- | --- |
+| `metadata.default`, where the exporter writes every attribute it does not index or map to a segment field (for example `gen_ai.*`) | The original keys and values. Resource attributes (`otel.resource.*`) and the preserved `openchoreo.dev/span-*` attributes are left out. |
+| `metadata.default["openchoreo.dev/span-attributes"]` | The original keys and values of the attributes the exporter moved or dropped. |
+| Annotations other than the OpenChoreo identity | The annotation key. The OpenChoreo identity is returned in `resourceAttributes`. |
+
+Spans recorded by a collector without that processor have no
+`openchoreo.dev/span-attributes`. For those, the adapter maps the segment fields
+back to the current semantic convention keys, whatever keys the span was
+exported with, and cannot return the attributes the exporter dropped:
+
+| Source in the X-Ray segment | Returned as |
+| --- | --- |
+| `http` | `http.request.method`, `url.full`, `user_agent.original`, `http.response.status_code`, and the client IP as `client.address` on a server span or when the segment marks it as `x_forwarded_for`, and as `network.peer.address` otherwise. |
+| `sql` | `db.system.name`, `db.query.text` and `db.namespace`. |
+| `user` | `enduser.id`. |
+
+The segment's `aws` block is returned in `resourceAttributes` as `aws.*`. The
+AWS SDK attributes the exporter moves there, such as `aws.operation`,
+`aws.region` and `aws.request_id`, are returned in `attributes` as well, from
+the copy described above.
+
 ### Span status
 
 Both span endpoints return `status` as an object that follows the
@@ -87,21 +245,34 @@ OpenTelemetry span status model:
 }
 ```
 
+`code` is the span's OpenTelemetry status code, which the collector preserves
+in the `openchoreo.dev/span-status` attribute. For spans recorded without it,
 `code` is derived from the X-Ray segment flags:
 
 | X-Ray segment | `code` |
 | --- | --- |
 | `fault`, `error`, or `throttle` is `true` | `error` |
-| `end_time` is set and no error flag is set | `ok` |
-| Segment is still in progress (no `end_time`) | `unset` |
+| No error flag is set | `unset`, since X-Ray does not record an `ok` status |
 
-`message` carries the human-readable status description and is omitted when
-X-Ray has none. The AWS X-Ray exporter in the OpenTelemetry Collector writes
-the OTel span status message — or the exception recorded on the span — into
-the segment `cause`, so the adapter reads the first usable
-`cause.exceptions[]` entry and returns its `message` (falling back to its
-`type` when the message is empty). Spans that are flagged as errors without a
-recorded cause, and segments whose `cause` is a string reference to another
+`message` carries the human-readable status description. It is returned only
+when `code` is `error`, and is omitted when the span has none. A span that
+recorded an exception without failing has a `cause` in X-Ray, but no status
+message.
+
+The AWS X-Ray exporter in the OpenTelemetry Collector writes the OTel span
+status description into the segment `cause`, but writes the exception recorded
+on the span in its place when there is one. The collector therefore copies the
+description of an error status into the `openchoreo.dev/span-status-message`
+attribute, and the adapter returns it as `message`, as the OpenSearch module
+does. An error span without a description returns `code` only, also when it
+recorded an exception. The copy is cut to 4096 bytes, because a segment is
+limited to 64 KB.
+
+For spans recorded without the preserved status, the adapter reads the first
+usable `cause.exceptions[]` entry and returns its `message` (falling back to
+its `type` when the message is empty). That is the status description, or the
+exception when the span recorded one. Spans that are flagged as errors without
+a recorded cause, and segments whose `cause` is a string reference to another
 segment, return `code` only.
 
 ## Choose a deployment topology
@@ -808,6 +979,7 @@ kubectl -n "$NS" logs deployment/opentelemetry-collector --tail=200
 | `opentelemetry-collector.image.repository` | `otel/opentelemetry-collector-contrib` | Collector image repository. The contrib image includes `awsxray` exporter and `k8sattributes` processor. |
 | `opentelemetry-collector.image.tag` | `0.151.0` | Collector image tag. |
 | `opentelemetry-collector.serviceAccount.annotations` | `{}` | ServiceAccount annotations for IRSA or other identity integrations. |
+| `opentelemetry-collector.podAnnotations` | `{openchoreo.dev/helm-revision: "{{ .Release.Revision }}"}` | Collector pod annotations, rendered as templates. The default restarts the collector on every `helm upgrade`, so that it picks up configuration changes. |
 | `opentelemetry-collector.extraEnvsFrom` | `[{configMapRef: {name: tracing-aws-xray-collector-env}}]` | Extra `envFrom` entries for the collector. The default ConfigMap supplies `AWS_REGION`. Append the static AWS credentials Secret at index `1` on non-EKS clusters. |
 | `adapter.enabled` | `true` | Deploys the X-Ray Tracing Adapter Deployment and Service. Set to `false` on data-plane clusters in a multi-cluster topology. |
 | `adapter.image.repository` | `cr.openchoreo.dev/openchoreo/observability-tracing-aws-xray-adapter` | Adapter image repository. |

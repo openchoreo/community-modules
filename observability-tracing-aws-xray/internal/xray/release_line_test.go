@@ -173,6 +173,9 @@ func TestGetTraces_AllReleaseLinesMergesTraces(t *testing.T) {
 			t.Fatalf("unexpected filter expression %q", filter)
 			return nil, nil
 		},
+		batchGetTracesFn: rootSegmentTraces(map[string]interface{}{
+			"openchoreo.dev_namespace": "ns", "openchoreo.dev_component_uid": "comp",
+		}),
 	}
 	client := NewClientWithAWS(mock, &mockSTSClient{}, testLogger())
 
@@ -203,7 +206,8 @@ func TestGetTraces_AllReleaseLinesMergesTraces(t *testing.T) {
 	}
 }
 
-// Merging every line's queries caps the total at MaxQueryLimit.
+// Merging every line's queries caps the total at maxTracesTotal, one more than
+// the traces a list returns, so that the total still shows that more exist.
 func TestGetTraces_AllReleaseLinesCapsTotal(t *testing.T) {
 	summaries := func(offset int) []xraytypes.TraceSummary {
 		out := make([]xraytypes.TraceSummary, MaxQueryLimit)
@@ -221,6 +225,9 @@ func TestGetTraces_AllReleaseLinesCapsTotal(t *testing.T) {
 			}
 			return &xray.GetTraceSummariesOutput{TraceSummaries: summaries(0)}, nil
 		},
+		batchGetTracesFn: rootSegmentTraces(map[string]interface{}{
+			"openchoreo.dev_namespace": "ns", "openchoreo.dev_component_uid": "comp",
+		}),
 	}
 	client := NewClientWithAWS(mock, &mockSTSClient{}, testLogger())
 
@@ -231,7 +238,7 @@ func TestGetTraces_AllReleaseLinesCapsTotal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if result.Total != MaxQueryLimit || len(result.Traces) != MaxQueryLimit {
-		t.Errorf("total, traces = %d, %d, want %d, %d", result.Total, len(result.Traces), MaxQueryLimit, MaxQueryLimit)
+	if result.Total != maxTracesTotal || len(result.Traces) != MaxQueryLimit {
+		t.Errorf("total, traces = %d, %d, want %d, %d", result.Total, len(result.Traces), maxTracesTotal, MaxQueryLimit)
 	}
 }

@@ -109,6 +109,8 @@ type Client struct {
 	xray   xrayAPI
 	sts    stsAPI
 	logger *slog.Logger
+	// batchRetryDelay is the wait before a failed BatchGetTraces call is retried.
+	batchRetryDelay time.Duration
 }
 
 func NewClient(ctx context.Context, cfg Config, logger *slog.Logger) (*Client, error) {
@@ -117,17 +119,19 @@ func NewClient(ctx context.Context, cfg Config, logger *slog.Logger) (*Client, e
 		return nil, fmt.Errorf("loading AWS config: %w", err)
 	}
 	return &Client{
-		xray:   xray.NewFromConfig(awsCfg),
-		sts:    sts.NewFromConfig(awsCfg),
-		logger: logger,
+		xray:            xray.NewFromConfig(awsCfg),
+		sts:             sts.NewFromConfig(awsCfg),
+		logger:          logger,
+		batchRetryDelay: batchGetTracesRetryDelay,
 	}, nil
 }
 
 func NewClientWithAWS(xrayClient xrayAPI, stsClient stsAPI, logger *slog.Logger) *Client {
 	return &Client{
-		xray:   xrayClient,
-		sts:    stsClient,
-		logger: logger,
+		xray:            xrayClient,
+		sts:             stsClient,
+		logger:          logger,
+		batchRetryDelay: batchGetTracesRetryDelay,
 	}
 }
 

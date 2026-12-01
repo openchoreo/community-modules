@@ -148,8 +148,9 @@ func timeRangeError(start, end time.Time) string {
 	switch {
 	case start.IsZero() || end.IsZero():
 		return "startTime and endTime are required"
-	case !start.Before(end):
-		return "startTime must be before endTime"
+	// Equal times are an empty window, as in the Observer and the component handlers.
+	case end.Before(start):
+		return "startTime must not be after endTime"
 	}
 	return ""
 }

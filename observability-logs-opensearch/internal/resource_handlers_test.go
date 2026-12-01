@@ -283,6 +283,43 @@ func TestResourceQueries_KeepFractionalSeconds(t *testing.T) {
 	})
 }
 
+// A page cursor can land on the window's start, so equal times must query an empty window, not fail.
+func TestResourceQueries_AcceptEqualTimes(t *testing.T) {
+	at := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
+
+	t.Run("logs", func(t *testing.T) {
+		var captured map[string]interface{}
+		server := capturingSearchServer(t, map[string]interface{}{"@timestamp": "2026-11-16T10:00:00Z", "log": "ready"}, &captured)
+		defer server.Close()
+		handler := NewLogsHandler(newTestOSClient(t, server.URL), osearch.NewQueryBuilder("container-logs-"), nil, nil, nil, testLogger())
+		resp, err := handler.QueryResourceLogs(context.Background(), gen.QueryResourceLogsRequestObject{Body: &gen.ResourceLogsQueryRequest{
+			StartTime: at, EndTime: at, SearchScope: testResourceScope(),
+		}})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !isType[gen.QueryResourceLogs200JSONResponse](resp) {
+			t.Errorf("expected 200, got %#v", resp)
+		}
+	})
+
+	t.Run("events", func(t *testing.T) {
+		var captured map[string]interface{}
+		server := capturingSearchServer(t, map[string]interface{}{"@timestamp": "2026-11-16T10:00:00Z", "body": "Started"}, &captured)
+		defer server.Close()
+		handler := NewLogsHandler(newTestOSClient(t, server.URL), nil, osearch.NewQueryBuilder("k8s-events-"), nil, nil, testLogger())
+		resp, err := handler.QueryResourceEvents(context.Background(), gen.QueryResourceEventsRequestObject{Body: &gen.ResourceEventsQueryRequest{
+			StartTime: at, EndTime: at, SearchScope: testResourceScope(),
+		}})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !isType[gen.QueryResourceEvents200JSONResponse](resp) {
+			t.Errorf("expected 200, got %#v", resp)
+		}
+	})
+}
+
 func TestResourceScope_InvalidRequests(t *testing.T) {
 	start := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
 	end := start.Add(time.Hour)
@@ -303,7 +340,7 @@ func TestResourceScope_InvalidRequests(t *testing.T) {
 		{"no resource", without(func(s *gen.ResourceSearchScope) { s.ResourceUid = "" }), start, end, "searchScope.resourceUid is required"},
 		{"no environment", without(func(s *gen.ResourceSearchScope) { s.EnvironmentUid = "" }), start, end, "searchScope.environmentUid is required"},
 		{"no start time", testResourceScope(), time.Time{}, end, "startTime and endTime are required"},
-		{"start after end", testResourceScope(), end, start, "startTime must be before endTime"},
+		{"start after end", testResourceScope(), end, start, "startTime must not be after endTime"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Nil clients: a request that gets past validation panics.

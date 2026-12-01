@@ -146,6 +146,24 @@ func TestResourceScopeMetrics_NoPrometheusClient(t *testing.T) {
 	}
 }
 
+// Equal times are a valid window, as in the Observer and the component handlers.
+func TestResourceScopeMetrics_AcceptsEqualTimes(t *testing.T) {
+	handler, sent := rangeQueryServer(t, http.StatusOK)
+	req := testResourceMetricsRequest()
+	req.StartTime = req.EndTime
+
+	resp, err := handler.QueryResourceMetrics(context.Background(), gen.QueryResourceMetricsRequestObject{Body: req})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := resp.(gen.QueryResourceMetrics200JSONResponse); !ok {
+		t.Fatalf("expected 200 response, got %#v", resp)
+	}
+	if n := len(sent()); n != 6 {
+		t.Errorf("expected 6 range queries, got %d", n)
+	}
+}
+
 func TestResourceScopeMetrics_InvalidRequests(t *testing.T) {
 	invalidStep := "5 minutes"
 	for _, tc := range []struct {
@@ -159,7 +177,7 @@ func TestResourceScopeMetrics_InvalidRequests(t *testing.T) {
 		{"no environment", func(r *gen.ResourceMetricsQueryRequest) { r.SearchScope.EnvironmentUid = "" }, "searchScope.environmentUid is required"},
 		{"http metric", func(r *gen.ResourceMetricsQueryRequest) { r.Metric = "http" }, "unknown metric type: http"},
 		{"no end time", func(r *gen.ResourceMetricsQueryRequest) { r.EndTime = time.Time{} }, "startTime and endTime are required"},
-		{"start after end", func(r *gen.ResourceMetricsQueryRequest) { r.StartTime = r.EndTime.Add(time.Minute) }, "startTime must be before endTime"},
+		{"start after end", func(r *gen.ResourceMetricsQueryRequest) { r.StartTime = r.EndTime.Add(time.Minute) }, "startTime must not be after endTime"},
 		{"invalid step", func(r *gen.ResourceMetricsQueryRequest) { r.Step = &invalidStep }, "invalid step format: 5 minutes"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

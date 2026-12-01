@@ -31,7 +31,7 @@ opentelemetry-collector:
 
   image:
     repository: otel/opentelemetry-collector-contrib
-    tag: 0.163.1.386
+    tag: 0.166.0
 
   serviceAccount:
     create: true

@@ -59,6 +59,9 @@ type LogEntry struct {
 	// ReleaseLineName and ReleaseLineID are empty for the component's main line.
 	ReleaseLineName string `json:"releaseLineName,omitempty"`
 	ReleaseLineID   string `json:"releaseLineId,omitempty"`
+	// ResourceName and ResourceID are set on the logs of a Resource's pods.
+	ResourceName string `json:"resourceName,omitempty"`
+	ResourceID   string `json:"resourceId,omitempty"`
 }
 
 // WorkflowRunLogEntry represents a log entry for workflow run logs.
@@ -97,6 +100,21 @@ type ComponentLogsQueryParamsV1 struct {
 	LogLevels       []string `json:"logLevels,omitempty"`
 	Limit           int      `json:"limit"`
 	SortOrder       string   `json:"sortOrder"`
+}
+
+// ResourceLogsQueryParams holds query parameters for the logs of one Resource in one environment.
+// Every ID is required.
+type ResourceLogsQueryParams struct {
+	StartTime     string   `json:"startTime"`
+	EndTime       string   `json:"endTime"`
+	NamespaceName string   `json:"namespaceName"`
+	ProjectID     string   `json:"projectId"`
+	ResourceID    string   `json:"resourceId"`
+	EnvironmentID string   `json:"environmentId"`
+	SearchPhrase  string   `json:"searchPhrase,omitempty"`
+	LogLevels     []string `json:"logLevels,omitempty"`
+	Limit         int      `json:"limit"`
+	SortOrder     string   `json:"sortOrder"`
 }
 
 // WorkflowRunQueryParams holds workflow run-specific query parameters.
@@ -281,6 +299,8 @@ func ParseLogEntry(hit Hit) LogEntry {
 			entry.NamespaceName = getStringValue(labelMap, ReplaceDots(NamespaceName))
 			entry.ReleaseLineName = getStringValue(labelMap, ReplaceDots(ReleaseLineName))
 			entry.ReleaseLineID = getStringValue(labelMap, ReplaceDots(ReleaseLineID))
+			entry.ResourceName = getStringValue(labelMap, ReplaceDots(ResourceName))
+			entry.ResourceID = getStringValue(labelMap, ReplaceDots(ResourceID))
 
 			for k, v := range labelMap {
 				if str, ok := v.(string); ok {

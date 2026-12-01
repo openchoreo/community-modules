@@ -358,6 +358,18 @@ Module versions 0.5.5, 0.6.1, 0.7.1, 0.8.1 and later bundle OpenSearch 3.9.0. Ea
 > - Upgrade with `--reset-then-reuse-values` (Helm 3.14 or later), as in the commands above. `--reuse-values` keeps the previous chart's defaults, so OpenSearch stays on 3.3.0, and when upgrading from a version with Fluent Bit 4.x, Fluent Bit 5.x is probed on a readiness path it no longer serves. The chart refuses to render in that case.
 > - With Helm 4 and the operator-based OpenSearch, add `--server-side=false`. The operator updates fields of the `OpenSearchCluster` resource after it is created, and Helm 4's server-side apply rejects any upgrade that sets them again.
 
+## Upgrading from 0.8.x
+
+0.9.0 maps the Resource labels of Kubernetes events (`openchoreo.dev/resource` and `openchoreo.dev/resource-uid`). Daily indices created after the upgrade get these fields from the index template. Existing `k8s-events-*` indices, including the index for the day of the upgrade, keep the 0.8.x mapping, so events written to them can't be filtered by Resource.
+
+To filter events by Resource from the day of the upgrade, add the fields to the existing indices after the `helm upgrade` to 0.9.0:
+
+```bash
+./scripts/upgrade-to-0-9.sh
+```
+
+Events written before the fields are added stay out of Resource-scoped queries until their indices reach the end of their retention period.
+
 ## Upgrading from 0.7.x
 
 0.8.0 maps the release line labels of Kubernetes events and the release line of audit records. Daily indices created after the upgrade get these fields from the index templates. Existing `k8s-events-*` and audit indices, including the indices for the day of the upgrade, keep the 0.7.x mapping, so records written to them can't be filtered by release line. Records written before the upgrade carry no release line, so no action is needed for them.

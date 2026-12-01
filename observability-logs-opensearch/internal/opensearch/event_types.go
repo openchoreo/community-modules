@@ -25,6 +25,22 @@ type EventEntry struct {
 	EnvironmentName string    `json:"environmentName"`
 	EnvironmentID   string    `json:"environmentId"`
 	NamespaceName   string    `json:"namespaceName"`
+	// ResourceName and ResourceID are set on the events of a Resource's objects.
+	ResourceName string `json:"resourceName,omitempty"`
+	ResourceID   string `json:"resourceId,omitempty"`
+}
+
+// ResourceEventsQueryParams holds query parameters for the events of one Resource in one
+// environment. Every ID is required.
+type ResourceEventsQueryParams struct {
+	StartTime     string `json:"startTime"`
+	EndTime       string `json:"endTime"`
+	NamespaceName string `json:"namespaceName"`
+	ProjectID     string `json:"projectId"`
+	ResourceID    string `json:"resourceId"`
+	EnvironmentID string `json:"environmentId"`
+	Limit         int    `json:"limit"`
+	SortOrder     string `json:"sortOrder"`
 }
 
 // EventsQueryParams holds query parameters for the component-scoped events query.
@@ -109,6 +125,8 @@ func ParseEventHit(hit Hit) EventEntry {
 		entry.EnvironmentName = getStringValue(res, strings.TrimPrefix(EvEnvironmentName, resPrefix))
 		entry.EnvironmentID = getStringValue(res, strings.TrimPrefix(EvEnvironmentID, resPrefix))
 		entry.NamespaceName = getStringValue(res, strings.TrimPrefix(EvNamespaceName, resPrefix))
+		entry.ResourceName = getStringValue(res, strings.TrimPrefix(EvResourceName, resPrefix))
+		entry.ResourceID = getStringValue(res, strings.TrimPrefix(EvResourceID, resPrefix))
 	}
 
 	return entry

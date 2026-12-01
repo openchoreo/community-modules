@@ -190,6 +190,12 @@ k8sEventsIndexTemplate='
                             "dev/project-uid": {
                               "type": "keyword"
                             },
+                            "dev/resource": {
+                              "type": "keyword"
+                            },
+                            "dev/resource-uid": {
+                              "type": "keyword"
+                            },
                             "dev/environment": {
                               "type": "keyword"
                             },

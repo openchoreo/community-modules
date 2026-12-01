@@ -38,6 +38,10 @@ const (
 	EvProjectName = evLabelPrefix + ProjectName
 	// EvProjectID is the OpenChoreo project UID label field path.
 	EvProjectID = evLabelPrefix + ProjectID
+	// EvResourceName is the OpenChoreo Resource name label field path.
+	EvResourceName = evLabelPrefix + ResourceName
+	// EvResourceID is the OpenChoreo Resource UID label field path.
+	EvResourceID = evLabelPrefix + ResourceID
 	// EvEnvironmentName is the OpenChoreo environment name label field path.
 	EvEnvironmentName = evLabelPrefix + EnvironmentName
 	// EvEnvironmentID is the OpenChoreo environment UID label field path.

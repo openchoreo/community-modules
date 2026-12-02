@@ -145,7 +145,8 @@ type MonitorRef struct {
 
 // SearchMonitorsByName searches alerting monitors by name using the Alerting plugin API. The
 // search matches the name as a phrase, so it can return monitors whose names only contain it;
-// callers compare MonitorRef.Name to pick exact matches. Exact matches rank first.
+// callers compare MonitorRef.Name to pick exact matches. Exact matches rank first. It returns an
+// error when the exact matches may not all fit in the hits it reads.
 func (c *Client) SearchMonitorsByName(ctx context.Context, name string) ([]MonitorRef, error) {
 	path := "/_plugins/_alerting/monitors/_search"
 	nameJSON, err := json.Marshal(name)
@@ -192,6 +193,11 @@ func (c *Client) SearchMonitorsByName(ctx context.Context, name string) ([]Monit
 			return nil, fmt.Errorf("monitor search response missing _id field")
 		}
 		refs = append(refs, MonitorRef{ID: hit.ID, Name: monitorNameFromSource(hit.Source)})
+	}
+	// Exact matches rank first, so a full page that still ends in one may have left more of them
+	// out. Callers update and delete every monitor of that name, and must not act on part of them.
+	if len(refs) == maxMonitorSearchHits && refs[len(refs)-1].Name == name {
+		return nil, fmt.Errorf("at least %d monitors are named %q; cannot list all of them", maxMonitorSearchHits, name)
 	}
 	return refs, nil
 }
@@ -351,6 +357,13 @@ func (c *Client) DeleteMonitor(ctx context.Context, monitorID string) error {
 		return fmt.Errorf("monitor delete request failed: %w", err)
 	}
 	defer res.Body.Close()
+
+	// A monitor that is already gone is what the caller wanted. Overlapping updates or deletes of a
+	// rule delete the same monitors, and the one that comes second must not fail for it.
+	if res.StatusCode == http.StatusNotFound {
+		c.logger.Debug("Monitor already deleted", "monitor_id", monitorID)
+		return nil
+	}
 
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusNoContent {
 		bodyBytes, _ := io.ReadAll(res.Body)

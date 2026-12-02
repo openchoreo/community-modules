@@ -58,10 +58,10 @@ type ServerInterface interface {
 	// (POST /api/v1alpha1/platform-logs/query)
 	QueryPlatformLogs(w http.ResponseWriter, r *http.Request)
 	// Query the Kubernetes events of a Resource
-	// (POST /api/v1alpha1/resource-events/query)
+	// (POST /api/v1alpha1/resources/events/query)
 	QueryResourceEvents(w http.ResponseWriter, r *http.Request)
 	// Query the logs of a Resource
-	// (POST /api/v1alpha1/resource-logs/query)
+	// (POST /api/v1alpha1/resources/logs/query)
 	QueryResourceLogs(w http.ResponseWriter, r *http.Request)
 	// Health check
 	// (GET /health)
@@ -470,8 +470,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/audit-logs/query", wrapper.QueryAuditLogs)
 	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/platform-logs/filter-values", wrapper.QueryPlatformLogFilterValues)
 	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/platform-logs/query", wrapper.QueryPlatformLogs)
-	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/resource-events/query", wrapper.QueryResourceEvents)
-	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/resource-logs/query", wrapper.QueryResourceLogs)
+	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/resources/events/query", wrapper.QueryResourceEvents)
+	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/resources/logs/query", wrapper.QueryResourceLogs)
 	m.HandleFunc("GET "+options.BaseURL+"/health", wrapper.Health)
 
 	return m
@@ -1241,10 +1241,10 @@ type StrictServerInterface interface {
 	// (POST /api/v1alpha1/platform-logs/query)
 	QueryPlatformLogs(ctx context.Context, request QueryPlatformLogsRequestObject) (QueryPlatformLogsResponseObject, error)
 	// Query the Kubernetes events of a Resource
-	// (POST /api/v1alpha1/resource-events/query)
+	// (POST /api/v1alpha1/resources/events/query)
 	QueryResourceEvents(ctx context.Context, request QueryResourceEventsRequestObject) (QueryResourceEventsResponseObject, error)
 	// Query the logs of a Resource
-	// (POST /api/v1alpha1/resource-logs/query)
+	// (POST /api/v1alpha1/resources/logs/query)
 	QueryResourceLogs(ctx context.Context, request QueryResourceLogsRequestObject) (QueryResourceLogsResponseObject, error)
 	// Health check
 	// (GET /health)
@@ -1931,12 +1931,12 @@ var swaggerSpec = []string{
 	"GSg7pkkOqp7qHdPkn5+8FkcPc0gf61T36begDZrnuvV/pvoWBYDEaavqcb6CEEGuvJvqzncxNhkVMrae",
 	"bRna2ES312oTF4hPyV6rzbdnDwbl20CFkg8k7Q7UyfrIYu9QdZbP5pLPcvD3lYP5If8DWExuYkno8q9h",
 	"a8Jxcuz4MKv5Rlh5PVC9JQgqnRIBt6uSZyHEG5y1UAVzznFCrE9sHeTJH4ER/643j96aCT2E9qJDLZ/5",
-	"7me++9H47h+C1TKD6wz7CB6acojeJEXgVrb3Nrrd7E9WO4nJDBO3j/xwOLHpeE+SVTLv7M8UG2suxXSz",
-	"ONR7Tih9ZSrkHozqGeTD3cIhH4gT76lO8sdLUHKnkbFZ5Pcky1Ob59L4HWJh/0is7o5GsW3s0PcSLxTp",
-	"tHYTBvSyp0HOIRPf2B9Sv822buZGilG3nyyfOsiIPqBCOFjx4CMzoeGc9DfKAfCZEX1mRPsZUeQGvbwn",
-	"U5hWICtPNY17o+cerwCjS1Yg+EVyPTVJ5diOBJ3sQqS5/fc8Ut2M5TyGDnmPeHibY/Ki7y78Kx49Unxs",
-	"h/b+6/cYJB237hhNDZoP27kojNbBWrqQqoLepPp9E230XU21bWkLN8w7XeDWZ0TDPyPZvEs//mOXY8Xb",
-	"q6zaDOZtGA5R3m6oWRaSwJnNyU/d8z292NdCPui+D8Po3/367v8PAMbR9sCQDAEA",
+	"7me++9H47h+C1TKD6wz7CB4as3+6G+UI3Er33oa3m/3Zaicxm2Fi95EhDmc2He/Jskr2nf2pYmPRpZhv",
+	"Fod6zwmlr0yF7INhPYOMuFs55AOx4j3lSf54GUruNDQ2C/2eZIlq82Qav0Mw7B+J193RKLatHfpeYoYi",
+	"ndZuxoBe/jTIOWTiG/tj6nf41s0cSTHu9pNlVAc50QdUCQdrHnxkLjSclf5GWQA+c6LPnGg/J4rcoJf5",
+	"ZCrTCmTlqapxb/zc4xVgfMkKBL9Izqcm6RzbsaCTXZA0t/+eR6qbs5zH0CHvEQ9vc0xm9N2Ff8WjR4qP",
+	"7dDef/0eg6Tj1h2jqUHzYTsXhdE62EsXUlXQm1a/b6KNvqupti1tIYd5pwvc+oxo+Gckm3fpx3/scqx4",
+	"f5VVm8O8DcQhytsNNsuCEji3OXmqe76nF/tayAfd92EY/btf3/3/AQCKyMn+kgwBAA==",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

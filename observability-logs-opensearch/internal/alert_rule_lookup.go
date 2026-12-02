@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
@@ -36,9 +37,11 @@ func (h *LogsHandler) findRuleMonitor(ctx context.Context, namespace, name strin
 }
 
 // findRuleMonitors returns the monitors of the alert rule with the given namespace and name: the
-// current one first, then a legacy one. A legacy monitor is only returned when it was built from
-// this namespace's rule. Without a namespace, it returns the first monitor of a rule with that
-// name, in any namespace, for observers that predate namespaced rule identity.
+// current ones first, ordered by ID, then the legacy ones. A rule should have one monitor, but overlapping creates
+// can leave it with several of the same name, so all of them are returned for update and delete to
+// act on. A legacy monitor is only returned when it was built from this namespace's rule. Without a
+// namespace, it returns the first monitor of a rule with that name, in any namespace, for observers
+// that predate namespaced rule identity.
 func (h *LogsHandler) findRuleMonitors(ctx context.Context, namespace, name string) ([]ruleMonitor, error) {
 	if namespace == "" {
 		return h.findRuleMonitorsByName(ctx, name)
@@ -52,9 +55,12 @@ func (h *LogsHandler) findRuleMonitors(ctx context.Context, namespace, name stri
 	for _, ref := range refs {
 		if ref.Name == opensearch.MonitorName(namespace, name) {
 			monitors = append(monitors, ruleMonitor{id: ref.ID})
-			break
 		}
 	}
+	// Search hits of the same name come in no fixed order. An update keeps the first monitor and
+	// deletes the others, so two concurrent updates that saw different orders would each delete the
+	// monitor the other kept, leaving the rule with none. Ordering by ID makes them keep the same one.
+	slices.SortFunc(monitors, func(a, b ruleMonitor) int { return strings.Compare(a.id, b.id) })
 
 	refs, err = h.osClient.SearchMonitorsByName(ctx, name)
 	if err != nil {
@@ -70,7 +76,6 @@ func (h *LogsHandler) findRuleMonitors(ctx context.Context, namespace, name stri
 		}
 		if ns, n := ruleIdentity(monitor); ns == namespace && n == name {
 			monitors = append(monitors, ruleMonitor{id: ref.ID, legacy: true})
-			break
 		}
 	}
 	return monitors, nil

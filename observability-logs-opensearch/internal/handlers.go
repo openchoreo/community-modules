@@ -890,21 +890,20 @@ func (h *LogsHandler) UpdateAlertRule(ctx context.Context, request gen.UpdateAle
 
 	rm := monitors[0]
 	monitorID := rm.id
+	// Every other monitor of the rule would evaluate it a second time: a duplicate that overlapping
+	// creates left, or a legacy monitor that an interrupted migration or a module downgrade left.
+	leftovers := monitors[1:]
 	if rm.legacy {
-		// Replace the legacy monitor, named after the rule alone, with one named after the rule's
+		// Replace the legacy monitors, named after the rule alone, with one named after the rule's
 		// namespace and name.
 		monitorID, _, err = h.osClient.CreateMonitor(ctx, monitorBody)
-		if err == nil {
-			err = h.osClient.DeleteMonitor(ctx, rm.id)
-		}
+		leftovers = monitors
 	} else {
 		_, err = h.osClient.UpdateMonitor(ctx, monitorID, monitorBody)
-		// A legacy monitor left next to the current one, as an interrupted migration or a module
-		// downgrade leaves it, would evaluate the rule a second time.
-		for _, leftover := range monitors[1:] {
-			if err == nil {
-				err = h.osClient.DeleteMonitor(ctx, leftover.id)
-			}
+	}
+	for _, leftover := range leftovers {
+		if err == nil {
+			err = h.osClient.DeleteMonitor(ctx, leftover.id)
 		}
 	}
 	if err != nil {

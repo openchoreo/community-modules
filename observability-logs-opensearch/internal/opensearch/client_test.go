@@ -231,6 +231,48 @@ func TestSearchMonitorsByName(t *testing.T) {
 		}
 	})
 
+	// Callers update and delete every monitor of a rule's name. A search that silently dropped some
+	// of them would let a delete report success while monitors of the rule keep firing, so the
+	// search has to fail when the exact matches may continue past the hits it read.
+	searchWithHits := func(t *testing.T, names []string) ([]MonitorRef, error) {
+		t.Helper()
+		hits := make([]string, 0, len(names))
+		for i, name := range names {
+			hits = append(hits, fmt.Sprintf(`{"_id": "id-%d", "_source": {"name": %q}}`, i, name))
+		}
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"hits": {"total": {"value": %d, "relation": "eq"}, "hits": [%s]}}`, len(names), strings.Join(hits, ","))
+		}))
+		defer server.Close()
+		return newTestClient(t, server.URL).SearchMonitorsByName(context.Background(), "ns-a/test-monitor")
+	}
+
+	t.Run("fails when exact matches may continue past the returned hits", func(t *testing.T) {
+		names := make([]string, maxMonitorSearchHits)
+		for i := range names {
+			names[i] = "ns-a/test-monitor"
+		}
+		if refs, err := searchWithHits(t, names); err == nil {
+			t.Fatalf("expected an error, got %d monitors", len(refs))
+		}
+	})
+
+	t.Run("a full page that ends past the exact matches is complete", func(t *testing.T) {
+		names := make([]string, maxMonitorSearchHits)
+		for i := range names {
+			names[i] = "ns-a/test-monitor-2"
+		}
+		names[0], names[1] = "ns-a/test-monitor", "ns-a/test-monitor"
+		refs, err := searchWithHits(t, names)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(refs) != maxMonitorSearchHits {
+			t.Fatalf("expected %d monitors, got %d", maxMonitorSearchHits, len(refs))
+		}
+	})
+
 	t.Run("not found", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/_plugins/_alerting/monitors/_search" {
@@ -447,7 +489,9 @@ func TestDeleteMonitor(t *testing.T) {
 		}
 	})
 
-	t.Run("error", func(t *testing.T) {
+	// Overlapping updates or deletes of a rule delete the same monitors. The one that comes second
+	// finds the monitor gone, which is the outcome it wanted, so it must not report a failure.
+	t.Run("a monitor that is already gone is not an error", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusNotFound)
 			fmt.Fprint(w, `{"error":"not found"}`)
@@ -456,8 +500,22 @@ func TestDeleteMonitor(t *testing.T) {
 
 		client := newTestClient(t, server.URL)
 		err := client.DeleteMonitor(context.Background(), "nonexistent")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
+
+	t.Run("error", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, `{"error":"internal"}`)
+		}))
+		defer server.Close()
+
+		client := newTestClient(t, server.URL)
+		err := client.DeleteMonitor(context.Background(), "a1b2c3d4-e5f6-7890-abcd-ef1234567890")
 		if err == nil {
-			t.Fatal("expected error for 404")
+			t.Fatal("expected error for 500")
 		}
 	})
 }

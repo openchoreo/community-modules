@@ -17,7 +17,7 @@ import (
 	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
 )
 
-// QueryResourceLogs implements POST /api/v1alpha1/resource-logs/query.
+// QueryResourceLogs implements POST /api/v1alpha1/resources/logs/query.
 func (h *LogsHandler) QueryResourceLogs(ctx context.Context, request gen.QueryResourceLogsRequestObject) (gen.QueryResourceLogsResponseObject, error) {
 	req := request.Body
 	if req == nil {
@@ -83,7 +83,7 @@ func (h *LogsHandler) searchResourceLogs(ctx context.Context, params opensearch.
 	return h.osClient.Search(ctx, indices, query)
 }
 
-// QueryResourceEvents implements POST /api/v1alpha1/resource-events/query.
+// QueryResourceEvents implements POST /api/v1alpha1/resources/events/query.
 func (h *LogsHandler) QueryResourceEvents(ctx context.Context, request gen.QueryResourceEventsRequestObject) (gen.QueryResourceEventsResponseObject, error) {
 	req := request.Body
 	if req == nil {

@@ -46,7 +46,7 @@ type ServerInterface interface {
 	// (POST /api/v1alpha1/metrics/runtime-topology)
 	QueryRuntimeTopology(w http.ResponseWriter, r *http.Request)
 	// Query the metrics of a Resource
-	// (POST /api/v1alpha1/resource-metrics/query)
+	// (POST /api/v1alpha1/resources/metrics/query)
 	QueryResourceMetrics(w http.ResponseWriter, r *http.Request)
 	// Health check
 	// (GET /healthz)
@@ -381,7 +381,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc("PUT "+options.BaseURL+"/api/v1alpha1/alerts/rules/{ruleName}", wrapper.UpdateAlertRule)
 	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/alerts/webhook", wrapper.HandleAlertWebhook)
 	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/metrics/runtime-topology", wrapper.QueryRuntimeTopology)
-	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/resource-metrics/query", wrapper.QueryResourceMetrics)
+	m.HandleFunc("POST "+options.BaseURL+"/api/v1alpha1/resources/metrics/query", wrapper.QueryResourceMetrics)
 	m.HandleFunc("GET "+options.BaseURL+"/healthz", wrapper.Health)
 
 	return m
@@ -830,7 +830,7 @@ type StrictServerInterface interface {
 	// (POST /api/v1alpha1/metrics/runtime-topology)
 	QueryRuntimeTopology(ctx context.Context, request QueryRuntimeTopologyRequestObject) (QueryRuntimeTopologyResponseObject, error)
 	// Query the metrics of a Resource
-	// (POST /api/v1alpha1/resource-metrics/query)
+	// (POST /api/v1alpha1/resources/metrics/query)
 	QueryResourceMetrics(ctx context.Context, request QueryResourceMetricsRequestObject) (QueryResourceMetricsResponseObject, error)
 	// Health check
 	// (GET /healthz)
@@ -1211,12 +1211,12 @@ var swaggerSpec = []string{
 	"WQ83FcxL9rSukrp+JN8T4I6xtY+8yWcxIEkyG1ANO3Qv2VOvtAmvmIrr+53MH+7UDZQoEmSK5iifmap8",
 	"pWEMjxhd2rKwP2h0Up+PM6eMXGip+SrbpamLk5fS1Hg1LF2QMvHiJcM/S0z0RIpDQUr7nQ/csqogbCaQ",
 	"pOYonolUbCATqKv06pwPFD+MdA49spEaK+IHlHJQxg+WW75VQ/7J1RCNxSMS/1euoHVFm9069WvOKUdp",
-	"NjT+gsHBoYSn2ja7e+hivXPK7GWXJU9nis90K683k6avQXFYVjS328W1IGVmnM6zebAc1J9uWl2oPjK9",
-	"V0E5cEmMJ4e7r3HaYf3W3Yw77mJsDnbHWw6ZG4S2n5RvOqa3WObuNSQPZZm33OTz2OZ5/KamPcvg30LI",
-	"v8JAnbfySdoOsSctM+R1x7VLfq48Z4c2pJ32MP/jpFNsHRAPGZMMSa6yf5tG7VDO/jhDHRpl5sLSXGW9",
-	"y5OnNqK8NoPvmrnvdoI1Vzw3d4NaJDdT7mUfcuHMIq+zch6OEYQXd0DSRL5dHHuOZwEJZwztleHuuumt",
-	"F1o3kCp2X+ttIPV2T5bpiZaClgzZx1qEbuqHX0bMjCuRtPcgTS6wOTb3ZTwXVRBG1sZ3h0C4PdoQQhv3",
-	"0EC3iJsPN/83AJOIvmDbbAAA",
+	"NjT+gsHBoYSn2ja7e+hivXPK7GWXJU9nis90K683k6avQXFYVjS328W1IGVmnM6zebAc1J9uWl3IH3aW",
+	"+1WUA7fEeHq4CxunndZvXc644zLG5mR3vOWUuUFo+1H5pmV6i2nu3kPyUKZ5y1U+j22fx69q2rMO/i2G",
+	"/Css1HkroaQNEXvSskNed1y/5OfKc3ZoRNp5D/N/TjrF1gnxkDXJkOQq+7fp1A4l7Y8z1LFRZm4szVXW",
+	"uz15aifKazP4rqn7bitYc8dzczmoRXIz5WL2IRfOLPI6LefhGEF4cQckTejbxbHneRaQcMbQ3hnu7pve",
+	"eqN1A6li97XeBlJv+2SZnmgpaMmQfaxF6KZ++GXEzLgaSXsT0iQDm3NzX8aTUQVhZG2cdwiE26QNIbRx",
+	"Dw10i7j5cPN/AwD1OGh83GwAAA==",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

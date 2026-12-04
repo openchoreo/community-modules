@@ -187,7 +187,7 @@ func TestToSpansListResponse_Status(t *testing.T) {
 				SpanKind:      "CLIENT",
 				Status:        "error",
 				StatusMessage: "404 Not Found",
-				Attributes:    map[string]interface{}{"http.response.status": 404},
+				Attributes:    map[string]interface{}{"http.response.status_code": 404},
 			},
 			{
 				SpanID:   "span-2",
@@ -244,8 +244,8 @@ func TestToSpanDetailsResponse(t *testing.T) {
 		Status:        "error",
 		StatusMessage: "connection refused",
 		Attributes: map[string]interface{}{
-			"http.response.status": 404,
-			"xray.namespace":       "remote",
+			"http.response.status_code": 404,
+			"server.address":            "example.com",
 		},
 		ResourceAttributes: map[string]interface{}{
 			"cloud.platform": "AWS::EKS::Container",
@@ -263,7 +263,7 @@ func TestToSpanDetailsResponse(t *testing.T) {
 	if resp.Attributes == nil {
 		t.Fatal("expected attributes to be populated")
 	}
-	if v := (*resp.Attributes)["http.response.status"]; v != 404 {
+	if v := (*resp.Attributes)["http.response.status_code"]; v != 404 {
 		t.Errorf("expected native int attribute value 404, got %#v", v)
 	}
 	if resp.ResourceAttributes == nil {

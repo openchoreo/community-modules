@@ -51,6 +51,14 @@ opentelemetry-collector:
     create: false
     existingName: "tracing-aws-xray-collector-config"
 
+  # The collector reads its config once, from the ConfigMap above, which this
+  # chart renders. The subchart cannot hash a ConfigMap it does not render, so
+  # its own checksum/config annotation never changes. The release revision
+  # changes on every `helm upgrade`, which rolls the collector onto the current
+  # config. The subchart renders this value as a template.
+  podAnnotations:
+    openchoreo.dev/helm-revision: "{{ .Release.Revision }}"
+
   extraEnvsFrom:
     - configMapRef:
         name: tracing-aws-xray-collector-env

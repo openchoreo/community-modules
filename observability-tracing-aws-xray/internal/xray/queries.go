@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"log/slog"
 	"sort"
 	"strconv"
@@ -83,6 +84,21 @@ func jsonNumberToNanos(n json.Number) int64 {
 
 const MaxQueryLimit = 1000
 
+// maxTracesTotal caps the total of a traces list. It is one more than
+// MaxQueryLimit, so that a list of MaxQueryLimit traces still reports a total
+// larger than the number of traces it returns when the range holds more.
+const maxTracesTotal = MaxQueryLimit + 1
+
+// sortOrderAsc is the sort order that lists the oldest traces and spans first.
+const sortOrderAsc = "asc"
+
+// maxAscendingSummaries bounds the trace summaries read per filter expression
+// for a list in ascending order. X-Ray lists the newest traces of a time range
+// first and takes no sort order, so the oldest traces are known only once every
+// summary in the range is read. A range that holds more traces than this lists
+// the oldest of its newest maxAscendingSummaries traces.
+const maxAscendingSummaries = 10 * MaxQueryLimit
+
 // GetTraces queries X-Ray for trace summaries matching the given parameters.
 func (c *Client) GetTraces(ctx context.Context, params TracesQueryParams) (*TracesResult, error) {
 	startedAt := time.Now()
@@ -94,27 +110,45 @@ func (c *Client) GetTraces(ctx context.Context, params TracesQueryParams) (*Trac
 		limit = MaxQueryLimit
 	}
 
+	// The newest limit traces are among the first limit summaries X-Ray
+	// returns. One more summary is read, so that total is larger than the
+	// number of traces returned whenever the range holds more: a caller that
+	// pages by raising limit takes a total equal to the number of traces in the
+	// same response as the end of the range. The oldest limit traces can be
+	// anywhere in the range, so an ascending list reads the whole range, up to
+	// maxAscendingSummaries, before it is cut.
+	ascending := params.SortOrder == sortOrderAsc
+	readLimit := limit + 1
+	if ascending {
+		readLimit = maxAscendingSummaries
+	}
+
 	filterExprs := traceFilterExpressions(params.Scope)
 	var allSummaries []xraytypes.TraceSummary
 	for _, filterExpr := range filterExprs {
-		summaries, err := c.getTraceSummaries(ctx, params, filterExpr, limit)
+		summaries, more, err := c.getTraceSummaries(ctx, params, filterExpr, readLimit)
 		if err != nil {
 			return nil, err
 		}
+		if ascending && more {
+			c.logger.Warn("Time range holds more traces than an ascending list reads, older traces are left out",
+				slog.Int("summariesRead", len(summaries)))
+		}
 		allSummaries = appendNewTraceSummaries(allSummaries, summaries)
 	}
-	if len(filterExprs) > 1 {
+	// The summaries are sorted before the cut: X-Ray documents no order within
+	// what it returns, and two filter expressions are read one after the other.
+	if ascending {
+		sortTraceSummariesAsc(allSummaries)
+	} else {
 		sortTraceSummariesDesc(allSummaries)
 	}
 
-	// Every line's merged queries can return up to twice MaxQueryLimit traces.
-	total := min(len(allSummaries), MaxQueryLimit)
+	// More summaries than maxTracesTotal can be read: whole pages are kept, two
+	// filter expressions are merged, and an ascending list reads the range.
+	total := min(len(allSummaries), maxTracesTotal)
 	if len(allSummaries) > limit {
 		allSummaries = allSummaries[:limit]
-	}
-
-	if params.SortOrder == "asc" {
-		sortTraceSummariesAsc(allSummaries)
 	}
 
 	traces := make([]TraceEntry, 0, len(allSummaries))
@@ -123,7 +157,14 @@ func (c *Client) GetTraces(ctx context.Context, params TracesQueryParams) (*Trac
 		traces = append(traces, entry)
 	}
 
-	c.enrichTraceEntries(ctx, traces)
+	traces, dropped, err := c.enrichTraceEntries(ctx, params, traces)
+	if err != nil {
+		return nil, err
+	}
+	// Only the traces read here are known to lack a root span, so
+	// the ones past the limit stay counted.
+	total = max(total-dropped, len(traces))
+	sortTraceEntries(traces, params.SortOrder)
 
 	tookMs := int(time.Since(startedAt).Milliseconds())
 	return &TracesResult{
@@ -134,8 +175,10 @@ func (c *Client) GetTraces(ctx context.Context, params TracesQueryParams) (*Trac
 }
 
 // getTraceSummaries pages through the trace summaries matching filterExpr until it has read limit
-// of them or there are no more.
-func (c *Client) getTraceSummaries(ctx context.Context, params TracesQueryParams, filterExpr string, limit int) ([]xraytypes.TraceSummary, error) {
+// of them or there are no more, and reports whether X-Ray had more pages when it stopped. Only the
+// ID and the start time of a summary are kept, the two fields the list is built from, so that a
+// long read stays small.
+func (c *Client) getTraceSummaries(ctx context.Context, params TracesQueryParams, filterExpr string, limit int) ([]xraytypes.TraceSummary, bool, error) {
 	input := &xray.GetTraceSummariesInput{
 		StartTime:     aws.Time(params.StartTime),
 		EndTime:       aws.Time(params.EndTime),
@@ -156,17 +199,19 @@ func (c *Client) getTraceSummaries(ctx context.Context, params TracesQueryParams
 		output, err := c.xray.GetTraceSummaries(ctx, input)
 		if err != nil {
 			c.logger.Error("Failed to get trace summaries from X-Ray", slog.Any("error", err))
-			return nil, fmt.Errorf("failed to get trace summaries: %w", err)
+			return nil, false, fmt.Errorf("failed to get trace summaries: %w", err)
 		}
 
-		summaries = append(summaries, output.TraceSummaries...)
+		for _, s := range output.TraceSummaries {
+			summaries = append(summaries, xraytypes.TraceSummary{Id: s.Id, StartTime: s.StartTime})
+		}
 
-		if output.NextToken == nil || len(summaries) >= limit {
-			break
+		more := aws.ToString(output.NextToken) != ""
+		if !more || len(summaries) >= limit {
+			return summaries, more, nil
 		}
 		nextToken = output.NextToken
 	}
-	return summaries, nil
 }
 
 // appendNewTraceSummaries appends the summaries of traces not already in to.
@@ -192,17 +237,12 @@ func appendNewTraceSummaries(to, summaries []xraytypes.TraceSummary) []xraytypes
 func (c *Client) GetSpans(ctx context.Context, params TracesQueryParams) (*SpansResult, error) {
 	startedAt := time.Now()
 
-	xrayTraceID := toXRayTraceID(params.TraceID)
-
-	output, err := c.xray.BatchGetTraces(ctx, &xray.BatchGetTracesInput{
-		TraceIds: []string{xrayTraceID},
-	})
+	traces, err := c.batchGetTraces(ctx, []string{toXRayTraceID(params.TraceID)})
 	if err != nil {
-		c.logger.Error("Failed to batch get traces from X-Ray", slog.Any("error", err))
-		return nil, fmt.Errorf("failed to batch get traces: %w", err)
+		return nil, err
 	}
 
-	if len(output.Traces) == 0 {
+	if len(traces) == 0 {
 		return &SpansResult{
 			Spans:  []SpanEntry{},
 			Total:  0,
@@ -210,7 +250,8 @@ func (c *Client) GetSpans(ctx context.Context, params TracesQueryParams) (*Spans
 		}, nil
 	}
 
-	spans := flattenTrace(output.Traces[0], params, params.IncludeAttributes)
+	spans := flattenTrace(traces[0], params, params.IncludeAttributes)
+	sortSpanEntries(spans, params.SortOrder)
 
 	limit := params.Limit
 	if limit <= 0 {
@@ -240,22 +281,23 @@ var ErrSpanNotFound = errors.New("span not found")
 // attributes of the returned span. A span without an openchoreo.dev/namespace
 // resource attribute is reported as ErrSpanNotFound, so only OpenChoreo spans
 // are served from the X-Ray account.
+//
+// A span is built from the one segment document that holds it, so the trace is
+// read a page at a time and the read stops at the page with the span.
 func (c *Client) GetSpanDetail(ctx context.Context, params TracesQueryParams) (*SpanDetailResult, error) {
-	xrayTraceID := toXRayTraceID(params.TraceID)
-
-	output, err := c.xray.BatchGetTraces(ctx, &xray.BatchGetTracesInput{
-		TraceIds: []string{xrayTraceID},
-	})
-	if err != nil {
-		c.logger.Error("Failed to batch get traces from X-Ray", slog.Any("error", err))
-		return nil, fmt.Errorf("failed to batch get traces: %w", err)
+	var detail *SpanDetail
+pages:
+	for page, err := range c.tracePages(ctx, []string{toXRayTraceID(params.TraceID)}) {
+		if err != nil {
+			return nil, err
+		}
+		for _, trace := range page {
+			if detail = findSpanDetail(trace, params.SpanID); detail != nil {
+				break pages
+			}
+		}
 	}
 
-	if len(output.Traces) == 0 {
-		return nil, ErrSpanNotFound
-	}
-
-	detail := findSpanDetail(output.Traces[0], params.SpanID)
 	if detail == nil {
 		return nil, ErrSpanNotFound
 	}
@@ -268,125 +310,299 @@ func (c *Client) GetSpanDetail(ctx context.Context, params TracesQueryParams) (*
 
 const batchGetTracesMaxIDs = 5
 
-// enrichTraceEntries calls BatchGetTraces to fill in precise durations and span
-// counts that the GetTraceSummaries API does not provide at full precision.
-func (c *Client) enrichTraceEntries(ctx context.Context, traces []TraceEntry) {
-	if len(traces) == 0 {
-		return
-	}
+// batchGetTracesRetryDelay is how long batchGetTracesPage waits before it
+// retries a failed call.
+const batchGetTracesRetryDelay = 250 * time.Millisecond
 
-	traceIndex := make(map[string]int, len(traces))
-	var ids []string
-	for i, t := range traces {
-		xid := toXRayTraceID(t.TraceID)
-		ids = append(ids, xid)
-		traceIndex[xid] = i
-	}
+// batchGetTraces fetches the given X-Ray trace IDs and reads every page. A trace
+// whose segments span several pages is returned once, with all its segments.
+// Traces X-Ray has not finished processing are left out.
+func (c *Client) batchGetTraces(ctx context.Context, ids []string) ([]xraytypes.Trace, error) {
+	var traces []xraytypes.Trace
+	index := make(map[string]int, len(ids))
 
-	for start := 0; start < len(ids); start += batchGetTracesMaxIDs {
-		end := start + batchGetTracesMaxIDs
-		if end > len(ids) {
-			end = len(ids)
-		}
-
-		out, err := c.xray.BatchGetTraces(ctx, &xray.BatchGetTracesInput{
-			TraceIds: ids[start:end],
-		})
+	for page, err := range c.tracePages(ctx, ids) {
 		if err != nil {
-			c.logger.Warn("Failed to enrich trace entries", slog.Any("error", err))
-			return
+			return nil, err
 		}
+		for _, t := range page {
+			id := aws.ToString(t.Id)
+			if i, ok := index[id]; ok && id != "" {
+				traces[i].Segments = append(traces[i].Segments, t.Segments...)
+				continue
+			}
+			index[id] = len(traces)
+			traces = append(traces, t)
+		}
+	}
 
-		for _, t := range out.Traces {
-			if t.Id == nil {
-				continue
-			}
-			idx, ok := traceIndex[*t.Id]
-			if !ok {
-				continue
-			}
-			dur, count, minStartNs, maxEndNs, hasErrors := computeTraceSummary(t)
-			traces[idx].DurationNs = dur
-			traces[idx].SpanCount = count
-			traces[idx].HasErrors = traces[idx].HasErrors || hasErrors
-			if minStartNs > 0 {
-				traces[idx].StartTime = time.Unix(0, minStartNs)
-			}
-			if maxEndNs > 0 {
-				traces[idx].EndTime = time.Unix(0, maxEndNs)
+	return traces, nil
+}
+
+// tracePages reads the given X-Ray trace IDs, at most batchGetTracesMaxIDs per
+// call, and yields the traces of each page X-Ray returns, following NextToken.
+// A trace whose segments span several pages is yielded once for each of them,
+// with the segments of that page. The read ends when the caller stops ranging,
+// or with the error of a call that failed.
+func (c *Client) tracePages(ctx context.Context, ids []string) iter.Seq2[[]xraytypes.Trace, error] {
+	return func(yield func([]xraytypes.Trace, error) bool) {
+		for start := 0; start < len(ids); start += batchGetTracesMaxIDs {
+			end := min(start+batchGetTracesMaxIDs, len(ids))
+			input := &xray.BatchGetTracesInput{TraceIds: ids[start:end]}
+
+			for {
+				out, err := c.batchGetTracesPage(ctx, input)
+				if err != nil {
+					c.logger.Error("Failed to batch get traces from X-Ray", slog.Any("error", err))
+					yield(nil, fmt.Errorf("failed to batch get traces: %w", err))
+					return
+				}
+				if !yield(out.Traces, nil) {
+					return
+				}
+
+				if out.NextToken == nil || *out.NextToken == "" {
+					break
+				}
+				input = &xray.BatchGetTracesInput{TraceIds: ids[start:end], NextToken: out.NextToken}
 			}
 		}
 	}
 }
 
-// computeTraceSummary parses all segments in a trace to find the precise
-// duration (max end - min start across all segments and subsegments), total
-// span count, and whether any segment/subsegment is marked as an error.
-func computeTraceSummary(trace xraytypes.Trace) (durationNs int64, spanCount int, minStartNs int64, maxEndNs int64, hasErrors bool) {
+// batchGetTracesPage reads one page of BatchGetTraces. A failed call is tried
+// once more after a short wait, on top of the SDK's own retries: a traces list
+// makes one call for every batchGetTracesMaxIDs traces, and fails as a whole
+// when one of them does. A request that was cancelled or that X-Ray rejects as
+// invalid is not tried again.
+func (c *Client) batchGetTracesPage(ctx context.Context, input *xray.BatchGetTracesInput) (*xray.BatchGetTracesOutput, error) {
+	out, err := c.xray.BatchGetTraces(ctx, input)
+	var invalid *xraytypes.InvalidRequestException
+	if err == nil || ctx.Err() != nil || errors.As(err, &invalid) {
+		return out, err
+	}
+
+	c.logger.Warn("BatchGetTraces failed, retrying once", slog.Any("error", err))
+	timer := time.NewTimer(c.batchRetryDelay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return nil, err
+	case <-timer.C:
+	}
+	return c.xray.BatchGetTraces(ctx, input)
+}
+
+// maxLoggedTraceIDs bounds the trace IDs written to one log record.
+const maxLoggedTraceIDs = 20
+
+// enrichTraceEntries fetches the full traces with BatchGetTraces and fills in
+// each entry from the trace's spans that match the scope and time range of
+// params, the spans the spans endpoint matches for it: the span count,
+// start, end and duration, whether any of them has an error status, and the
+// root span, which rootSpan picks. A trace without a root span among those
+// spans is dropped. So is a trace X-Ray lists but returns no segments for,
+// such as one it has not finished processing. It returns the entries kept, in
+// their input order, and the number dropped.
+//
+// The traces are read and summarized one BatchGetTraces call at a time. A
+// trace's documents carry every attribute of its spans, prompts and completions
+// included, so only the documents of one call are held at once.
+func (c *Client) enrichTraceEntries(ctx context.Context, params TracesQueryParams, traces []TraceEntry) ([]TraceEntry, int, error) {
+	kept := make([]TraceEntry, 0, len(traces))
+	var unread []string
+
+	for start := 0; start < len(traces); start += batchGetTracesMaxIDs {
+		batch := traces[start:min(start+batchGetTracesMaxIDs, len(traces))]
+		ids := make([]string, 0, len(batch))
+		for _, t := range batch {
+			ids = append(ids, toXRayTraceID(t.TraceID))
+		}
+
+		fetched, err := c.batchGetTraces(ctx, ids)
+		if err != nil {
+			return nil, 0, err
+		}
+		byID := make(map[string]xraytypes.Trace, len(fetched))
+		for _, t := range fetched {
+			byID[aws.ToString(t.Id)] = t
+		}
+
+		for _, entry := range batch {
+			t, ok := byID[toXRayTraceID(entry.TraceID)]
+			if !ok || len(t.Segments) == 0 {
+				unread = append(unread, entry.TraceID)
+				continue
+			}
+			scoped := scopeTrace(t, params)
+			if summarizeTrace(&entry, scoped.matching(), scoped.rootSpan()) {
+				kept = append(kept, entry)
+			}
+		}
+	}
+
+	if len(unread) > 0 {
+		c.logger.Warn("X-Ray returned no segments for listed traces, leaving them out of the list",
+			slog.Int("count", len(unread)),
+			slog.Any("traceIds", unread[:min(len(unread), maxLoggedTraceIDs)]))
+	}
+
+	return kept, len(traces) - len(kept), nil
+}
+
+// summarizeTrace fills in entry from the spans of its trace that match the
+// query and from root, the trace's root span, which is one of them. It reports
+// false, and fills in nothing, for a trace without a root span.
+func summarizeTrace(entry *TraceEntry, spans []SpanEntry, root *SpanEntry) bool {
+	if root == nil {
+		return false
+	}
+
+	var minStart, maxEnd time.Time
+	hasErrors := false
+	for i := range spans {
+		s := &spans[i]
+		if minStart.IsZero() || s.StartTime.Before(minStart) {
+			minStart = s.StartTime
+		}
+		if s.EndTime.After(maxEnd) {
+			maxEnd = s.EndTime
+		}
+		if s.Status == spanStatusError {
+			hasErrors = true
+		}
+	}
+
+	entry.SpanCount = len(spans)
+	entry.StartTime = minStart
+	entry.EndTime = maxEnd
+	entry.DurationNs = maxEnd.Sub(minStart).Nanoseconds()
+	entry.HasErrors = hasErrors
+	entry.RootSpanID = root.SpanID
+	entry.RootSpanName = root.SpanName
+	entry.RootSpanKind = root.SpanKind
+	entry.TraceName = root.SpanName
+	return true
+}
+
+// scopedSpan is a span in the search scope, with whether it is also in the
+// time range of the query.
+type scopedSpan struct {
+	SpanEntry
+	inWindow bool
+}
+
+// scopedTrace is what the traces list reads from one trace: its spans in the
+// search scope, whatever their time, and for every span of the trace whether
+// it is in scope.
+type scopedTrace struct {
+	spans   []scopedSpan
+	inScope map[string]bool
+}
+
+// scopeTrace reads the segments and subsegments of an X-Ray trace into a
+// scopedTrace. Each span is judged on its own annotations and timestamps, as
+// in flattenTrace.
+func scopeTrace(trace xraytypes.Trace, params TracesQueryParams) scopedTrace {
+	st := scopedTrace{inScope: map[string]bool{}}
 	for _, segment := range trace.Segments {
 		if segment.Document == nil {
 			continue
 		}
+
 		var seg xraySegment
 		if err := json.Unmarshal([]byte(*segment.Document), &seg); err != nil {
 			continue
 		}
 
-		segMin, segMax := segmentTimeRangeNanos(&seg)
-		if minStartNs == 0 || segMin < minStartNs {
-			minStartNs = segMin
-		}
-		if segMax > maxEndNs {
-			maxEndNs = segMax
-		}
-
-		spanCount += countSpans(&seg)
-		hasErrors = hasErrors || segmentHasErrors(&seg)
+		st.add(&seg, "", params, false)
 	}
-
-	if maxEndNs > minStartNs {
-		durationNs = maxEndNs - minStartNs
-	}
-	return
+	return st
 }
 
-// segmentTimeRangeNanos returns the earliest start and latest end in
-// nanoseconds across a segment and all its subsegments recursively.
-func segmentTimeRangeNanos(seg *xraySegment) (minStartNs, maxEndNs int64) {
-	minStartNs = jsonNumberToNanos(seg.StartTime)
-	maxEndNs = jsonNumberToNanos(seg.EndTime)
-	for i := range seg.Subsegments {
-		subMin, subMax := segmentTimeRangeNanos(&seg.Subsegments[i])
-		if subMin < minStartNs {
-			minStartNs = subMin
-		}
-		if subMax > maxEndNs {
-			maxEndNs = subMax
-		}
+// add records a segment and its subsegments. isSubsegment is false only for
+// the top-level segment documents of a trace.
+func (st *scopedTrace) add(seg *xraySegment, parentID string, params TracesQueryParams, isSubsegment bool) {
+	inScope := matchesScope(seg.Annotations, params.Scope)
+	st.inScope[seg.ID] = st.inScope[seg.ID] || inScope
+	if inScope {
+		st.spans = append(st.spans, scopedSpan{
+			SpanEntry: segmentToSpanEntry(seg, parentID, false, segmentResource{}, isSubsegment),
+			inWindow:  withinTimeRange(seg, params.StartTime, params.EndTime),
+		})
 	}
-	return
+
+	for i := range seg.Subsegments {
+		st.add(&seg.Subsegments[i], seg.ID, params, true)
+	}
 }
 
-// countSpans counts a segment plus all its subsegments recursively.
-func countSpans(seg *xraySegment) int {
-	count := 1
-	for i := range seg.Subsegments {
-		count += countSpans(&seg.Subsegments[i])
-	}
-	return count
-}
-
-// segmentHasErrors reports whether a segment tree contains any error marker.
-func segmentHasErrors(seg *xraySegment) bool {
-	if seg.Fault || seg.Error || seg.Throttle {
-		return true
-	}
-	for i := range seg.Subsegments {
-		if segmentHasErrors(&seg.Subsegments[i]) {
-			return true
+// matching returns the spans that match the scope and time range of the
+// query, the spans flattenTrace returns.
+func (st scopedTrace) matching() []SpanEntry {
+	spans := make([]SpanEntry, 0, len(st.spans))
+	for i := range st.spans {
+		if st.spans[i].inWindow {
+			spans = append(spans, st.spans[i].SpanEntry)
 		}
 	}
-	return false
+	return spans
+}
+
+// rootSpan returns the root span of the trace for the search scope, or nil
+// when the trace has none in the time range.
+//
+// A span in scope without a parent is the root, as in the OpenSearch adapter.
+//
+// A trace that starts outside the scope, at a gateway or in another component,
+// has no such span. Its root is the span through which it enters the scope: a
+// span in scope whose parent is a span of the trace outside the scope. The
+// parent may also be missing from the trace, when the caller exports no spans
+// or has not exported them yet. Only a server or consumer span is taken as the
+// root then. Its caller is another process, while the missing parent of any
+// other span is a span of the same process that X-Ray has yet to receive.
+//
+// When several spans qualify, the earliest one is the root. The root is picked
+// from the whole trace and then has to be in the time range. A trace whose root
+// is outside the time range has none, whatever its other spans, so a time
+// range that cuts through a trace never turns another span into the root.
+func (st scopedTrace) rootSpan() *SpanEntry {
+	var root, entry *scopedSpan
+
+	for i := range st.spans {
+		s := &st.spans[i]
+		if s.ParentSpanID == "" {
+			if root == nil || spanBefore(&s.SpanEntry, &root.SpanEntry) {
+				root = s
+			}
+			continue
+		}
+
+		parentInScope, parentRecorded := st.inScope[s.ParentSpanID]
+		if parentInScope {
+			continue
+		}
+		if !parentRecorded && s.SpanKind != spanKindServer && s.SpanKind != spanKindConsumer {
+			continue
+		}
+		if entry == nil || spanBefore(&s.SpanEntry, &entry.SpanEntry) {
+			entry = s
+		}
+	}
+
+	if root == nil {
+		root = entry
+	}
+	if root == nil || !root.inWindow {
+		return nil
+	}
+	return &root.SpanEntry
+}
+
+// spanBefore orders spans by start time, and by span ID when they start
+// together.
+func spanBefore(a, b *SpanEntry) bool {
+	return a.StartTime.Before(b.StartTime) || (a.StartTime.Equal(b.StartTime) && a.SpanID < b.SpanID)
 }
 
 // OpenChoreo span attributes indexed as X-Ray annotations by the awsxray
@@ -657,41 +873,33 @@ func fromXRayTraceID(xrayID string) string {
 	return xrayID
 }
 
-// traceSummaryToEntry converts an X-Ray TraceSummary to our TraceEntry model.
+// traceSummaryToEntry starts the TraceEntry of an X-Ray TraceSummary. The
+// summary describes the whole trace, so the rest of the entry is filled in
+// from the spans that match the query by enrichTraceEntries.
 func traceSummaryToEntry(summary xraytypes.TraceSummary) TraceEntry {
-	entry := TraceEntry{}
+	return TraceEntry{TraceID: fromXRayTraceID(aws.ToString(summary.Id))}
+}
 
-	if summary.Id != nil {
-		entry.TraceID = fromXRayTraceID(*summary.Id)
-	}
-	if summary.Duration != nil {
-		entry.DurationNs = int64(*summary.Duration * 1e9)
-	}
-	if summary.HasFault != nil && *summary.HasFault {
-		entry.HasErrors = true
-	}
-	if summary.HasError != nil && *summary.HasError {
-		entry.HasErrors = true
-	}
-	if summary.HasThrottle != nil && *summary.HasThrottle {
-		entry.HasErrors = true
-	}
-
-	if summary.EntryPoint != nil {
-		if summary.EntryPoint.Name != nil {
-			entry.RootSpanName = *summary.EntryPoint.Name
-			entry.TraceName = *summary.EntryPoint.Name
+// sortTraceEntries sorts trace entries by start time, newest first unless
+// sortOrder is "asc", the order the OpenSearch adapter returns traces in.
+func sortTraceEntries(traces []TraceEntry, sortOrder string) {
+	sort.SliceStable(traces, func(i, j int) bool {
+		if sortOrder == sortOrderAsc {
+			return traces[i].StartTime.Before(traces[j].StartTime)
 		}
-	}
+		return traces[i].StartTime.After(traces[j].StartTime)
+	})
+}
 
-	if summary.StartTime != nil {
-		entry.StartTime = *summary.StartTime
-		if entry.DurationNs > 0 {
-			entry.EndTime = summary.StartTime.Add(time.Duration(entry.DurationNs))
+// sortSpanEntries sorts span entries by start time, newest first unless
+// sortOrder is "asc", the order the OpenSearch adapter returns spans in.
+func sortSpanEntries(spans []SpanEntry, sortOrder string) {
+	sort.SliceStable(spans, func(i, j int) bool {
+		if sortOrder == sortOrderAsc {
+			return spans[i].StartTime.Before(spans[j].StartTime)
 		}
-	}
-
-	return entry
+		return spans[i].StartTime.After(spans[j].StartTime)
+	})
 }
 
 // extractStartTimeFromXRayID parses the timestamp portion from an X-Ray trace ID.
@@ -712,8 +920,7 @@ func extractStartTimeFromXRayID(id *string) time.Time {
 	return time.Unix(epoch, 0)
 }
 
-// sortTraceSummariesDesc sorts trace summaries by start time descending (in-place), the order
-// X-Ray returns them in.
+// sortTraceSummariesDesc sorts trace summaries by start time descending (in-place).
 func sortTraceSummariesDesc(summaries []xraytypes.TraceSummary) {
 	sort.SliceStable(summaries, func(i, j int) bool {
 		return traceSummaryStartTime(summaries[i]).After(traceSummaryStartTime(summaries[j]))
@@ -729,11 +936,10 @@ func traceSummaryStartTime(summary xraytypes.TraceSummary) time.Time {
 }
 
 // sortTraceSummariesAsc sorts trace summaries by start time ascending (in-place).
-// X-Ray returns summaries in descending order by default.
 func sortTraceSummariesAsc(summaries []xraytypes.TraceSummary) {
-	for i, j := 0, len(summaries)-1; i < j; i, j = i+1, j-1 {
-		summaries[i], summaries[j] = summaries[j], summaries[i]
-	}
+	sort.SliceStable(summaries, func(i, j int) bool {
+		return traceSummaryStartTime(summaries[i]).Before(traceSummaryStartTime(summaries[j]))
+	})
 }
 
 // xraySegment represents a parsed X-Ray segment document.
@@ -753,6 +959,7 @@ type xraySegment struct {
 	Metadata    map[string]interface{} `json:"metadata"`
 	HTTP        map[string]interface{} `json:"http"`
 	SQL         map[string]interface{} `json:"sql"`
+	User        string                 `json:"user"`
 	AWS         map[string]interface{} `json:"aws"`
 	Subsegments []xraySegment          `json:"subsegments"`
 	Namespace   string                 `json:"namespace"`
@@ -833,15 +1040,55 @@ func withinTimeRange(seg *xraySegment, start, end time.Time) bool {
 	return true
 }
 
+// Span attributes the collector's transform/openchoreo_span_fields processor
+// sets from what the awsxray exporter does not keep: the segment name is the
+// service name for server spans, the span kind is not recorded, the fault/error
+// flags are derived from HTTP status codes as well as from the span status, the
+// status description is replaced by the exception recorded on the span, and the
+// HTTP, network, database, RPC, AWS SDK and user attributes are moved into
+// segment fields under other names or dropped. They reach X-Ray as segment
+// metadata. The adapter reads the original span name, kind, status and
+// attributes from them and leaves them out of the span attributes it returns.
+const (
+	spanNameAttribute   = "openchoreo.dev/span-name"
+	spanKindAttribute   = "openchoreo.dev/span-kind"
+	spanStatusAttribute = "openchoreo.dev/span-status"
+	// spanStatusMessageAttribute holds the status description of a span with
+	// an error status, and is absent when the span has none.
+	spanStatusMessageAttribute = "openchoreo.dev/span-status-message"
+	// spanAttributesAttribute holds a map of the span attributes the exporter
+	// consumes, under their original keys. The SQL text is kept there with an
+	// empty value, since the exporter stores it in the segment's sql block.
+	spanAttributesAttribute = "openchoreo.dev/span-attributes"
+)
+
+// Span kinds, in the upper case form the adapter returns.
+const (
+	spanKindServer   = "SERVER"
+	spanKindClient   = "CLIENT"
+	spanKindInternal = "INTERNAL"
+	spanKindProducer = "PRODUCER"
+	spanKindConsumer = "CONSUMER"
+)
+
+// Span status codes, as in the OTel span status model and the OpenSearch adapter.
+const (
+	spanStatusOK    = "ok"
+	spanStatusError = "error"
+	spanStatusUnset = "unset"
+)
+
 // segmentToSpanEntry converts an X-Ray segment or subsegment to a SpanEntry.
 func segmentToSpanEntry(seg *xraySegment, parentID string, includeAttributes bool, enclosing segmentResource, isSubsegment bool) SpanEntry {
+	status := segmentStatus(seg)
+	kind := segmentKind(seg, isSubsegment)
 	entry := SpanEntry{
 		SpanID:        seg.ID,
-		SpanName:      seg.Name,
+		SpanName:      segmentSpanName(seg),
 		ParentSpanID:  parentID,
-		Status:        segmentStatus(seg),
-		StatusMessage: segmentStatusMessage(seg),
-		SpanKind:      segmentKind(seg, isSubsegment),
+		Status:        status,
+		StatusMessage: statusMessage(seg, status),
+		SpanKind:      kind,
 	}
 
 	if seg.ParentID != "" {
@@ -855,30 +1102,82 @@ func segmentToSpanEntry(seg *xraySegment, parentID string, includeAttributes boo
 	entry.DurationNs = endNs - startNs
 
 	if includeAttributes {
-		entry.Attributes = buildSpanAttributes(seg)
+		entry.Attributes = buildSpanAttributes(seg, kind)
 		entry.ResourceAttributes = spanResourceAttributes(seg, enclosing)
 	}
 
 	return entry
 }
 
-// segmentStatus derives span status from X-Ray segment fields.
+// defaultMetadata returns the segment's metadata.default namespace, where the
+// awsxray exporter writes every span attribute it does not index or map to a
+// segment field, and the resource attributes under "otel.resource.<key>".
+func defaultMetadata(seg *xraySegment) map[string]interface{} {
+	m, _ := seg.Metadata["default"].(map[string]interface{})
+	return m
+}
+
+// preservedField returns the string the collector stored under key in the
+// segment's default metadata, or "" when the span was exported without it.
+func preservedField(seg *xraySegment, key string) string {
+	v, _ := defaultMetadata(seg)[key].(string)
+	return v
+}
+
+// segmentSpanName returns the span's own name when the collector preserved it,
+// and the segment name otherwise.
+func segmentSpanName(seg *xraySegment) string {
+	if name := preservedField(seg, spanNameAttribute); name != "" {
+		return name
+	}
+	return seg.Name
+}
+
+// segmentStatus returns the span status code. The OTel status code preserved
+// by the collector is used when present, as the OpenSearch adapter reports it.
+// Otherwise a span flagged as a fault, error or throttle is an error and any
+// other span is unset, since X-Ray does not record an OK status.
 func segmentStatus(seg *xraySegment) string {
+	switch strings.ToLower(preservedField(seg, spanStatusAttribute)) {
+	case spanStatusError:
+		return spanStatusError
+	case spanStatusOK:
+		return spanStatusOK
+	case spanStatusUnset:
+		return spanStatusUnset
+	}
 	if seg.Fault || seg.Error || seg.Throttle {
-		return "error"
+		return spanStatusError
 	}
-	if jsonNumberToNanos(seg.EndTime) > 0 {
-		return "ok"
+	return spanStatusUnset
+}
+
+// statusMessage returns the status description of a span with the given status
+// code. Only an error status carries one in the OTel status model, so none is
+// returned for another status. The exporter writes a cause for every exception
+// event, so a span that handled an exception and did not fail has one too.
+//
+// A span whose error status the collector preserved returns the description
+// the collector preserved with it, which is empty when the span has none, as
+// the OpenSearch adapter returns it. A span recorded without them returns the
+// message of its cause.
+func statusMessage(seg *xraySegment, status string) string {
+	if status != spanStatusError {
+		return ""
 	}
-	return "unset"
+	if strings.EqualFold(preservedField(seg, spanStatusAttribute), spanStatusError) {
+		return preservedField(seg, spanStatusMessageAttribute)
+	}
+	return segmentStatusMessage(seg)
 }
 
 // segmentStatusMessage derives the human-readable status description from the
 // X-Ray segment `cause`. The AWS X-Ray exporter stores the OTel span status
-// message there as the first exception message, so that message is preferred and
-// the exception type is used only when no message was recorded. Returns "" when
-// the segment carries no cause object, which is the case for successful spans
-// and for errors that were flagged without a description.
+// message there as the first exception message, or the exception recorded on
+// the span when there is one, so that message is preferred and the exception
+// type is used only when no message was recorded. Returns "" when the segment
+// carries no cause object, which is the case for successful spans and for
+// errors that were flagged without a description.
 func segmentStatusMessage(seg *xraySegment) string {
 	if len(seg.Cause) == 0 {
 		return ""
@@ -902,51 +1201,176 @@ func segmentStatusMessage(seg *xraySegment) string {
 	return ""
 }
 
-// segmentKind derives span kind from X-Ray segment origin or type.
-// isSubsegment tells the caller's structural position apart from the document's
-// own `type` field: subsegments nested inside a parent segment document — which
-// is what BatchGetTraces returns — carry no `type`, so relying on that field
-// alone would classify every span as SERVER.
+// segmentKind returns the span kind in upper case (SERVER, CLIENT, INTERNAL,
+// PRODUCER or CONSUMER). The OTel span kind preserved by the collector is used
+// when it is one of those. A span exported without a kind is preserved as
+// "Unspecified" and reported as INTERNAL, which OTLP allows a receiver to
+// assume. Otherwise the kind is guessed from the segment: the exporter gives
+// client and producer spans the "remote" or "aws" namespace, makes server,
+// consumer and parentless spans top-level segments, and nests every other span
+// as a subsegment. isSubsegment tells the caller's structural position apart
+// from the document's own `type` field: subsegments nested inside a parent
+// segment document, which is what BatchGetTraces returns, carry no `type`.
 func segmentKind(seg *xraySegment, isSubsegment bool) string {
-	if seg.Origin != "" {
-		switch {
-		case strings.Contains(seg.Origin, "EC2") || strings.Contains(seg.Origin, "ECS") || strings.Contains(seg.Origin, "EKS") || strings.Contains(seg.Origin, "ElasticBeanstalk"):
-			return "SERVER"
-		case strings.Contains(seg.Origin, "Lambda"):
-			return "SERVER"
-		}
+	switch kind := strings.ToUpper(preservedField(seg, spanKindAttribute)); kind {
+	case spanKindServer, spanKindClient, spanKindInternal, spanKindProducer, spanKindConsumer:
+		return kind
+	case "UNSPECIFIED":
+		return spanKindInternal
+	}
+	if seg.Namespace == "remote" || seg.Namespace == "aws" {
+		return spanKindClient
 	}
 	if isSubsegment || seg.Type == "subsegment" {
-		if seg.Namespace == "remote" || seg.Namespace == "aws" {
-			return "CLIENT"
-		}
-		return "INTERNAL"
+		return spanKindInternal
 	}
-	return "SERVER"
+	return spanKindServer
 }
 
-// buildSpanAttributes collects annotations, http, sql, and other segment fields as span attributes.
-func buildSpanAttributes(seg *xraySegment) map[string]interface{} {
+// buildSpanAttributes rebuilds the span attributes the awsxray exporter
+// spread over the segment, under the keys the span was exported with where X-Ray
+// keeps them, so they match what the OpenSearch adapter returns:
+//   - every span attribute in metadata.default, unchanged, apart from the
+//     resource attributes ("otel.resource.*") and the fields the collector
+//     preserves for the adapter;
+//   - the annotations other than the OpenChoreo identity, which the collector
+//     copies from the resource attributes and spanResourceAttributes returns;
+//   - the attributes the exporter consumes, from the copy the collector
+//     preserves of them. A span recorded without that copy gets them from the
+//     http and sql blocks and the user, which the exporter builds from them,
+//     under their current semantic convention keys.
+//
+// kind is the span kind segmentKind returns for the segment.
+func buildSpanAttributes(seg *xraySegment, kind string) map[string]interface{} {
 	attrs := make(map[string]interface{})
 
-	for k, v := range seg.Annotations {
-		attrs["annotation."+k] = v
-	}
-	for k, v := range flattenMap("http", seg.HTTP) {
-		attrs[k] = v
-	}
-	for k, v := range flattenMap("sql", seg.SQL) {
-		attrs[k] = v
+	if consumed, ok := defaultMetadata(seg)[spanAttributesAttribute].(map[string]interface{}); ok {
+		for k, v := range consumed {
+			attrs[k] = v
+		}
+		restoreSQLText(attrs, seg)
+	} else {
+		for k, v := range httpAttributes(seg.HTTP, kind) {
+			attrs[k] = v
+		}
+		for k, v := range sqlAttributes(seg.SQL) {
+			attrs[k] = v
+		}
+		if seg.User != "" {
+			attrs["enduser.id"] = seg.User
+		}
 	}
 
-	if seg.Namespace != "" {
-		attrs["xray.namespace"] = seg.Namespace
+	for k, v := range seg.Annotations {
+		if !isIdentityAnnotation(k) {
+			attrs[k] = v
+		}
 	}
-	if seg.Origin != "" {
-		attrs["xray.origin"] = seg.Origin
+
+	for k, v := range defaultMetadata(seg) {
+		if strings.HasPrefix(k, otelResourceMetadataPrefix) || isPreservedSpanField(k) {
+			continue
+		}
+		attrs[k] = v
 	}
 
 	return attrs
+}
+
+// isIdentityAnnotation reports whether key is one of the OpenChoreo identity
+// annotations.
+func isIdentityAnnotation(key string) bool {
+	for _, k := range identityKeys {
+		if k.annotation == key {
+			return true
+		}
+	}
+	return false
+}
+
+// isPreservedSpanField reports whether key is one of the attributes the
+// collector sets to preserve what the exporter does not keep.
+func isPreservedSpanField(key string) bool {
+	switch key {
+	case spanNameAttribute, spanKindAttribute, spanStatusAttribute, spanStatusMessageAttribute, spanAttributesAttribute:
+		return true
+	}
+	return false
+}
+
+// sqlTextKeys are the attributes that hold a database statement, in the current
+// and the earlier semantic conventions.
+var sqlTextKeys = []string{"db.query.text", "db.statement"}
+
+// restoreSQLText fills in the SQL text the collector left empty in its copy of
+// the consumed attributes. For an SQL database the exporter moves the text to
+// the sql block, so it is read from there. For any other database the text
+// stays in metadata.default under its own key, which buildSpanAttributes copies
+// afterwards. A key with no text to restore is removed.
+func restoreSQLText(attrs map[string]interface{}, seg *xraySegment) {
+	text, _ := seg.SQL["sanitized_query"].(string)
+	for _, key := range sqlTextKeys {
+		if v, ok := attrs[key]; !ok || v != "" {
+			continue
+		}
+		if text == "" {
+			delete(attrs, key)
+			continue
+		}
+		attrs[key] = text
+	}
+}
+
+// httpAttributes maps the segment's http block back to the HTTP semantic
+// convention attributes the exporter builds it from. The block holds only the
+// values the exporter derived from them, so the attributes it consumed without
+// a place in the block are not recovered.
+//
+// The exporter fills client_ip from a client address attribute, and otherwise
+// from the address of the network peer. It sets x_forwarded_for only in the
+// first case. The peer of a server span is its client. The peer of any other
+// span is the server it called, so there the value is a network.peer.address.
+func httpAttributes(block map[string]interface{}, kind string) map[string]interface{} {
+	attrs := make(map[string]interface{})
+	request, _ := block["request"].(map[string]interface{})
+	response, _ := block["response"].(map[string]interface{})
+
+	clientIPKey := "network.peer.address"
+	if forwarded, _ := request["x_forwarded_for"].(bool); forwarded || kind == spanKindServer {
+		clientIPKey = "client.address"
+	}
+
+	copyField(attrs, "http.request.method", request, "method")
+	copyField(attrs, "url.full", request, "url")
+	copyField(attrs, "user_agent.original", request, "user_agent")
+	copyField(attrs, clientIPKey, request, "client_ip")
+	copyField(attrs, "http.response.status_code", response, "status")
+	return attrs
+}
+
+// sqlAttributes maps the segment's sql block back to the database semantic
+// convention attributes the exporter builds it from. The exporter writes the
+// block only for SQL database systems, and appends "/<database name>" to the
+// connection string.
+func sqlAttributes(block map[string]interface{}) map[string]interface{} {
+	attrs := make(map[string]interface{})
+	copyField(attrs, "db.system.name", block, "database_type")
+	copyField(attrs, "db.query.text", block, "sanitized_query")
+	if cs, _ := block["connection_string"].(string); cs != "" {
+		if i := strings.LastIndexByte(cs, '/'); i >= 0 && i < len(cs)-1 {
+			attrs["db.namespace"] = cs[i+1:]
+		}
+	}
+	return attrs
+}
+
+// copyField sets attrs[key] to src[field] when src has a non-empty value there.
+func copyField(attrs map[string]interface{}, key string, src map[string]interface{}, field string) {
+	v, ok := src[field]
+	if !ok || v == nil || v == "" {
+		return
+	}
+	attrs[key] = v
 }
 
 // buildResourceAttributes collects AWS-related and origin fields as resource attributes.
@@ -1033,27 +1457,21 @@ func segmentToSpanDetail(seg *xraySegment, parentID string, enclosing segmentRes
 	startNs := jsonNumberToNanos(seg.StartTime)
 	endNs := jsonNumberToNanos(seg.EndTime)
 
+	status := segmentStatus(seg)
+	kind := segmentKind(seg, isSubsegment)
 	detail := &SpanDetail{
-		SpanID:        seg.ID,
-		SpanName:      seg.Name,
-		SpanKind:      segmentKind(seg, isSubsegment),
-		StartTime:     time.Unix(0, startNs),
-		EndTime:       time.Unix(0, endNs),
-		DurationNs:    endNs - startNs,
-		ParentSpanID:  parentID,
-		Status:        segmentStatus(seg),
-		StatusMessage: segmentStatusMessage(seg),
+		SpanID:             seg.ID,
+		SpanName:           segmentSpanName(seg),
+		SpanKind:           kind,
+		StartTime:          time.Unix(0, startNs),
+		EndTime:            time.Unix(0, endNs),
+		DurationNs:         endNs - startNs,
+		ParentSpanID:       parentID,
+		Status:             status,
+		StatusMessage:      statusMessage(seg, status),
+		Attributes:         buildSpanAttributes(seg, kind),
+		ResourceAttributes: spanResourceAttributes(seg, enclosing),
 	}
-
-	detail.Attributes = buildSpanAttributes(seg)
-
-	// Span details carry the segment metadata in addition to the resource
-	// attributes returned by the spans-list endpoint.
-	resAttrs := spanResourceAttributes(seg, enclosing)
-	for k, v := range flattenMap("metadata", seg.Metadata) {
-		resAttrs[k] = v
-	}
-	detail.ResourceAttributes = resAttrs
 
 	return detail
 }

@@ -59,6 +59,64 @@ data:
               - set(span.attributes["openchoreo.dev/environment-uid"], resource.attributes["openchoreo.dev/environment-uid"]) where resource.attributes["openchoreo.dev/environment-uid"] != nil
               - set(span.attributes["openchoreo.dev/release-line-uid"], resource.attributes["openchoreo.dev/release-line-uid"]) where resource.attributes["openchoreo.dev/release-line-uid"] != nil
               - set(span.attributes["openchoreo.dev/release-line-component-uid"], resource.attributes["openchoreo.dev/release-line-component-uid"]) where resource.attributes["openchoreo.dev/release-line-component-uid"] != nil
+      # The awsxray exporter names server segments after the service, records no
+      # span kind, and flags faults from HTTP status codes. Keep the span's own
+      # name, kind and status code as attributes, which reach X-Ray as segment
+      # metadata, so the adapter can return them instead of what it can derive
+      # from the segment. The name is cut to 4096 bytes because a segment is
+      # limited to 64 KB.
+      #
+      # The exporter stores the exception recorded on a span in place of the
+      # status description. Keep the description of an error status as well, cut
+      # to 4096 bytes for the same limit.
+      #
+      # The exporter also moves some HTTP, network, database, RPC, AWS SDK and
+      # user attributes into segment fields under other names, and drops some of
+      # them. The last statements keep a copy of those attributes in one map
+      # attribute, which the adapter merges back under the original keys.
+      #
+      # The copy is kept small for the same segment limit:
+      # - keep_keys lists only the attributes the awsxray exporter reads, as of
+      #   v0.166.0, so the other attributes of a span are not stored twice. A
+      #   listed attribute is stored twice: in the copy, and in the segment
+      #   field the exporter moves it to or, where the exporter leaves it in
+      #   place (the db.* attributes of a non-SQL database, for example), in the
+      #   metadata. Update the list with the exporter.
+      # - The SQL text is kept with an empty value, because the exporter already
+      #   stores it in the segment. When a span has both SQL text attributes with
+      #   different text, the exporter stores db.query.text only, so db.statement
+      #   is kept as it is.
+      transform/openchoreo_span_fields:
+        trace_statements:
+          - context: span
+            statements:
+              - set(span.attributes["openchoreo.dev/span-name"], span.name)
+              - set(span.attributes["openchoreo.dev/span-name"], Substring(span.name, 0, 4096, true)) where Len(span.name) > 4096
+              - set(span.attributes["openchoreo.dev/span-kind"], span.kind.string)
+              - delete_key(span.attributes, "openchoreo.dev/span-status")
+              - set(span.attributes["openchoreo.dev/span-status"], "unset") where span.status.code == STATUS_CODE_UNSET
+              - set(span.attributes["openchoreo.dev/span-status"], "ok") where span.status.code == STATUS_CODE_OK
+              - set(span.attributes["openchoreo.dev/span-status"], "error") where span.status.code == STATUS_CODE_ERROR
+              - delete_key(span.attributes, "openchoreo.dev/span-status-message")
+              - set(span.attributes["openchoreo.dev/span-status-message"], span.status.message) where span.status.code == STATUS_CODE_ERROR and span.status.message != ""
+              - set(span.attributes["openchoreo.dev/span-status-message"], Substring(span.status.message, 0, 4096, true)) where span.status.code == STATUS_CODE_ERROR and Len(span.status.message) > 4096
+              - delete_key(span.attributes, "openchoreo.dev/span-attributes")
+              - set(span.cache["consumed"], span.attributes)
+              - >-
+                keep_keys(span.cache["consumed"], [
+                "http.method", "http.request.method", "http.status_code", "http.response.status_code", "http.status_text",
+                "http.url", "url.full", "http.scheme", "url.scheme", "http.host", "http.target", "http.server_name", "url.path", "url.query",
+                "http.client_ip", "client.address", "http.user_agent", "user_agent.original",
+                "net.host.name", "net.host.port", "net.peer.name", "net.peer.port", "net.peer.ip",
+                "network.peer.address", "network.peer.port", "server.address", "server.port", "host.name",
+                "db.system", "db.system.name", "db.name", "db.namespace", "db.statement", "db.query.text",
+                "db.user", "user.name", "db.connection_string",
+                "rpc.method", "enduser.id",
+                "aws.operation", "aws.account_id", "aws.region", "aws.request_id", "aws.requestId",
+                "aws.queue_url", "aws.queue.url", "aws.sqs.queue.url", "aws.table_name", "aws.table.name"])
+              - set(span.cache["consumed"]["db.statement"], "") where span.cache["consumed"]["db.statement"] != nil and (span.cache["consumed"]["db.query.text"] == nil or span.cache["consumed"]["db.statement"] == span.cache["consumed"]["db.query.text"])
+              - set(span.cache["consumed"]["db.query.text"], "") where span.cache["consumed"]["db.query.text"] != nil
+              - set(span.attributes["openchoreo.dev/span-attributes"], span.cache["consumed"]) where Len(span.cache["consumed"]) > 0 and Len(String(span.cache["consumed"])) <= 16384
       {{- if .Values.tracingCollectorCustomizations.tailSampling.enabled }}
       tail_sampling:
         decision_wait: {{ .Values.tracingCollectorCustomizations.tailSampling.decisionWait }}
@@ -81,7 +139,7 @@ data:
       pipelines:
         traces:
           receivers: [otlp]
-          {{- $processors := list "k8sattributes" "transform/openchoreo_annotations" }}
+          {{- $processors := list "k8sattributes" "transform/openchoreo_annotations" "transform/openchoreo_span_fields" }}
           {{- if .Values.tracingCollectorCustomizations.tailSampling.enabled }}
           {{- $processors = append $processors "tail_sampling" }}
           {{- end }}

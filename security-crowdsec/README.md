@@ -151,7 +151,7 @@ Every block writes one line to LAPI's log, including the gateway's request ID, s
 {"event":"waf.block","host":"app.example.com","method":"GET","path":"/orders/","client":"203.0.113.7","request_id":"fc004872-...","rules":[{"id":"9500027","msg":"Nessus plugin name in User-Agent","zone":"REQUEST_HEADERS.User-Agent"}],"time":"..."}
 ```
 
-If you run the Prometheus Operator, enable `appsec.metrics.podMonitor` and the bouncer's `config.prometheus.serviceMonitor`, and apply `prometheusrule-waf.yaml` with `-n <namespace>` where your rules are evaluated (the observability plane). You get alerts when the WAF fails open, a component is down or missing, the decision stream is lost or blocks jump.
+If you run the Prometheus Operator, enable `appsec.metrics.podMonitor` and the bouncer's `config.prometheus.serviceMonitor`, and apply `prometheusrule-waf.yaml` with `-n <namespace>` where your rules are evaluated (the observability plane). You get alerts when the WAF fails open, a component is down or missing, the decision stream is lost or blocks jump well above the week's share.
 
 ## Offline clusters
 

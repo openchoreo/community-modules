@@ -61,10 +61,14 @@ spec:
             description: >-
               Requests are still inspected, but new IP bans and blocklist updates
               don't reach the bouncer. Check the crowdsec-lapi pod.
+        # Over 20% blocked and three times the week's share: steady scanning raises
+        # the baseline instead of firing every day.
         - alert: WafBlockingMore
           expr: >-
-            sum by (namespace) (increase(bouncer_waf_requests_total{action="ban"}[30m]))
-            / sum by (namespace) (increase(bouncer_waf_requests_total[30m])) > 0.2
+            (sum by (namespace) (increase(bouncer_waf_requests_total{action="ban"}[30m]))
+            / sum by (namespace) (increase(bouncer_waf_requests_total[30m])))
+            > clamp_min(3 * sum by (namespace) (increase(bouncer_waf_requests_total{action="ban"}[7d]))
+            / sum by (namespace) (increase(bouncer_waf_requests_total[7d])), 0.2)
             and sum by (namespace) (increase(bouncer_waf_requests_total[30m])) > 100
           for: 15m
           labels:

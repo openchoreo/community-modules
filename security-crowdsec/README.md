@@ -19,9 +19,9 @@ This module puts the [CrowdSec](https://www.crowdsec.net/) WAF in front of your 
 ## Overview
 
 ```
-client ──▶ kgateway ──ext_authz──▶ envoy-proxy-bouncer ──▶ CrowdSec AppSec (Coraza)
-              │                          │
-              ▼                          └──decisions──▶ CrowdSec LAPI
+client --> kgateway --ext_authz--> envoy-proxy-bouncer --> CrowdSec AppSec (Coraza)
+              |                          |
+              v                          +--decisions--> CrowdSec LAPI
           component
 ```
 
@@ -175,7 +175,7 @@ USER 65532:65532
 ENTRYPOINT ["crowdsec"]
 ```
 
-Run LAPI with `-no-cs`, and give AppSec its own config and machine credentials from a Secret: an init container on LAPI registers the machine with `cscli machines add` against LAPI's database. For the block log, set `plugin_config` to `crowdsec`. Rebuild the image on a schedule to pick up new virtual patches.
+Run LAPI with `-no-cs`, and give AppSec its own config and machine credentials from a Secret: an init container on LAPI registers the machine with `cscli machines add` and the bouncer key with `cscli bouncers delete envoy; cscli bouncers add envoy --key "$BOUNCER_KEY"` against LAPI's database, so both survive a fresh database. For the block log, set `plugin_config` to `crowdsec`. Rebuild the image on a schedule to pick up new virtual patches.
 
 ## Uninstall
 

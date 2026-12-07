@@ -35,9 +35,14 @@ spec:
               With the bouncer down the gateway fails open, with AppSec down the
               bouncer does: requests pass uninspected.
         # up == 0 only covers targets that still exist: scaled to zero or gone, the
-        # series disappears.
+        # series disappears. This compares each namespace (add your cluster or plane
+        # label) with its last day, so one data plane losing a component fires even
+        # while another is healthy. A component removed on purpose stops alerting
+        # after a day.
         - alert: WafComponentMissing
-          expr: absent(up{job="crowdsec-envoy-bouncer"}) or absent(up{job="crowdsec/crowdsec-appsec"})
+          expr: >-
+            group by (namespace, job) (max_over_time(up{job=~"crowdsec-envoy-bouncer|crowdsec/crowdsec-appsec"}[1d]))
+            unless group by (namespace, job) (up{job=~"crowdsec-envoy-bouncer|crowdsec/crowdsec-appsec"})
           for: 10m
           labels:
             severity: critical

@@ -178,8 +178,7 @@ appsec:
   rules:
     openchoreo-xxe.yaml: |
       # XML external entities (XXE). CRS at paranoia level 1 doesn't catch them in
-      # XML bodies (bench: complex suite and GoTestWAF, including a UTF-7 variant).
-      # Real XML clients (SOAP, e-invoices) don't declare external entities or
+      # XML bodies. Real XML clients (SOAP, e-invoices) don't declare external entities or
       # external DTDs, nor use UTF-7. Matched on the raw body, so it holds when the
       # XML parser fails on the payload.
       name: openchoreo/xxe
@@ -201,8 +200,8 @@ appsec:
                 - lowercase
               match:
                 type: regex
-                # UTF-16 and UTF-32 put a NUL byte next to every ASCII character, so the
-                # patterns can't match them: XML with a NUL byte is blocked instead.
+                # UTF-16 and UTF-32 put a NUL byte next to every ASCII character, so XML
+                # with a NUL byte is blocked instead (APIs don't send UTF-16).
                 value: '<!entity\s+(?:%\s*)?[^\s>]+\s+(?:system|public)\b|<!doctype\s+[^\[>]*\b(?:system|public)\b|encoding\s*=\s*[\x22'']utf-7|\x00'
       labels:
         type: exploit

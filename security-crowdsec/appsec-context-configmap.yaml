@@ -1,0 +1,13 @@
+# Alert context mounted into the AppSec pods (/etc/crowdsec/contexts/): adds the
+# gateway's request ID to every WAF alert, so a block in the logs matches the
+# gateway's access log line and the ID the client gets back.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crowdsec-appsec-context-openchoreo
+  namespace: crowdsec
+data:
+  openchoreo-request-id.yaml: |
+    context:
+      request_id:
+        - "req.Method != '' ? req.Header.Get('X-Request-Id') : ''"

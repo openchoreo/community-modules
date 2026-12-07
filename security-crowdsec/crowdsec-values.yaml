@@ -35,6 +35,11 @@ config:
         disable_usage_metrics_export: true
         online_client:
           sharing: false
+    # The waf_events notification (below) writes to PID 1's stdout, which only a
+    # plugin running as LAPI's own user can open. The chart runs LAPI as root.
+    plugin_config:
+      user: root
+      group: root
   # Even with sharing on, never send request details (alert context), custom or
   # modified scenarios, or manual decisions.
   console.yaml: |
@@ -42,11 +47,51 @@ config:
     share_custom: false
     share_tainted: false
     share_context: false
+  # One JSON line per WAF block on LAPI's stdout, for whatever collects container logs:
+  # event "waf.block", time, host, method, path without the query string, client, the
+  # gateway's request ID (the X-Request-Id Envoy also logs and returns), and the rules
+  # that scored with message and zone. Matched data is never written. CRS bookkeeping
+  # rules (901340, 949110, 980170) are left out. The plugin's own stdout carries the
+  # plugin protocol, so it writes to PID 1's.
+  notifications:
+    waf-events.yaml: |
+      type: file
+      name: waf_events
+      log_level: warn
+      group_wait: 5s
+      format: |
+        {{- range . -}}
+        {{- $m := dict -}}
+        {{- range .Meta -}}{{- $_ := set $m .Key (.Value | fromJson) -}}{{- end -}}
+        {{- $rules := list -}}
+        {{- $host := "" -}}
+        {{- range .Events -}}
+        {{- $e := dict -}}
+        {{- range .Meta -}}{{- $_ := set $e .Key .Value -}}{{- end -}}
+        {{- $host = default $host (get $e "target_fqdn") -}}
+        {{- $id := trimPrefix "native_rule:" (get $e "rule_name") -}}
+        {{- if not (has $id (list "901340" "949110" "980170")) -}}
+        {{- $rules = append $rules (dict "id" $id "msg" (get $e "message") "zone" (get $e "matched_zones")) -}}
+        {{- end -}}
+        {{- end -}}
+        {{- dict "event" "waf.block" "time" .StopAt "host" $host "method" (first (default (list "") (get $m "method"))) "path" (regexReplaceAll "\\?.*" (first (default (list "") (get $m "target_uri"))) "") "client" .Source.IP "request_id" (first (default (list "") (get $m "request_id"))) "rules" $rules | toJson }}
+        {{ end -}}
+      log_path: /proc/1/fd/1
+      rotate:
+        enabled: false
   # IP bans need the real client IP. Traffic reaching the gateway from private ranges
   # (VPN, mesh or proxy hops, in-cluster callers) shares a few addresses, and one ban
   # would lock out everyone behind them. Those keep their alerts but get no decision,
   # public IPs are banned for 4h. The WAF blocks bad requests either way.
+  # The first profile only logs every WAF block (waf_events below), it decides nothing.
   profiles.yaml: |
+    name: waf_block_log
+    filters:
+      - Alert.Kind == "waf"
+    notifications:
+      - waf_events
+    on_success: continue
+    ---
     name: no_ban_private_ranges
     filters:
       - >-
@@ -353,12 +398,25 @@ appsec:
         label: "AI agent page reader"
         behavior: "http:scan"
         remediation: false
-  # CRS plugin with the OpenChoreo defaults (methods, content types, protobuf).
+  # Set to true where the Prometheus Operator CRDs exist (OpenChoreo's metrics module):
+  # the WAF alerts in prometheusrule-waf.yaml read these metrics.
+  metrics:
+    podMonitor:
+      enabled: false
+  # CRS plugin with the OpenChoreo defaults (methods, content types, protobuf), and the
+  # alert context that adds the gateway's request ID to every WAF alert.
   extraVolumes:
     - name: crs-plugin-openchoreo
       configMap:
         name: crowdsec-crs-plugin-openchoreo
+    - name: appsec-context-openchoreo
+      configMap:
+        name: crowdsec-appsec-context-openchoreo
   extraVolumeMounts:
     - name: crs-plugin-openchoreo
       mountPath: /var/lib/crowdsec/data/crs-plugins/openchoreo
+      readOnly: true
+    - name: appsec-context-openchoreo
+      mountPath: /etc/crowdsec/contexts/openchoreo-request-id.yaml
+      subPath: openchoreo-request-id.yaml
       readOnly: true

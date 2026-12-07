@@ -13,6 +13,7 @@ It is configured declaratively with the `crowdsec-waf` ClusterTrait. The module 
 - [Tuning](#tuning)
 - [Data sharing](#data-sharing)
 - [IP bans](#ip-bans)
+- [Block log and alerts](#block-log-and-alerts)
 - [Offline and Pod Security restricted clusters](#offline-and-pod-security-restricted-clusters)
 - [Uninstall](#uninstall)
 - [Compatibility](#compatibility)
@@ -41,6 +42,7 @@ client ──▶ kgateway (Envoy) ──ext_authz (gRPC)──▶ envoy-proxy-bo
 - **AI pentesting frameworks are blocked by fingerprint.** ARTEX, HexStrike, CyberStrikeAI and the tools AI pentesting agents drive leave user agents, probe markers, requests for AI assistant credential and MCP files and unsigned `alg:none` JWTs. The `openchoreo/agentic-*` rules, converted from [ThreatDefence/agentic-attack-detections](https://github.com/ThreatDefence/agentic-attack-detections) (MIT), block them, and one hit bans the source (`openchoreo/agentic-framework`). AI agents people also use for real work (Claude Code, Qwen Code and others) are only recorded.
 - **Bodies the WAF can't read are rejected.** Envoy sends the WAF at most the route's `maxBodyBytes` of the body. A payload placed after that limit would never be inspected, so bigger bodies are rejected in two ways, and both are needed. With `allowPartialMessage: false`, Envoy answers 413 while a body is still arriving past the limit. A body Envoy already holds in full reaches the WAF cut at the limit and marked `x-envoy-auth-partial-body: true`, and the WAF drops it (403). Envoy 1.39 marks a body cut at exactly the limit as complete, so the header alone, with partial messages allowed, lets about 1 in 4 oversized bodies through. Compressed request bodies are dropped too (the engine doesn't decompress them). Routes that take bigger bodies opt in per component.
 - **CRS defaults adjusted for APIs.** CRS only allows GET, HEAD, POST and OPTIONS and a short list of content types. The bundled CRS plugin adds PUT, PATCH, DELETE and QUERY, and the gRPC-Web, ConnectRPC, report and JSON variant content types. It also stops CRS 920180 from scoring every empty POST (Envoy enforces HTTP framing), runs the SQL tautology rule 942130 at paranoia level 1, and checks raw form bodies for encoded path traversal, which CRS misses once the form parser has decoded them. Six more rules close level 1 gaps GoTestWAF finds: shell commands in headers other than `User-Agent` and `Referer`, JavaScript called through `.call` or `.apply` (`alert.call(null,1)`), backtick commands in option values (``--exec=`id` ``), out-of-band testing domains (Burp Collaborator, interactsh), Nessus plugin names and response splitting through Unicode line breaks.
+- **Every block is logged, an outage alerts.** LAPI writes one `waf.block` JSON line per block (rules, host, path, the gateway's request ID) for any logs backend, and `prometheusrule-waf.yaml` alerts when the WAF fails open, a component is down or blocks jump (see [Block log and alerts](#block-log-and-alerts)).
 
 ## What it protects and what it doesn't
 
@@ -110,7 +112,7 @@ LAPI registers the bouncer with this key at start, and the bouncer uses it for L
 ### Step 2: Install CrowdSec (LAPI and AppSec)
 
 ```bash
-kubectl apply -f crs-plugin-configmap.yaml
+kubectl apply -f crs-plugin-configmap.yaml -f appsec-context-configmap.yaml
 
 helm repo add crowdsec https://crowdsecurity.github.io/helm-charts
 helm repo update crowdsec
@@ -237,6 +239,27 @@ Scenarios turn WAF hits into IP bans, which the bouncer enforces: `crowdsecurity
 
 Bans need the real client IP at the gateway. CrowdSec drops events from private addresses before its scenarios run, so if every request reaches the gateway from a load balancer or proxy address, nothing is ever banned. Behind a load balancer use `externalTrafficPolicy: Local`, behind a proxy make Envoy trust its `X-Forwarded-For` and set the bouncer's `trustedProxies`.
 
+## Block log and alerts
+
+A blocked request should never leave the team guessing. LAPI writes one JSON line per WAF block to its stdout, so any logs pipeline that collects container logs picks it up (OpenObserve, OpenSearch, Loki):
+
+```json
+{"event":"waf.block","time":"2026-12-07T14:36:33Z","host":"app.example.com","method":"GET","path":"/orders/","client":"203.0.113.7","request_id":"fc004872-dad1-950e-aa60-c61b31a4fc97","rules":[{"id":"9500027","msg":"Nessus plugin name in User-Agent","zone":"REQUEST_HEADERS.User-Agent"}]}
+```
+
+`request_id` is the gateway's `X-Request-Id`, the same ID as in Envoy's access log and in the response when the listener returns it, so a user's report leads to the rule that blocked them. The path drops its query string and the matched data is never written: both can hold secrets. It comes from the `waf_events` file notification and the first profile in `crowdsec-values.yaml`, and the request ID from `appsec-context-configmap.yaml`.
+
+The WAF fails open, so an outage is silent unless something watches it. With the Prometheus Operator CRDs on the data plane, set `appsec.metrics.podMonitor.enabled` in `crowdsec-values.yaml` and `config.prometheus.serviceMonitor.enabled` in `bouncer-values.yaml`, then apply `prometheusrule-waf.yaml` where Prometheus evaluates rules (OpenChoreo's metrics module: the observability plane):
+
+| Alert | Fires when |
+| --- | --- |
+| `WafFailingOpen` (critical) | The bouncer couldn't get a verdict from AppSec and let requests through uninspected |
+| `WafComponentDown` (critical) | The bouncer or an AppSec pod is down |
+| `WafDecisionStreamDown` | The bouncer lost the LAPI decision stream: requests are inspected, new bans don't arrive |
+| `WafBlockingMore` | Over 20% of inspected requests are blocked (at least 100 in 30 minutes) |
+
+False positives need a log query, so they belong to the logs backend. A good signal is a rule blocking a host and path several times while the same path keeps answering 2xx in the gateway's access log: the WAF is breaking an endpoint that works. Counting distinct clients doesn't work, bot waves spray one signature from many addresses, but their paths 404.
+
 ## Offline and Pod Security restricted clusters
 
 The stock CrowdSec image installs hub collections at start, runs as root and writes to its own filesystem. For clusters without egress, or with the Pod Security `restricted` profile, put the collections into a derived image and run `crowdsec` directly as a non-root user with a read-only root filesystem:
@@ -250,18 +273,22 @@ RUN mkdir -p /etc/crowdsec /var/lib/crowdsec/data \
  && cscli hub update \
  && cscli collections install crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/crs-4.31 \
  && rm -rf /staging /etc/crowdsec/local_api_credentials.yaml \
- && chmod -R a+rX /etc/crowdsec /var/lib/crowdsec
+ && chmod -R a+rX /etc/crowdsec /var/lib/crowdsec \
+ && echo 'crowdsec:x:65532:65532::/tmp:/sbin/nologin' >> /etc/passwd \
+ && echo 'crowdsec:x:65532:' >> /etc/group \
+ && chown 65532:65532 /usr/local/lib/crowdsec/plugins/notification-file
 USER 65532:65532
 ENTRYPOINT ["crowdsec"]
 ```
 
-This freezes the hub content: new virtual patches only arrive when it is rebuilt, so it's recommended to rebuild it on a schedule. The chart's startup scripts expect the stock entrypoint, so this variant needs plain manifests instead of the chart.
+The last three lines are for the block log: CrowdSec looks its plugin user up by name and only runs plugins owned by it, so set `plugin_config` to `crowdsec` in this variant. This freezes the hub content: new virtual patches only arrive when it is rebuilt, so it's recommended to rebuild it on a schedule. The chart's startup scripts expect the stock entrypoint, so this variant needs plain manifests instead of the chart.
 
 ## Uninstall
 
 ```bash
 kubectl delete -f crowdsec-waf-trait.yaml          # control plane, after removing the trait from components
-kubectl delete -f gatewayextension.yaml -f cluster-agent-crowdsec-rbac.yaml -f crs-plugin-configmap.yaml
+kubectl delete -f gatewayextension.yaml -f cluster-agent-crowdsec-rbac.yaml -f crs-plugin-configmap.yaml -f appsec-context-configmap.yaml
+kubectl delete -f prometheusrule-waf.yaml            # where you applied it
 helm -n crowdsec uninstall envoy-bouncer crowdsec
 kubectl delete namespace crowdsec
 ```

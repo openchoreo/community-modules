@@ -29,3 +29,11 @@ config:
     # A WAF outage lets traffic through instead of taking down every protected route.
     # The GatewayExtension fails open too.
     failOpen: true
+  # Metrics on port 9090: requests the WAF couldn't inspect (fail open), verdicts, the
+  # LAPI decision stream. Set serviceMonitor.enabled to true where the Prometheus
+  # Operator CRDs exist, for the alerts in prometheusrule-waf.yaml.
+  prometheus:
+    enabled: true
+    port: 9090
+    serviceMonitor:
+      enabled: false

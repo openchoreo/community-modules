@@ -1,0 +1,60 @@
+# Alerts for the WAF. Apply where Prometheus evaluates rules: with OpenChoreo's
+# metrics module that is the observability plane (data planes run a Prometheus agent
+# that only forwards). Needs the AppSec PodMonitor and the bouncer ServiceMonitor
+# (crowdsec-values.yaml, bouncer-values.yaml). Remote-written metrics usually carry a
+# cluster or plane label: add it to the "by" clauses to tell data planes apart.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: crowdsec-waf
+  namespace: crowdsec
+spec:
+  groups:
+    - name: crowdsec-waf
+      rules:
+        # The WAF fails open: when AppSec can't answer, the bouncer lets the request
+        # through uninspected and nothing else shows it.
+        - alert: WafFailingOpen
+          expr: sum by (namespace) (increase(bouncer_waf_errors_total[5m])) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: The WAF lets requests through uninspected
+            description: >-
+              The bouncer couldn't get a verdict from CrowdSec AppSec (down, slow or
+              unreachable) and failed open. Check the crowdsec-appsec pods.
+        - alert: WafComponentDown
+          expr: up{job=~"crowdsec-envoy-bouncer|crowdsec/crowdsec-appsec"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.pod }} is down"
+            description: >-
+              With the bouncer down the gateway fails open, with AppSec down the
+              bouncer does: requests pass uninspected.
+        - alert: WafDecisionStreamDown
+          expr: max by (namespace, pod) (bouncer_lapi_stream_connected) == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} has lost the LAPI decision stream"
+            description: >-
+              Requests are still inspected, but new IP bans and blocklist updates
+              don't reach the bouncer. Check the crowdsec-lapi pod.
+        - alert: WafBlockingMore
+          expr: >-
+            sum by (namespace) (increase(bouncer_waf_requests_total{action="ban"}[30m]))
+            / sum by (namespace) (increase(bouncer_waf_requests_total[30m])) > 0.2
+            and sum by (namespace) (increase(bouncer_waf_requests_total[30m])) > 100
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The WAF blocks {{ $value | humanizePercentage }} of inspected requests
+            description: >-
+              A scan or a rule blocking real traffic. In the logs, waf.block lines from
+              CrowdSec LAPI that repeat one rule on a path that otherwise works point to
+              a false positive.

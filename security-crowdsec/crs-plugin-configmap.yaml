@@ -59,3 +59,46 @@ data:
         "id:9500021,phase:2,block,t:none,msg:'Path traversal in raw form body (930100)',severity:CRITICAL,chain"
         SecRule REQUEST_BODY "@rx (?i)(?:[/\x5c]|%(?:2(?:f|5(?:2f|5c|c(?:1%259c|0%25af))|%46)|5c|c(?:0%(?:[2aq]f|5c|9v)|1%(?:[19p]c|8s|af))|(?:bg%q|(?:e|f(?:8%8)?0%8)0%80%a)f|u(?:221[56]|EFC8|F025|002f)|%3(?:2(?:%(?:%6|4)6|F)|5%%63)|1u)|0x(?:2f|5c))(?:\.(?:%0[01]|\?)?|\?\.?|%(?:2(?:(?:5(?:2|c0%25a))?e|%45)|c0(?:\.|%[256aef]e)|u(?:(?:ff0|002)e|2024)|%32(?:%(?:%6|4)5|E)|(?:e|f(?:(?:8|c%80)%8)?0%8)0%80%ae)|0x2e){2,3}(?:[/\x5c]|%(?:2(?:f|5(?:2f|5c|c(?:1%259c|0%25af))|%46)|5c|c(?:0%(?:[2aq]f|5c|9v)|1%(?:[19p]c|8s|af))|(?:bg%q|(?:e|f(?:8%8)?0%8)0%80%a)f|u(?:221[56]|EFC8|F025|002f)|%3(?:2(?:%(?:%6|4)6|F)|5%%63)|1u)|0x(?:2f|5c))" \
             "t:none,setvar:'tx.lfi_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # The rules below close GoTestWAF bypasses that paranoia level 1 leaves. All
+    # run in phase 2, also the header checks: in phase 1 this file runs before
+    # CRS's initialization (901), which resets the anomaly scores they add.
+
+    # JavaScript calls through Function.prototype (alert.call(null,1),
+    # confirm.apply(...)): 941390 matches eval, alert, prompt or confirm followed
+    # by "(" only, so the .call and .apply forms pass.
+    SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|ARGS_NAMES|ARGS|REQUEST_FILENAME|XML:/*|XML://@* "@rx (?i)\b(?:eval|set(?:timeout|interval)|a(?:lert|tob)|btoa|prompt|confirm)[\s\x0b]*\.[\s\x0b]*(?:call|apply|bind)[\s\x0b]*\(" \
+        "id:9500022,phase:2,block,t:none,t:utf8toUnicode,t:urlDecodeUni,t:htmlEntityDecode,t:jsDecode,t:removeComments,msg:'JavaScript method call via call/apply/bind (941390)',severity:CRITICAL,setvar:'tx.xss_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Shell commands in request headers. CRS runs its command injection rules on
+    # arguments and cookies, and on headers only for User-Agent and Referer, so a
+    # command in any other header (an app passing X-Something to a shell) passes.
+    # This matches a command after a shell separator or inside $( ) or
+    # backticks, and the usual target files, also with quotes inserted
+    # (/et'c/pa'ss'wd, through cmdLine). Cookies are left to CRS.
+    SecRule REQUEST_HEADERS|!REQUEST_HEADERS:Cookie "@rx (?:;|&&|\|\|?|\$\(|`)[\s\x0b]*(?:cat|ls|id|whoami|uname|wget|curl|nc|ncat|bash|sh|zsh|ping|nslookup|sleep|ifconfig|hostname|pwd|python[23]?|perl|php|powershell)\b(?:[\s\x0b]+[^\s\x0b;|&]|[\s\x0b]*(?:$|[`);|&]))|/etc/(?:passwd|shadow|group|hosts|issue|sudoers)\b" \
+        "id:9500023,phase:2,block,t:none,t:lowercase,t:cmdLine,multiMatch,msg:'Shell command in a request header',severity:CRITICAL,setvar:'tx.rce_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Commands in backticks glued to an option or assignment, the git argument
+    # injection shape (--exec=`id`, --upload-pack=`id`). Markdown inline code
+    # (`ls` after a space) doesn't match. WCP's legitimate set has none.
+    SecRule ARGS_NAMES|ARGS|XML:/* "@rx [=-]`[\s\x0b]*(?:cat|ls|id|whoami|uname|wget|curl|nc|ncat|bash|sh|zsh|ping|nslookup|sleep|ifconfig|hostname|pwd|python[23]?|perl|php|powershell)(?:[\s\x0b][^`]{0,64})?`" \
+        "id:9500024,phase:2,block,t:none,t:lowercase,msg:'Command substitution in an option value',severity:CRITICAL,setvar:'tx.rce_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Response splitting through Unicode: U+560A and U+560D end in the bytes of
+    # LF and CR, and HTTP stacks that truncate characters to one byte (old
+    # Node.js) write them as a line break. Matched only when a header name and a
+    # colon follow, 嘍 is a common Cantonese character.
+    SecRule REQUEST_FILENAME|ARGS_GET_NAMES|ARGS_GET "@rx [\x{560a}\x{560d}]{1,2}[A-Za-z][A-Za-z0-9-]*[\s\x0b]*:" \
+        "id:9500025,phase:2,block,t:none,t:urlDecodeUni,msg:'HTTP response splitting through Unicode line breaks',severity:CRITICAL,setvar:'tx.http_violation_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Out-of-band testing domains (Burp Collaborator, interactsh, dnslog and
+    # similar) anywhere in the request: scanners plant them to detect blind SSRF,
+    # injection and Log4Shell by the callback. No real client sends them.
+    SecRule REQUEST_FILENAME|REQUEST_HEADERS|ARGS_NAMES|ARGS|XML:/* "@rx (?i)\.(?:burpcollaborator\.net|oastify\.com|oast\.(?:me|pro|live|site|online|fun)|interact\.sh|interactsh\.com|dnslog\.cn|ceye\.io|requestrepo\.com|bxss\.me)\b" \
+        "id:9500026,phase:2,block,t:none,t:urlDecodeUni,msg:'Out-of-band testing domain',severity:CRITICAL,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Nessus plugin names in the User-Agent (CRS 913100 knows the scanner, not
+    # its plugin file names).
+    SecRule REQUEST_HEADERS:User-Agent "@rx (?i)\w\.nasl\b" \
+        "id:9500027,phase:2,block,t:none,msg:'Nessus plugin name in User-Agent',severity:CRITICAL,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"

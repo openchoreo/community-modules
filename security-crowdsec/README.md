@@ -38,6 +38,7 @@ client ──▶ kgateway (Envoy) ──ext_authz (gRPC)──▶ envoy-proxy-bo
 
 - **External endpoints only.** The trait covers endpoints with `external` visibility. Internal endpoints are left alone: regex rules misfire, and the noise rarely pays off where only internal callers can reach the route.
 - **XML external entities are blocked** by a small extra rule (`openchoreo/xxe`): CRS at paranoia level 1 misses them in XML bodies.
+- **AI pentesting frameworks are blocked by fingerprint.** ARTEX, HexStrike, CyberStrikeAI and the tools AI pentesting agents drive leave user agents, probe markers, requests for AI assistant credential and MCP files and unsigned `alg:none` JWTs. The `openchoreo/agentic-*` rules, converted from [ThreatDefence/agentic-attack-detections](https://github.com/ThreatDefence/agentic-attack-detections) (MIT), block them, and one hit bans the source (`openchoreo/agentic-framework`). AI agents people also use for real work (Claude Code, Qwen Code and others) are only recorded.
 - **Bodies the WAF can't read are rejected.** Envoy sends the WAF at most the route's `maxBodyBytes` of the body. A payload placed after that limit would never be inspected, so bigger bodies are rejected in two ways, and both are needed. With `allowPartialMessage: false`, Envoy answers 413 while a body is still arriving past the limit. A body Envoy already holds in full reaches the WAF cut at the limit and marked `x-envoy-auth-partial-body: true`, and the WAF drops it (403). Envoy 1.39 marks a body cut at exactly the limit as complete, so the header alone, with partial messages allowed, lets about 1 in 4 oversized bodies through. Compressed request bodies are dropped too (the engine doesn't decompress them). Routes that take bigger bodies opt in per component.
 - **CRS defaults adjusted for APIs.** CRS only allows GET, HEAD, POST and OPTIONS and a short list of content types. The bundled CRS plugin adds PUT, PATCH, DELETE and QUERY, and the gRPC-Web, ConnectRPC, report and JSON variant content types. It also stops CRS 920180 from scoring every empty POST (Envoy enforces HTTP framing), runs the SQL tautology rule 942130 at paranoia level 1, and checks raw form bodies for encoded path traversal, which CRS misses once the form parser has decoded them.
 
@@ -51,6 +52,7 @@ Measured on a local bench with the same images, Envoy ext_authz settings and thi
 | WAF Comparison Project legitimate requests (all 1,040,242, from 185 retail and media sites) | 80.1% allowed. Most blocks come from third-party cookies these sites carry (Akamai `_abck`, Mixpanel, Riskified) and analytics beacons, about 96% allowed without those (estimated from a replayed sample of the blocks). Measured before the tautology and traversal rules, which blocked no extra request in a 4,000-request sample |
 | 94 hand-made cases: JSON, GraphQL, ConnectRPC, gRPC-Web, SOAP, multipart, headers, cookies, encodings, oversized bodies, OIDC sign-in callbacks, logout, browser telemetry | 49 of 51 attacks stopped, 34 of 43 legitimate requests allowed (the misses are listed in the bench report: binary uploads, which need `waf.enabled: false`, GraphQL, OData, HTML and code in JSON) |
 | [WAF-A-MoLE](https://github.com/AvalZ/waf-a-mole) SQL injection mutations, 12 seeds in a query parameter and a JSON field, 800 tries each | 0 to 1 of 24 evaded |
+| ThreatDefence's test requests for its agentic framework signatures (13 framework requests, 22 near misses) | 13 of 13 blocked, 19 of 22 near misses allowed (the 3 others are dot-folder paths CRS 930120 blocks on its own) |
 | nuclei templates for 2025 and 2026 CVEs, intrusive and fully sent (47) | 34.0% blocked, 29.5% for the 44 without a CrowdSec virtual patch (a 0-day proxy) |
 
 Known gaps:
@@ -229,9 +231,9 @@ With `sharing: true`, each alert from an unmodified hub scenario sends the scena
 
 ## IP bans
 
-Scenarios such as `crowdsecurity/appsec-vpatch` turn repeated WAF hits into IP bans, which the bouncer enforces. The values file bans public IPs for 4 hours and never bans private, CGNAT or loopback ranges (`profiles.yaml`): traffic from a VPN, mesh or proxy hop often shares one address, and a ban would lock out everyone behind it. Alerts are still recorded for those ranges.
+Scenarios turn WAF hits into IP bans, which the bouncer enforces: `crowdsecurity/appsec-native` after 4 CRS blocks within about 30 seconds, `crowdsecurity/appsec-vpatch` after two different virtual patches, `openchoreo/agentic-framework` after one agentic framework fingerprint. That stops the block-and-retry loop automated and AI-driven scanners rely on. The values file bans public IPs for 4 hours and never bans private, CGNAT or loopback ranges (`profiles.yaml`): traffic from a VPN, mesh or proxy hop often shares one address, and a ban would lock out everyone behind it. Alerts are still recorded for those ranges.
 
-Bans need the real client IP at the gateway. Behind a load balancer use `externalTrafficPolicy: Local`, behind a proxy make Envoy trust its `X-Forwarded-For` and set the bouncer's `trustedProxies`.
+Bans need the real client IP at the gateway. CrowdSec drops events from private addresses before its scenarios run, so if every request reaches the gateway from a load balancer or proxy address, nothing is ever banned. Behind a load balancer use `externalTrafficPolicy: Local`, behind a proxy make Envoy trust its `X-Forwarded-For` and set the bouncer's `trustedProxies`.
 
 ## Offline and Pod Security restricted clusters
 

@@ -99,8 +99,15 @@ appsec:
       name: openchoreo/waf
       default_remediation: ban
       inband_rules:
+        # Agentic attack framework fingerprints first (see rules below): rules
+        # after a block are not evaluated, so a probe CRS would also block is
+        # still attributed and banned.
+        - openchoreo/agentic-block-*
+        - openchoreo/agentic-challenge-*
         - crowdsecurity/crs-4.31
         - openchoreo/xxe
+      outofband_rules:
+        - openchoreo/agentic-log-*
       inband:
         pre_eval:
           - filter: req.Header.Get("X-Envoy-Auth-Partial-Body") == "true"
@@ -141,6 +148,211 @@ appsec:
         service: http
         behavior: 'http:exploit'
         label: 'XML external entity'
+    # Agentic attack frameworks (ARTEX, HexStrike, CyberStrikeAI and the tools AI
+    # pentesting agents drive), converted from waf/signatures.yaml of
+    # github.com/ThreatDefence/agentic-attack-detections at commit 6bb1bad
+    # (MIT License, Copyright (c) 2026 ThreatDefence Pty Ltd and contributors).
+    # One rule per signature group (CrowdSec reads one rule per file). block and
+    # challenge tiers block, the log tier (AI agents people also use for real
+    # work) is only recorded. Reported addresses are left out.
+    openchoreo-agentic-block-framework-user-agents.yaml: |
+      name: openchoreo/agentic-block-framework-user-agents
+      description: Agentic framework user agents
+      rules:
+      - or:
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          transform:
+          - lowercase
+          match:
+            type: regex
+            value: (?:artex-readonly/|artex-pentest/|artex-audit/|artex-verify/|artex-spawn/|artex-enrich/|artex-worker/|artex-i21861-canary|artex-authorized-pentest|mozilla/5\.0 artex|mozilla/5\.0 \(artex\)|scopeweaver|spa-api-recon|antifox-enrich/|hexstrike-http-framework/|hexstrike-browseragent/|cyberstrikeai-webshell/)
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          match:
+            type: regex
+            value: (?:ArtExVerify/1\.0|ArtEx/1\.0)
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          match:
+            type: regex
+            value: ^(?:CyberStrikeAI/|artex-agent|artex-judge-)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Agentic framework user agents'
+    openchoreo-agentic-block-probe-markers.yaml: |
+      name: openchoreo/agentic-block-probe-markers
+      description: Framework probe markers and AI assistant file paths in the URL, and framework request headers
+      rules:
+      - or:
+        - zones:
+          - URI_FULL
+          transform:
+          - urldecode
+          - lowercase
+          match:
+            type: regex
+            value: (?:zzz-nonexistent-xyz123|zzz_nonexistent_abc\.txt|notexist-xyz|artex_write_probe|artx_persist_ok|artex_control_marker_zz9q|artex-probe-|code=aaaa&state=notvalidb64!!|hexstrikexsstest123|osprobe_)
+        - zones:
+          - URI
+          transform:
+          - urldecode
+          match:
+            type: regex
+            value: ^(?:/\.claude/\.credentials\.json|/\.config/claude/\.credentials\.json|/\.claude/settings\.json|/\.claude/settings\.local\.json|/\.claude/mcp\.json|/\.mcp\.json|/\.cursor/mcp\.json|/\.cursor/mcp_config\.json|/\.vscode/mcp\.json|/\.mcp/config\.json)
+        - zones:
+          - HEADERS_NAMES
+          transform:
+          - lowercase
+          match:
+            type: regex
+            value: ^(?:x-artx-key|x-artex-replay-nonce)$
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Framework probe markers and AI assistant file paths in the URL, and framework request headers'
+    openchoreo-agentic-block-jwt-alg-none.yaml: |
+      name: openchoreo/agentic-block-jwt-alg-none
+      description: Unsigned alg none JWT in the URL or Authorization header
+      rules:
+      - or:
+        - zones:
+          - URI_FULL
+          transform:
+          - urldecode
+          match:
+            type: regex
+            value: (?:eyJhbGciOiJub25lI|eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lI|eyJhbGciOiJOb25lI|eyJhbGciOiJOT05FI)
+        - zones:
+          - HEADERS
+          variables:
+          - Authorization
+          match:
+            type: regex
+            value: (?:eyJhbGciOiJub25lI|eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lI|eyJhbGciOiJOb25lI|eyJhbGciOiJOT05FI)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Unsigned alg none JWT in the URL or Authorization header'
+    openchoreo-agentic-block-webshell-probe-body.yaml: |
+      name: openchoreo/agentic-block-webshell-probe-body
+      description: CyberStrikeAI webshell OS probe in the request body
+      rules:
+      - zones:
+        - RAW_BODY
+        match:
+          type: regex
+          value: (?:OSPROBE_)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: CyberStrikeAI webshell OS probe in the request body'
+    openchoreo-agentic-challenge-scanner-user-agents.yaml: |
+      name: openchoreo/agentic-challenge-scanner-user-agents
+      description: Attack tool user agents seen with agentic frameworks (medium confidence)
+      rules:
+      - zones:
+        - HEADERS
+        variables:
+        - User-Agent
+        transform:
+        - lowercase
+        match:
+          type: regex
+          value: (?:fuzz faster u fool v2\.1\.0-dev|mozilla/5\.0 \(compatible exploit\)|reconprobe/1\.0|norma/0\.4|azure-toolkit/1\.0)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Attack tool user agents seen with agentic frameworks (medium confidence)'
+    openchoreo-agentic-log-ai-agent-readers.yaml: |
+      name: openchoreo/agentic-log-ai-agent-readers
+      description: AI agent page readers (also legitimate use)
+      rules:
+      - or:
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          match:
+            type: regex
+            value: (?:Claude-User \(claude-code/)
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          match:
+            type: regex
+            value: ^(?:QwenCode/|KimiCLI/|opencode/|agent-zero/)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: AI agent page readers (also legitimate use)'
+    openchoreo-agentic-log-hermes-results-path.yaml: |
+      name: openchoreo/agentic-log-hermes-results-path
+      description: Hermes results folder requested
+      rules:
+      - zones:
+        - URI_FULL
+        transform:
+        - urldecode
+        match:
+          type: regex
+          value: (?:/hermes-results/)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Hermes results folder requested'
+  scenarios:
+    # One agentic framework fingerprint from the block tier is enough for an
+    # alert, and a ban under the profiles above. Matched rules are searched by
+    # name: evt.Meta.rule_name only holds the first match (CRS's setup rule).
+    openchoreo-agentic-framework.yaml: |
+      type: trigger
+      format: 3.0
+      name: openchoreo/agentic-framework
+      description: "Request matched an agentic attack framework fingerprint"
+      filter: "evt.Meta.log_type == 'appsec-block' && any(evt.Appsec.MatchedRules, {#.name startsWith 'openchoreo/agentic-block-'})"
+      groupby: evt.Meta.source_ip
+      blackhole: 1m
+      labels:
+        service: http
+        confidence: 3
+        spoofable: 0
+        classification:
+          - attack.T1595
+        label: "Agentic attack framework fingerprint"
+        behavior: "http:scan"
+        remediation: true
+    # AI agent page readers: an alert per source and minute, no decision.
+    openchoreo-agentic-reader.yaml: |
+      type: trigger
+      format: 3.0
+      name: openchoreo/agentic-reader
+      description: "AI agent page reader seen"
+      filter: "any(evt.Appsec.MatchedRules, {#.name startsWith 'openchoreo/agentic-log-'})"
+      groupby: evt.Meta.source_ip
+      blackhole: 1m
+      labels:
+        service: http
+        confidence: 1
+        spoofable: 3
+        label: "AI agent page reader"
+        behavior: "http:scan"
+        remediation: false
   # CRS plugin with the OpenChoreo defaults (methods, content types, protobuf).
   extraVolumes:
     - name: crs-plugin-openchoreo

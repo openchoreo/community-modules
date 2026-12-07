@@ -1,0 +1,72 @@
+# CrowdSec WAF Trait for OpenChoreo
+#
+# Checks requests to a component's external HTTP endpoints with the CrowdSec WAF at the
+# gateway. For each external HTTP, GraphQL or Websocket endpoint it renders a kgateway
+# TrafficPolicy that sends the request (and up to maxBodyBytes of its body) to the
+# crowdsec-waf GatewayExtension. Known attacks get a 403, a WAF outage lets traffic
+# through.
+#
+# Bodies over maxBodyBytes and compressed request bodies are rejected, the WAF can't
+# inspect them. Routes that take bigger bodies (file uploads) raise maxBodyBytes or set
+# inspectBody false. Raw application/octet-stream bodies are rejected by CRS, routes that
+# take them need enabled false.
+#
+# Prerequisites:
+#   - The security-crowdsec module installed in the data plane (see README.md)
+#   - OpenChoreo 1.3.x or later. On 1.4.0 and later, policy names follow the
+#     release line (metadata.releaseLineName)
+#   - ComponentType must render an HTTPRoute per external endpoint, named
+#     oc_generate_name(<component or component line>, <endpoint>)
+#
+# Usage:
+#   1. Apply this trait to the control plane
+#   2. Add "crowdsec-waf" to the ComponentType's allowedTraits (or embed it in traits)
+#   3. Reference it in the Component's traits
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterTrait
+metadata:
+  name: crowdsec-waf
+  annotations:
+    openchoreo.dev/description: >-
+      Checks requests to the component's external endpoints with the CrowdSec WAF at the
+      gateway and blocks known attacks.
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: false removes the WAF from the component's endpoints.
+          default: true
+        inspectBody:
+          type: boolean
+          description: Send the request body to the WAF. false keeps the URL and header checks only.
+          default: true
+        maxBodyBytes:
+          type: integer
+          description: Largest request body the WAF inspects. Larger bodies are rejected (413 from Envoy or 403 from the WAF) while inspectBody is true.
+          default: 65536
+          minimum: 1024
+          maximum: 1048576
+  creates:
+    - forEach: '${parameters.enabled ? workload.endpoints.transformMap(name, ep, "external" in ep.visibility && ep.type in ["HTTP", "GraphQL", "Websocket"], ep) : {}}'
+      var: endpoint
+      template:
+        apiVersion: gateway.kgateway.dev/v1alpha1
+        kind: TrafficPolicy
+        metadata:
+          name: '${oc_generate_name(metadata.?releaseLineName.orValue("") == "" ? metadata.componentName : metadata.componentLineName, endpoint.key, trait.instanceName)}'
+          namespace: ${metadata.namespace}
+          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key})}'
+        spec:
+          targetRefs:
+            - group: gateway.networking.k8s.io
+              kind: HTTPRoute
+              name: '${oc_generate_name(metadata.?releaseLineName.orValue("") == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
+          extAuth:
+            extensionRef:
+              name: crowdsec-waf
+              namespace: crowdsec
+            withRequestBody: '${parameters.inspectBody ? {"maxRequestBytes": parameters.maxBodyBytes, "allowPartialMessage": false} : oc_omit()}'

@@ -1,0 +1,61 @@
+# CRS plugin mounted into the AppSec pods at data_dir/crs-plugins/openchoreo/.
+# CRS includes *-config.conf and *-before.conf before its own rules.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crowdsec-crs-plugin-openchoreo
+  namespace: crowdsec
+data:
+  openchoreo-config.conf: |
+    # Loaded after crs-setup.conf and before REQUEST-901, which only sets these when
+    # they are still empty.
+    #
+    # Methods: CRS allows GET HEAD POST OPTIONS only, REST APIs need PUT PATCH DELETE.
+    # QUERY (RFC 10008) is allowed too. Envoy before 1.40 rejects it over HTTP/1.1.
+    SecAction "id:9500001,phase:1,pass,nolog,setvar:'tx.allowed_methods=|GET| |HEAD| |POST| |OPTIONS| |PUT| |PATCH| |DELETE| |QUERY|'"
+    # Content types: the CRS list plus gRPC-Web, ConnectRPC, browser reports, JSON
+    # variants, text/plain (browser beacons) and other bodies CRS has no parser for.
+    # Those are parsed as form data in openchoreo-before.conf, so they are still
+    # inspected. application/octet-stream stays out (CRS default).
+    SecAction "id:9500002,phase:1,pass,nolog,setvar:'tx.allowed_request_content_type=|application/x-www-form-urlencoded| |multipart/form-data| |text/xml| |application/xml| |application/soap+xml| |application/json| |application/merge-patch+json| |application/json-patch+json| |application/problem+json| |application/cloudevents+json| |application/csp-report| |application/reports+json| |application/grpc-web+proto| |application/grpc-web-text| |application/proto| |application/connect+proto| |application/connect+json| |text/plain| |application/x-protobuf| |application/json+protobuf| |application/x-ndjson| |application/graphql|'"
+  openchoreo-before.conf: |
+    # Binary protobuf (gRPC-Web, ConnectRPC) carries null bytes and CR/LF inside length
+    # prefixes, so these byte-level rules are off for those content types. The body is
+    # parsed as form data so CRS scans the strings inside the protobuf bytes, which
+    # crowdsecurity/base-config would otherwise prevent by setting its raw parser.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(grpc-web\+proto|grpc-web-text|proto|connect\+proto)" \
+        "id:9500010,phase:1,pass,nolog,ctl:ruleRemoveById=920270,ctl:ruleRemoveById=921150,ctl:requestBodyProcessor=URLENCODED"
+    # Bodies CRS has no parser for (browser beacons in text/plain, protobuf over plain
+    # HTTP, NDJSON, raw GraphQL) are parsed as form data too, so they are inspected
+    # instead of rejected. Their "argument names" are then just body text, so 921150
+    # (CR/LF in argument names) is off for them: NDJSON and Sentry envelopes have line
+    # breaks by definition. Every other rule still inspects the text.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^(?:text/plain|application/(?:x-protobuf|x-ndjson|graphql))" \
+        "id:9500011,phase:1,pass,nolog,ctl:requestBodyProcessor=URLENCODED,ctl:ruleRemoveById=921150"
+    # IAB US privacy strings (usprivacy, ccpa cookies) look like SQL to libinjection.
+    SecRule REQUEST_COOKIES_NAMES "@rx ^(?:usprivacy|ccpa)$" \
+        "id:9500012,phase:1,pass,nolog,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:usprivacy,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:ccpa"
+
+    # 920180 (POST without Content-Length or Transfer-Encoding) adds 3 points to
+    # every empty POST: the request reaches AppSec without the client's
+    # Content-Length: 0, so any other warning blocks a plain logout or action
+    # call. Envoy already enforces HTTP framing, the rule adds nothing behind it.
+    SecAction "id:9500013,phase:1,pass,nolog,ctl:ruleRemoveById=920180"
+
+    # SQL tautologies (x = x): CRS 942130, normally paranoia level 2, run at level 1.
+    # Catches mutated ' OR 1=1 injections that level 1 misses, without the false
+    # positives of level 2 as a whole (see README, Benchmark).
+    SecRule ARGS_NAMES|ARGS|XML:/*|XML://@* "@rx (?i)[\s\x0b\"'-\)`]*?\b([0-9A-Z_a-z]+)\b[\s\x0b\"'-\)`]*?(?:=|<=>|(?:sounds[\s\x0b]+)?like|glob|r(?:like|egexp))[\s\x0b\"'-\)`]*?\b([0-9A-Z_a-z]+)\b" \
+        "id:9500020,phase:2,block,capture,t:none,t:urlDecodeUni,t:replaceComments,msg:'SQL tautology (942130 at PL1)',severity:CRITICAL,chain"
+        SecRule TX:1 "@streq %{TX.2}" \
+            "t:none,setvar:'tx.sql_injection_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Path traversal in raw form bodies: CRS 930100 matches encoded traversal
+    # (overlong UTF-8, lax hex, 0x2f) on ARGS, but the form parser has already
+    # decoded form-body ARGS once, so the encoding it looks for is gone. This runs
+    # 930100's pattern on the raw urlencoded body. Legitimate form bodies never
+    # carry these encodings.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/x-www-form-urlencoded" \
+        "id:9500021,phase:2,block,t:none,msg:'Path traversal in raw form body (930100)',severity:CRITICAL,chain"
+        SecRule REQUEST_BODY "@rx (?i)(?:[/\x5c]|%(?:2(?:f|5(?:2f|5c|c(?:1%259c|0%25af))|%46)|5c|c(?:0%(?:[2aq]f|5c|9v)|1%(?:[19p]c|8s|af))|(?:bg%q|(?:e|f(?:8%8)?0%8)0%80%a)f|u(?:221[56]|EFC8|F025|002f)|%3(?:2(?:%(?:%6|4)6|F)|5%%63)|1u)|0x(?:2f|5c))(?:\.(?:%0[01]|\?)?|\?\.?|%(?:2(?:(?:5(?:2|c0%25a))?e|%45)|c0(?:\.|%[256aef]e)|u(?:(?:ff0|002)e|2024)|%32(?:%(?:%6|4)5|E)|(?:e|f(?:(?:8|c%80)%8)?0%8)0%80%ae)|0x2e){2,3}(?:[/\x5c]|%(?:2(?:f|5(?:2f|5c|c(?:1%259c|0%25af))|%46)|5c|c(?:0%(?:[2aq]f|5c|9v)|1%(?:[19p]c|8s|af))|(?:bg%q|(?:e|f(?:8%8)?0%8)0%80%a)f|u(?:221[56]|EFC8|F025|002f)|%3(?:2(?:%(?:%6|4)6|F)|5%%63)|1u)|0x(?:2f|5c))" \
+            "t:none,setvar:'tx.lfi_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"

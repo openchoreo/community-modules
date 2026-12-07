@@ -1,0 +1,152 @@
+# Values for the crowdsecurity/crowdsec chart (tested with chart 0.24.3, CrowdSec v1.8.2).
+# Runs the Local API (LAPI) and the AppSec (WAF) engine only. The log-reading agent is
+# off: the WAF is its own datasource and sends its alerts straight to LAPI.
+agent:
+  enabled: false
+
+lapi:
+  env:
+    # Registers the bouncer with the key stored in the crowdsec-bouncer-key Secret.
+    - name: BOUNCER_KEY_envoy
+      valueFrom:
+        secretKeyRef:
+          name: crowdsec-bouncer-key
+          key: api-key
+    # Uncomment to run without CrowdSec's Central API: no community blocklist, nothing
+    # sent to CrowdSec.
+    # - name: DISABLE_ONLINE_API
+    #   value: "true"
+
+config:
+  # Kept from the chart default (auto_registration), plus: no usage metrics to the
+  # console, and no signals to the Central API. The community blocklist is still pulled.
+  # Set sharing to true to contribute signals (see README, Data sharing).
+  config.yaml.local: |
+    api:
+      server:
+        auto_registration:
+          enabled: true
+          token: "${REGISTRATION_TOKEN}"
+          allowed_ranges:
+            - "127.0.0.1/32"
+            - "192.168.0.0/16"
+            - "10.0.0.0/8"
+            - "172.16.0.0/12"
+        disable_usage_metrics_export: true
+        online_client:
+          sharing: false
+  # Even with sharing on, never send request details (alert context), custom or
+  # modified scenarios, or manual decisions.
+  console.yaml: |
+    share_manual_decisions: false
+    share_custom: false
+    share_tainted: false
+    share_context: false
+  # IP bans need the real client IP. Traffic reaching the gateway from private ranges
+  # (VPN, mesh or proxy hops, in-cluster callers) shares a few addresses, and one ban
+  # would lock out everyone behind them. Those keep their alerts but get no decision,
+  # public IPs are banned for 4h. The WAF blocks bad requests either way.
+  profiles.yaml: |
+    name: no_ban_private_ranges
+    filters:
+      - >-
+        Alert.Remediation == true && Alert.GetScope() == "Ip" && (
+        IpInRange(Alert.GetValue(), "10.0.0.0/8") || IpInRange(Alert.GetValue(), "172.16.0.0/12") ||
+        IpInRange(Alert.GetValue(), "192.168.0.0/16") || IpInRange(Alert.GetValue(), "100.64.0.0/10") ||
+        IpInRange(Alert.GetValue(), "127.0.0.0/8") || IpInRange(Alert.GetValue(), "fc00::/7") ||
+        IpInRange(Alert.GetValue(), "::1/128"))
+    decisions: []
+    on_success: break
+    ---
+    name: default_ip_remediation
+    filters:
+      - Alert.Remediation == true && Alert.GetScope() == "Ip"
+    decisions:
+      - type: ban
+        duration: 4h
+    on_success: break
+
+appsec:
+  enabled: true
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+  env:
+    - name: COLLECTIONS
+      value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/crs-4.31"
+  acquisitions:
+    - source: appsec
+      listen_addr: "0.0.0.0:7422"
+      path: /
+      routines: 2
+      appsec_configs:
+        - crowdsecurity/appsec-default
+        - openchoreo/waf
+      labels:
+        type: appsec
+  configs:
+    # CRS 4.31 in band (blocking) next to appsec-default (virtual patches and generic
+    # rules). Bodies the WAF can't read are dropped:
+    # - bodies Envoy cut at the route's limit (x-envoy-auth-partial-body: true), otherwise
+    #   a payload placed after the cut is never inspected. With the trait's
+    #   allowPartialMessage false, Envoy answers 413 while a body is still arriving past
+    #   the limit, and a body it already holds in full arrives here cut and flagged, so
+    #   this drop rejects it. Both are needed;
+    # - compressed request bodies, which the engine doesn't decompress. CRS 920450
+    #   already rejects the Content-Encoding header, this keeps the block if 920450 is
+    #   ever excluded.
+    openchoreo-waf.yaml: |
+      name: openchoreo/waf
+      default_remediation: ban
+      inband_rules:
+        - crowdsecurity/crs-4.31
+        - openchoreo/xxe
+      inband:
+        pre_eval:
+          - filter: req.Header.Get("X-Envoy-Auth-Partial-Body") == "true"
+            apply:
+              - DropRequest("request body is larger than the WAF inspects")
+          - filter: lower(req.Header.Get("Content-Encoding")) not in ["", "identity"]
+            apply:
+              - DropRequest("compressed request bodies are not accepted")
+  rules:
+    openchoreo-xxe.yaml: |
+      # XML external entities (XXE). CRS at paranoia level 1 doesn't catch them in
+      # XML bodies (bench: complex suite and GoTestWAF, including a UTF-7 variant).
+      # Real XML clients (SOAP, e-invoices) don't declare external entities or
+      # external DTDs, nor use UTF-7. Matched on the raw body, so it holds when the
+      # XML parser fails on the payload.
+      name: openchoreo/xxe
+      description: 'Blocks XML bodies that declare external entities or an external DTD, or use UTF-7.'
+      rules:
+        - and:
+            - zones:
+                - HEADERS
+              variables:
+                - Content-Type
+              transform:
+                - lowercase
+              match:
+                type: contains
+                value: 'xml'
+            - zones:
+                - RAW_BODY
+              transform:
+                - lowercase
+              match:
+                type: regex
+                value: '<!entity\s+(?:%\s*)?[^\s>]+\s+(?:system|public)\b|<!doctype\s+[^\[>]*\b(?:system|public)\b|encoding\s*=\s*[\x22'']utf-7'
+      labels:
+        type: exploit
+        service: http
+        behavior: 'http:exploit'
+        label: 'XML external entity'
+  # CRS plugin with the OpenChoreo defaults (methods, content types, protobuf).
+  extraVolumes:
+    - name: crs-plugin-openchoreo
+      configMap:
+        name: crowdsec-crs-plugin-openchoreo
+  extraVolumeMounts:
+    - name: crs-plugin-openchoreo
+      mountPath: /var/lib/crowdsec/data/crs-plugins/openchoreo
+      readOnly: true

@@ -1,0 +1,20 @@
+# The ext_authz provider the crowdsec-waf trait points routes at.
+# The policy weight runs this filter before other ext_authz filters such as a captcha
+# (higher weight goes first, kgateway 2.5 and later). Body buffering is set per route by
+# the trait: a route can't turn off buffering set here.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: GatewayExtension
+metadata:
+  name: crowdsec-waf
+  namespace: crowdsec
+  annotations:
+    kgateway.dev/policy-weight: "10"
+spec:
+  type: ExtAuth
+  extAuth:
+    failOpen: true
+    grpcService:
+      backendRef:
+        name: crowdsec-envoy-bouncer
+        port: 8080
+      requestTimeout: 1s

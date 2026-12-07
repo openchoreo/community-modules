@@ -1,0 +1,276 @@
+# CrowdSec WAF for the OpenChoreo Data Plane
+
+This module puts the [CrowdSec](https://www.crowdsec.net/) WAF in front of OpenChoreo components exposed through kgateway. Requests to a component's external endpoints are checked at the gateway against CrowdSec's virtual patches (CVE-specific rules) and the OWASP Core Rule Set (CRS) 4.31, and known attacks get a 403 before they reach the application.
+
+It is configured declaratively with the `crowdsec-waf` ClusterTrait. The module publishes no image or chart of its own: it uses the upstream CrowdSec chart, the upstream bouncer chart, and a few manifests.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [What it protects and what it doesn't](#what-it-protects-and-what-it-doesnt)
+- [Installation](#installation)
+- [Trait Parameters](#trait-parameters)
+- [Tuning](#tuning)
+- [Data sharing](#data-sharing)
+- [IP bans](#ip-bans)
+- [Offline and Pod Security restricted clusters](#offline-and-pod-security-restricted-clusters)
+- [Uninstall](#uninstall)
+- [Compatibility](#compatibility)
+
+## Overview
+
+```
+client ──▶ kgateway (Envoy) ──ext_authz (gRPC)──▶ envoy-proxy-bouncer ──HTTP──▶ CrowdSec AppSec
+              │                                         │                         (Coraza: virtual
+              │                                         └──decision stream──▶      patches + CRS)
+              ▼                                                        CrowdSec LAPI
+          component                                                    (alerts, decisions,
+                                                                        blocklists)
+```
+
+- **CrowdSec LAPI** stores alerts and decisions and, unless disabled, pulls CrowdSec's community blocklist.
+- **CrowdSec AppSec** is the WAF engine (Coraza). It runs `crowdsecurity/appsec-default` (virtual patches and generic rules) and `openchoreo/waf` (CRS 4.31 in band, blocking).
+- **[envoy-proxy-bouncer](https://github.com/kdwils/envoy-proxy-crowdsec-bouncer)** is the ext_authz service kgateway calls. It enforces LAPI decisions (IP bans, blocklists) from memory and asks AppSec about each request.
+- **`crowdsec-waf` GatewayExtension** points kgateway at the bouncer. Both fail open: a WAF outage lets traffic through instead of taking down every protected route.
+- **`crowdsec-waf` ClusterTrait** renders one kgateway `TrafficPolicy` per external HTTP, GraphQL or Websocket endpoint of a component.
+
+### Key Design Decisions
+
+- **External endpoints only.** The trait covers endpoints with `external` visibility. Internal endpoints are left alone: regex rules misfire, and the noise rarely pays off where only internal callers can reach the route.
+- **XML external entities are blocked** by a small extra rule (`openchoreo/xxe`): CRS at paranoia level 1 misses them in XML bodies.
+- **Bodies the WAF can't read are rejected.** Envoy sends the WAF at most the route's `maxBodyBytes` of the body. A payload placed after that limit would never be inspected, so bigger bodies are rejected in two ways, and both are needed. With `allowPartialMessage: false`, Envoy answers 413 while a body is still arriving past the limit. A body Envoy already holds in full reaches the WAF cut at the limit and marked `x-envoy-auth-partial-body: true`, and the WAF drops it (403). Envoy 1.39 marks a body cut at exactly the limit as complete, so the header alone, with partial messages allowed, lets about 1 in 4 oversized bodies through. Compressed request bodies are dropped too (the engine doesn't decompress them). Routes that take bigger bodies opt in per component.
+- **CRS defaults adjusted for APIs.** CRS only allows GET, HEAD, POST and OPTIONS and a short list of content types. The bundled CRS plugin adds PUT, PATCH, DELETE and QUERY, and the gRPC-Web, ConnectRPC, report and JSON variant content types. It also stops CRS 920180 from scoring every empty POST (Envoy enforces HTTP framing), runs the SQL tautology rule 942130 at paranoia level 1, and checks raw form bodies for encoded path traversal, which CRS misses once the form parser has decoded them.
+
+## What it protects and what it doesn't
+
+Measured on a local bench with the same images, Envoy ext_authz settings and this module's configuration:
+
+| Test | Result |
+| --- | --- |
+| [WAF Comparison Project](https://github.com/openappsec/waf-comparison-project) attack payloads (15% sample, 11,087 payloads) | 95.5% blocked (XSS, Log4Shell, Shellshock, XXE 100%, command injection 95.7%, SQLi 91.2%, path traversal 89.0%) |
+| WAF Comparison Project legitimate requests (all 1,040,242, from 185 retail and media sites) | 80.1% allowed. Most blocks come from third-party cookies these sites carry (Akamai `_abck`, Mixpanel, Riskified) and analytics beacons, about 96% allowed without those (estimated from a replayed sample of the blocks). Measured before the tautology and traversal rules, which blocked no extra request in a 4,000-request sample |
+| 94 hand-made cases: JSON, GraphQL, ConnectRPC, gRPC-Web, SOAP, multipart, headers, cookies, encodings, oversized bodies, OIDC sign-in callbacks, logout, browser telemetry | 49 of 51 attacks stopped, 34 of 43 legitimate requests allowed (the misses are listed in the bench report: binary uploads, which need `waf.enabled: false`, GraphQL, OData, HTML and code in JSON) |
+| [WAF-A-MoLE](https://github.com/AvalZ/waf-a-mole) SQL injection mutations, 12 seeds in a query parameter and a JSON field, 800 tries each | 0 to 1 of 24 evaded |
+| nuclei templates for 2025 and 2026 CVEs, intrusive and fully sent (47) | 34.0% blocked, 29.5% for the 44 without a CrowdSec virtual patch (a 0-day proxy) |
+
+Known gaps:
+
+- **Binary protobuf** (gRPC-Web, `application/proto`) is scanned as raw strings, without field structure. Validate the schema in the application (for example protovalidate). ConnectRPC over JSON is fully inspected.
+- **Application-specific false positives**: GraphQL queries, OData `$filter`, HTML bodies and code snippets can trigger CRS. Add exclusions (see [Tuning](#tuning)).
+- **Headers CRS doesn't inspect at paranoia level 1**, such as `X-Forwarded-Host`. Strip client-sent forwarding and URL-override headers at the gateway instead (see [Recommended gateway settings](#recommended-gateway-settings)).
+- **Responses** are not inspected (ext_authz only sees requests).
+- **The HTTP `QUERY` method** (RFC 10008) is allowed by the CRS plugin, but Envoy before 1.40 rejects it over HTTP/1.1. HTTP/2 works.
+- **New CVEs**: virtual patches arrive with the CrowdSec hub. With the stock image they refresh when the AppSec pods restart.
+
+## Recommended gateway settings
+
+When nothing in front of the gateway is an L7 proxy, any `X-Forwarded-Host`, `Forwarded`, `X-Original-URL` or similar header comes from the client. Apps build redirect and reset links from the first two, and IIS, Symfony and Laminas take the path from the others after the gateway's path rules ran. CRS doesn't inspect them at paranoia level 1. Remove them before the WAF and routing with a kgateway `ListenerPolicy` attached to each gateway. `X-Forwarded-For` and `X-Forwarded-Proto` stay, Envoy rewrites them itself:
+
+```yaml
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: ListenerPolicy
+metadata:
+  name: strip-forwarding-headers
+  namespace: <gateway namespace>
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: <gateway name>
+  default:
+    httpSettings:
+      earlyRequestHeaderModifier:
+        remove: [x-forwarded-host, x-forwarded-server, x-forwarded-port, x-forwarded-prefix, forwarded, x-original-url, x-rewrite-url, x-original-host]
+```
+
+Skip this if a proxy in front of the gateway sets these headers for the apps.
+
+## Installation
+
+### Prerequisites
+
+- An OpenChoreo v1.3.x+ control plane and data plane (see [Compatibility](#compatibility)). The data-plane gateway needs to be kgateway, which is the OpenChoreo default.
+- kubectl and Helm with access to the data plane cluster
+- Pods in the `crowdsec` namespace can reach `hub.crowdsec.net` and `hub-data.crowdsec.net` at start (collections are installed then), and `api.crowdsec.net` unless the Central API is disabled. For clusters without egress see [Offline and Pod Security restricted clusters](#offline-and-pod-security-restricted-clusters).
+
+### Step 1: Create the namespace and the bouncer key
+
+```bash
+kubectl create namespace crowdsec
+kubectl -n crowdsec create secret generic crowdsec-bouncer-key \
+  --from-literal=api-key="$(openssl rand -hex 32)"
+```
+
+LAPI registers the bouncer with this key at start, and the bouncer uses it for LAPI and AppSec.
+
+### Step 2: Install CrowdSec (LAPI and AppSec)
+
+```bash
+kubectl apply -f crs-plugin-configmap.yaml
+
+helm repo add crowdsec https://crowdsecurity.github.io/helm-charts
+helm repo update crowdsec
+
+helm upgrade --install crowdsec crowdsec/crowdsec \
+  --namespace crowdsec \
+  --version 0.24.3 \
+  -f crowdsec-values.yaml \
+  --wait
+```
+
+### Step 3: Install the bouncer
+
+```bash
+helm upgrade --install envoy-bouncer oci://ghcr.io/kdwils/charts/envoy-proxy-bouncer \
+  --namespace crowdsec \
+  --version 0.8.4 \
+  -f bouncer-values.yaml \
+  --wait
+```
+
+### Step 4: Create the GatewayExtension
+
+```bash
+kubectl apply -f gatewayextension.yaml
+```
+
+### Step 5: Grant RBAC permissions
+
+The data plane cluster agent applies the TrafficPolicies the trait renders. Skip this step if the [gateway-kgateway](../gateway-kgateway/) module's RBAC is already applied.
+
+```bash
+kubectl apply -f cluster-agent-crowdsec-rbac.yaml
+```
+
+### Step 6: Combine with other ext_authz policies (optional)
+
+kgateway merges two `TrafficPolicy` objects that set `extAuth` on the same route shallowly by default, so only one of them applies. If components also use another ext_authz policy (e.g. a external captcha, a custom authorizer), set this in the kgateway Helm values:
+
+```yaml
+policyMerge:
+  trafficPolicy:
+    extAuth: DeepMerge
+```
+
+The GatewayExtension's `kgateway.dev/policy-weight` annotation runs the WAF before the others (kgateway 2.5 and later).
+
+### Step 7: Apply the ClusterTrait
+
+On the control plane:
+
+```bash
+kubectl apply -f crowdsec-waf-trait.yaml
+```
+
+### Step 8: Add to ComponentType
+
+Add `crowdsec-waf` to the `allowedTraits` of the target ComponentType, or embed it in `traits` to protect every component of that type:
+
+```yaml
+spec:
+  allowedTraits:
+    - kind: ClusterTrait
+      name: crowdsec-waf
+```
+
+### Step 9: Use it in a Component
+
+```yaml
+spec:
+  traits:
+    - kind: ClusterTrait
+      name: crowdsec-waf
+      instanceName: waf
+```
+
+See [samples/component-with-waf.yaml](samples/component-with-waf.yaml).
+
+### Verify
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' "https://<endpoint-url>/"            # the app's usual answer
+curl -s -o /dev/null -w '%{http_code}\n' "https://<endpoint-url>/.env"        # 403
+curl -s -o /dev/null -w '%{http_code}\n' "https://<endpoint-url>/?q=<script>alert(1)</script>"   # 403
+kubectl -n crowdsec exec deploy/crowdsec-lapi -- cscli alerts list
+```
+
+## Trait Parameters
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | boolean | `true` | `false` removes the WAF from the component's endpoints. |
+| `inspectBody` | boolean | `true` | Send the request body to the WAF. `false` keeps the URL and header checks only, for streaming requests or uploads too big for `maxBodyBytes`. |
+| `maxBodyBytes` | integer | `65536` | Largest body the WAF inspects (1 KiB to 1 MiB). Bigger bodies are rejected while `inspectBody` is `true`. |
+
+Raw `application/octet-stream` bodies are rejected by CRS (920420), components that take them need `enabled: false`.
+
+## Tuning
+
+CRS configuration lives in the CRS plugin (`crs-plugin-configmap.yaml`), mounted at `/var/lib/crowdsec/data/crs-plugins/openchoreo/`. Add exclusions to `openchoreo-before.conf`, scoped as narrowly as possible, for example one rule on one parameter of one host:
+
+```
+SecRule SERVER_NAME "@streq shop.example.com" \
+    "id:9500100,phase:1,pass,nolog,ctl:ruleRemoveTargetById=942290;ARGS_NAMES:$filter"
+```
+
+Find the rule behind a false positive with `cscli alerts inspect -d <id>` on LAPI. The CrowdSec hub also ships the CRS team's exclusion plugins for common applications (`crowdsecurity/crs-exclusion-plugin-*`). See [CRS customization](https://docs.crowdsec.net/docs/appsec/crs/customization/).
+
+Paranoia level 2 catches more (SQLi 98.5%, path traversal 92.1% in the bench) but blocks about three times as many legitimate requests (61% of a WCP sample, against 21% at level 1), including ConnectRPC, gRPC-Web, rich text and URLs in JSON. Stay on level 1 unless the application is tuned for it. The plugin already takes the level 2 tautology rule, the one that closes most SQL injection mutations.
+
+## Data sharing
+
+LAPI registers with CrowdSec's Central API (CAPI) and pulls the community blocklist. The values file sets:
+
+- `sharing: false`: no signals are sent about your traffic. Only the CAPI login (with the installed scenario list) and component names and versions every 30 minutes leave the cluster.
+- `share_context: false`, `share_custom: false`, `share_tainted: false`, `share_manual_decisions: false`: even with sharing on, no request details (URL, headers, user agent), custom scenarios or manual decisions are sent.
+- `disable_usage_metrics_export: true`.
+
+With `sharing: true`, each alert from an unmodified hub scenario sends the scenario name and version, the source IP with its AS and country, timestamps and the machine ID. Source IPs are personal data under the GDPR. Engines that contribute signals regularly get the full community blocklist, non-contributors may get a smaller one. To cut CAPI off entirely, set `DISABLE_ONLINE_API` in `lapi.env`.
+
+## IP bans
+
+Scenarios such as `crowdsecurity/appsec-vpatch` turn repeated WAF hits into IP bans, which the bouncer enforces. The values file bans public IPs for 4 hours and never bans private, CGNAT or loopback ranges (`profiles.yaml`): traffic from a VPN, mesh or proxy hop often shares one address, and a ban would lock out everyone behind it. Alerts are still recorded for those ranges.
+
+Bans need the real client IP at the gateway. Behind a load balancer use `externalTrafficPolicy: Local`, behind a proxy make Envoy trust its `X-Forwarded-For` and set the bouncer's `trustedProxies`.
+
+## Offline and Pod Security restricted clusters
+
+The stock CrowdSec image installs hub collections at start, runs as root and writes to its own filesystem. For clusters without egress, or with the Pod Security `restricted` profile, put the collections into a derived image and run `crowdsec` directly as a non-root user with a read-only root filesystem:
+
+```dockerfile
+FROM docker.io/crowdsecurity/crowdsec:v1.8.2
+RUN mkdir -p /etc/crowdsec /var/lib/crowdsec/data \
+ && cp -a /staging/etc/crowdsec/. /etc/crowdsec/ \
+ && cp -a /staging/var/lib/crowdsec/data/. /var/lib/crowdsec/data/ \
+ && yq -i '.cscli.hub_branch = "master"' /etc/crowdsec/config.yaml \
+ && cscli hub update \
+ && cscli collections install crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/crs-4.31 \
+ && rm -rf /staging /etc/crowdsec/local_api_credentials.yaml \
+ && chmod -R a+rX /etc/crowdsec /var/lib/crowdsec
+USER 65532:65532
+ENTRYPOINT ["crowdsec"]
+```
+
+This freezes the hub content: new virtual patches only arrive when it is rebuilt, so it's recommended to rebuild it on a schedule. The chart's startup scripts expect the stock entrypoint, so this variant needs plain manifests instead of the chart.
+
+## Uninstall
+
+```bash
+kubectl delete -f crowdsec-waf-trait.yaml          # control plane, after removing the trait from components
+kubectl delete -f gatewayextension.yaml -f cluster-agent-crowdsec-rbac.yaml -f crs-plugin-configmap.yaml
+helm -n crowdsec uninstall envoy-bouncer crowdsec
+kubectl delete namespace crowdsec
+```
+
+## Compatibility
+
+This module integrates CrowdSec, the envoy-proxy-bouncer and kgateway with OpenChoreo, and is compatible with the following versions.
+
+| Component               | Compatible Version | Notes                                                                 |
+| :---------------------- | :----------------- | :-------------------------------------------------------------------- |
+| **OpenChoreo**          | `>=1.3.x`          | Verified on `1.3.3`                                                   |
+| **kgateway**            | `2.5.x`            | `2.4.x` works without the filter order set by the policy weight       |
+| **CrowdSec**            | `1.8.x`            | Chart `0.24.x`, `crowdsecurity/crs-4.31` collection                   |
+| **envoy-proxy-bouncer** | `0.8.x`            |                                                                       |
+
+The `crowdsec-waf` trait attaches its TrafficPolicy to each release line's own HTTPRoute on OpenChoreo v1.4.0 and later, and to the component's HTTPRoute on v1.3.x, where release lines don't exist.

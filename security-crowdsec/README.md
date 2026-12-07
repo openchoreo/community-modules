@@ -44,13 +44,15 @@ client ──▶ kgateway (Envoy) ──ext_authz (gRPC)──▶ envoy-proxy-bo
 
 ## What it protects and what it doesn't
 
-Measured on a local bench with the same images, Envoy ext_authz settings and this module's configuration:
+Measured on a local bench with the same images, Envoy ext_authz settings and this module's rules and tuning:
 
 | Test | Result |
 | --- | --- |
-| [WAF Comparison Project](https://github.com/openappsec/waf-comparison-project) attack payloads (15% sample, 11,087 payloads) | 95.5% blocked (XSS, Log4Shell, Shellshock, XXE 100%, command injection 95.7%, SQLi 91.2%, path traversal 89.0%) |
-| WAF Comparison Project legitimate requests (all 1,040,242, from 185 retail and media sites) | 80.1% allowed. Most blocks come from third-party cookies these sites carry (Akamai `_abck`, Mixpanel, Riskified) and analytics beacons, about 96% allowed without those (estimated from a replayed sample of the blocks). Measured before the tautology and traversal rules, which blocked no extra request in a 4,000-request sample |
+| [WAF Comparison Project](https://github.com/openappsec/waf-comparison-project) attack payloads (all 73,924) | 95.4% blocked (Log4Shell, Shellshock, XXE 100%, XSS 99.97%, command injection 96.4%, SQLi 91.3%, path traversal 88.7%) |
+| WAF Comparison Project legitimate requests (all 1,040,242, from 185 retail and media sites) | 80.7% allowed. Most blocks come from third-party cookies these sites carry (Akamai `_abck`, Mixpanel, Riskified) and analytics beacons, about 96% allowed without those (estimated from a replayed sample of the blocks). The 0.3% with bodies over 64 KiB get 413, which the project counts as allowed |
 | 94 hand-made cases: JSON, GraphQL, ConnectRPC, gRPC-Web, SOAP, multipart, headers, cookies, encodings, oversized bodies, OIDC sign-in callbacks, logout, browser telemetry | 49 of 51 attacks stopped, 34 of 43 legitimate requests allowed (the misses are listed in the bench report: binary uploads, which need `waf.enabled: false`, GraphQL, OData, HTML and code in JSON) |
+| [CRS 4.31 regression tests](https://github.com/coreruleset/coreruleset/tree/v4.31.0/tests/regression/tests) for paranoia level 1 rules, run with go-ftw and judged by status code | 2,254 of 2,281 attack tests blocked. The 27 others: Envoy rejects the request first (invalid methods, a `Referer` that isn't a valid URL is removed before any filter), the methods and content types the plugin allows, argument limit rules that only run with limits set, and 922130 (non-ASCII multipart header names), which never fires. 563 of 651 legitimate tests pass, the failures are other rules blocking the same request |
+| [GoTestWAF](https://github.com/wallarm/gotestwaf) payloads placed into a sample orders API (OpenAPI: path, query and header parameters, JSON, XML and form bodies) | 211 of 403 attacks blocked, 84 of 94 legitimate requests allowed. 185 of the 192 bypasses are Base64 or double URL encoded, which only matter to an app that decodes the field itself |
 | [WAF-A-MoLE](https://github.com/AvalZ/waf-a-mole) SQL injection mutations, 12 seeds in a query parameter and a JSON field, 800 tries each | 0 to 1 of 24 evaded |
 | ThreatDefence's test requests for its agentic framework signatures (13 framework requests, 22 near misses) | 13 of 13 blocked, 19 of 22 near misses allowed (the 3 others are dot-folder paths CRS 930120 blocks on its own) |
 | nuclei templates for 2025 and 2026 CVEs, intrusive and fully sent (47) | 34.0% blocked, 29.5% for the 44 without a CrowdSec virtual patch (a 0-day proxy) |
@@ -60,6 +62,7 @@ Known gaps:
 - **Binary protobuf** (gRPC-Web, `application/proto`) is scanned as raw strings, without field structure. Validate the schema in the application (for example protovalidate). ConnectRPC over JSON is fully inspected.
 - **Application-specific false positives**: GraphQL queries, OData `$filter`, HTML bodies and code snippets can trigger CRS. Add exclusions (see [Tuning](#tuning)).
 - **Headers CRS doesn't inspect at paranoia level 1**, such as `X-Forwarded-Host`. Strip client-sent forwarding and URL-override headers at the gateway instead (see [Recommended gateway settings](#recommended-gateway-settings)).
+- **Some command injection in headers and JSON fields** passes at paranoia level 1 (GoTestWAF's plain `rce` payloads in a header or a JSON value).
 - **Responses** are not inspected (ext_authz only sees requests).
 - **The HTTP `QUERY` method** (RFC 10008) is allowed by the CRS plugin, but Envoy before 1.40 rejects it over HTTP/1.1. HTTP/2 works.
 - **New CVEs**: virtual patches arrive with the CrowdSec hub. With the stock image they refresh when the AppSec pods restart.

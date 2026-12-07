@@ -2,21 +2,21 @@
 # metrics module that is the observability plane (data planes run a Prometheus agent
 # that only forwards). Needs the AppSec PodMonitor and the bouncer ServiceMonitor
 # (crowdsec-values.yaml, bouncer-values.yaml). Remote-written metrics usually carry a
-# cluster or plane label: add it to the "by" clauses to tell data planes apart.
+# cluster or plane label: add it to the "by" clauses to tell data planes apart. No
+# namespace is set: apply it with kubectl apply -n <namespace>.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
   name: crowdsec-waf
-  namespace: crowdsec
 spec:
   groups:
     - name: crowdsec-waf
       rules:
         # The WAF fails open: when AppSec can't answer, the bouncer lets the request
-        # through uninspected and nothing else shows it.
+        # through uninspected and nothing else shows it. No "for": a fail-open that
+        # recovers within minutes still counts.
         - alert: WafFailingOpen
-          expr: sum by (namespace) (increase(bouncer_waf_errors_total[5m])) > 0
-          for: 5m
+          expr: sum by (namespace) (increase(bouncer_waf_errors_total[10m])) > 0
           labels:
             severity: critical
           annotations:
@@ -34,9 +34,26 @@ spec:
             description: >-
               With the bouncer down the gateway fails open, with AppSec down the
               bouncer does: requests pass uninspected.
+        # up == 0 only covers targets that still exist: scaled to zero or gone, the
+        # series disappears.
+        - alert: WafComponentMissing
+          expr: absent(up{job="crowdsec-envoy-bouncer"}) or absent(up{job="crowdsec/crowdsec-appsec"})
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No {{ $labels.job }} target is scraped"
+            description: >-
+              The WAF component has no running pods, or its monitor lost them.
+              Requests pass uninspected.
+        # The bouncer refreshes decisions every 10 seconds. Its connected gauge stays 1
+        # after the first sync even when LAPI goes away, so the sync age is what shows
+        # a lost stream.
         - alert: WafDecisionStreamDown
-          expr: max by (namespace, pod) (bouncer_lapi_stream_connected) == 0
-          for: 15m
+          expr: >-
+            time() - max by (namespace, pod) (bouncer_lapi_last_sync_timestamp_seconds) > 300
+            or max by (namespace, pod) (bouncer_lapi_stream_connected) == 0
+          for: 5m
           labels:
             severity: warning
           annotations:

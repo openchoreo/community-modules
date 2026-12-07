@@ -17,21 +17,25 @@ data:
     # variants, text/plain (browser beacons) and other bodies CRS has no parser for.
     # Those are parsed as form data in openchoreo-before.conf, so they are still
     # inspected. application/octet-stream stays out (CRS default).
-    SecAction "id:9500002,phase:1,pass,nolog,setvar:'tx.allowed_request_content_type=|application/x-www-form-urlencoded| |multipart/form-data| |text/xml| |application/xml| |application/soap+xml| |application/json| |application/merge-patch+json| |application/json-patch+json| |application/problem+json| |application/cloudevents+json| |application/csp-report| |application/reports+json| |application/grpc-web+proto| |application/grpc-web-text| |application/proto| |application/connect+proto| |application/connect+json| |text/plain| |application/x-protobuf| |application/json+protobuf| |application/x-ndjson| |application/graphql|'"
+    SecAction "id:9500002,phase:1,pass,nolog,setvar:'tx.allowed_request_content_type=|application/x-www-form-urlencoded| |multipart/form-data| |text/xml| |application/xml| |application/soap+xml| |application/json| |application/merge-patch+json| |application/json-patch+json| |application/problem+json| |application/cloudevents+json| |application/csp-report| |application/reports+json| |application/grpc-web| |application/grpc-web+proto| |application/grpc-web-text| |application/grpc-web-text+proto| |application/proto| |application/connect+proto| |application/connect+json| |text/plain| |application/x-protobuf| |application/json+protobuf| |application/x-ndjson| |application/graphql|'"
   openchoreo-before.conf: |
     # Binary protobuf (gRPC-Web, ConnectRPC) carries null bytes and CR/LF inside length
     # prefixes, so these byte-level rules are off for those content types. The body is
     # parsed as form data so CRS scans the strings inside the protobuf bytes, which
     # crowdsecurity/base-config would otherwise prevent by setting its raw parser.
-    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(grpc-web\+proto|grpc-web-text|proto|connect\+proto)" \
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
         "id:9500010,phase:1,pass,nolog,ctl:ruleRemoveById=920270,ctl:ruleRemoveById=921150,ctl:requestBodyProcessor=URLENCODED"
-    # Bodies CRS has no parser for (browser beacons in text/plain, protobuf over plain
-    # HTTP, NDJSON, raw GraphQL) are parsed as form data too, so they are inspected
+    # Bodies CRS has no parser for (browser beacons in text/plain, NDJSON, raw GraphQL) are parsed as form data too, so they are inspected
     # instead of rejected. Their "argument names" are then just body text, so 921150
     # (CR/LF in argument names) is off for them: NDJSON and Sentry envelopes have line
     # breaks by definition. Every other rule still inspects the text.
-    SecRule REQUEST_HEADERS:Content-Type "@rx ^(?:text/plain|application/(?:x-protobuf|x-ndjson|graphql))" \
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^(?:text/plain|application/(?:x-ndjson|graphql))" \
         "id:9500011,phase:1,pass,nolog,ctl:requestBodyProcessor=URLENCODED,ctl:ruleRemoveById=921150"
+    # CSP violation reports are JSON with their own media type, which the JSON parser
+    # isn't selected for: without this the body is only raw text and the
+    # argument-based rules (XSS, 9500022) never see it.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/csp-report(?:$|[\s;])" \
+        "id:9500014,phase:1,pass,nolog,ctl:requestBodyProcessor=JSON"
     # IAB US privacy strings (usprivacy, ccpa cookies) look like SQL to libinjection.
     SecRule REQUEST_COOKIES_NAMES "@rx ^(?:usprivacy|ccpa)$" \
         "id:9500012,phase:1,pass,nolog,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:usprivacy,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:ccpa"
@@ -74,9 +78,10 @@ data:
     # arguments and cookies, and on headers only for User-Agent and Referer, so a
     # command in any other header (an app passing X-Something to a shell) passes.
     # This matches a command after a shell separator or inside $( ) or
-    # backticks, and the usual target files, also with quotes inserted
+    # backticks, also with quotes, backslashes or carets inside the command word
+    # (;w'h'o'a'm'i, ;c\at), and the usual target files, also with quotes inserted
     # (/et'c/pa'ss'wd, through cmdLine). Cookies are left to CRS.
-    SecRule REQUEST_HEADERS|!REQUEST_HEADERS:Cookie "@rx (?:;|&&|\|\|?|\$\(|`)[\s\x0b]*(?:cat|ls|id|whoami|uname|wget|curl|nc|ncat|bash|sh|zsh|ping|nslookup|sleep|ifconfig|hostname|pwd|python[23]?|perl|php|powershell)\b(?:[\s\x0b]+[^\s\x0b;|&]|[\s\x0b]*(?:$|[`);|&]))|/etc/(?:passwd|shadow|group|hosts|issue|sudoers)\b" \
+    SecRule REQUEST_HEADERS|!REQUEST_HEADERS:Cookie "@rx (?:;|&&|\|\|?|\$\(|`)[\s\x0b]*[\"'\\^]*(?:c[\"'\\^]*a[\"'\\^]*t|l[\"'\\^]*s|i[\"'\\^]*d|w[\"'\\^]*h[\"'\\^]*o[\"'\\^]*a[\"'\\^]*m[\"'\\^]*i|u[\"'\\^]*n[\"'\\^]*a[\"'\\^]*m[\"'\\^]*e|w[\"'\\^]*g[\"'\\^]*e[\"'\\^]*t|c[\"'\\^]*u[\"'\\^]*r[\"'\\^]*l|n[\"'\\^]*c|n[\"'\\^]*c[\"'\\^]*a[\"'\\^]*t|b[\"'\\^]*a[\"'\\^]*s[\"'\\^]*h|s[\"'\\^]*h|z[\"'\\^]*s[\"'\\^]*h|p[\"'\\^]*i[\"'\\^]*n[\"'\\^]*g|n[\"'\\^]*s[\"'\\^]*l[\"'\\^]*o[\"'\\^]*o[\"'\\^]*k[\"'\\^]*u[\"'\\^]*p|s[\"'\\^]*l[\"'\\^]*e[\"'\\^]*e[\"'\\^]*p|i[\"'\\^]*f[\"'\\^]*c[\"'\\^]*o[\"'\\^]*n[\"'\\^]*f[\"'\\^]*i[\"'\\^]*g|h[\"'\\^]*o[\"'\\^]*s[\"'\\^]*t[\"'\\^]*n[\"'\\^]*a[\"'\\^]*m[\"'\\^]*e|p[\"'\\^]*w[\"'\\^]*d|p[\"'\\^]*y[\"'\\^]*t[\"'\\^]*h[\"'\\^]*o[\"'\\^]*n[\"'\\^]*[23]?|p[\"'\\^]*e[\"'\\^]*r[\"'\\^]*l|p[\"'\\^]*h[\"'\\^]*p|p[\"'\\^]*o[\"'\\^]*w[\"'\\^]*e[\"'\\^]*r[\"'\\^]*s[\"'\\^]*h[\"'\\^]*e[\"'\\^]*l[\"'\\^]*l)\b(?:[\s\x0b]+[^\s\x0b;|&]|[\s\x0b]*(?:$|[`);|&]))|/etc/(?:passwd|shadow|group|hosts|issue|sudoers)\b" \
         "id:9500023,phase:2,block,t:none,t:lowercase,t:cmdLine,multiMatch,msg:'Shell command in a request header',severity:CRITICAL,setvar:'tx.rce_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
 
     # Commands in backticks glued to an option or assignment, the git argument

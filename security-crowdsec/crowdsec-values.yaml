@@ -92,6 +92,15 @@ config:
       - waf_events
     on_success: continue
     ---
+    # crowdsecurity/crowdsec-appsec-outofband (CRS collection) bans after 5 out-of-band
+    # matches. CRS runs in band here, so those are the AI agent page readers, which
+    # are only recorded.
+    name: no_ban_outofband_readers
+    filters:
+      - Alert.Remediation == true && Alert.GetScenario() == "crowdsecurity/crowdsec-appsec-outofband"
+    decisions: []
+    on_success: break
+    ---
     name: no_ban_private_ranges
     filters:
       - >-
@@ -125,6 +134,7 @@ appsec:
       path: /
       routines: 2
       appsec_configs:
+        - openchoreo/agentic
         - crowdsecurity/appsec-default
         - openchoreo/waf
       labels:
@@ -140,19 +150,23 @@ appsec:
     # - compressed request bodies, which the engine doesn't decompress. CRS 920450
     #   already rejects the Content-Encoding header, this keeps the block if 920450 is
     #   ever excluded.
+    # Agentic attack framework fingerprints (see rules below), listed first in
+    # appsec_configs so they run before the virtual patches and CRS: rules after a
+    # block are not evaluated, and a probe another rule also blocks must still be
+    # attributed and banned.
+    openchoreo-agentic.yaml: |
+      name: openchoreo/agentic
+      inband_rules:
+        - openchoreo/agentic-block-*
+        - openchoreo/agentic-challenge-*
+      outofband_rules:
+        - openchoreo/agentic-log-*
     openchoreo-waf.yaml: |
       name: openchoreo/waf
       default_remediation: ban
       inband_rules:
-        # Agentic attack framework fingerprints first (see rules below): rules
-        # after a block are not evaluated, so a probe CRS would also block is
-        # still attributed and banned.
-        - openchoreo/agentic-block-*
-        - openchoreo/agentic-challenge-*
         - crowdsecurity/crs-4.31
         - openchoreo/xxe
-      outofband_rules:
-        - openchoreo/agentic-log-*
       inband:
         pre_eval:
           - filter: req.Header.Get("X-Envoy-Auth-Partial-Body") == "true"
@@ -169,7 +183,7 @@ appsec:
       # external DTDs, nor use UTF-7. Matched on the raw body, so it holds when the
       # XML parser fails on the payload.
       name: openchoreo/xxe
-      description: 'Blocks XML bodies that declare external entities or an external DTD, or use UTF-7.'
+      description: 'Blocks XML bodies that declare external entities or an external DTD, or use UTF-7, UTF-16 or UTF-32.'
       rules:
         - and:
             - zones:
@@ -187,7 +201,9 @@ appsec:
                 - lowercase
               match:
                 type: regex
-                value: '<!entity\s+(?:%\s*)?[^\s>]+\s+(?:system|public)\b|<!doctype\s+[^\[>]*\b(?:system|public)\b|encoding\s*=\s*[\x22'']utf-7'
+                # UTF-16 and UTF-32 put a NUL byte next to every ASCII character, so the
+                # patterns can't match them: XML with a NUL byte is blocked instead.
+                value: '<!entity\s+(?:%\s*)?[^\s>]+\s+(?:system|public)\b|<!doctype\s+[^\[>]*\b(?:system|public)\b|encoding\s*=\s*[\x22'']utf-7|\x00'
       labels:
         type: exploit
         service: http

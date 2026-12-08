@@ -1,0 +1,163 @@
+# Exec guard: shells, network tools and binaries run from writable paths.
+#
+# Applies to pods labeled tetragon.openchoreo.dev/exec-guard by the
+# tetragon-exec-guard trait. "audit" reports, "enforce" kills the process
+# before the new binary runs.
+#
+# Most remote code execution payloads start a shell or fetch a second stage.
+# This is where an attack that got past the WAF usually shows up first.
+#
+# Matched on the binary the kernel is about to run, after symlinks are
+# resolved, so a link named "app" that points at /bin/sh still matches.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: openchoreo-exec-guard
+  labels:
+    app.kubernetes.io/name: security-tetragon
+    app.kubernetes.io/part-of: openchoreo
+spec:
+  podSelector:
+    matchExpressions:
+      - key: tetragon.openchoreo.dev/exec-guard
+        operator: In
+        values: [audit, enforce]
+  options:
+    # Set to "monitor" to stop every kill of this guard on the cluster at once.
+    - name: policy-mode
+      value: enforce
+  kprobes:
+    - call: security_bprm_check
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+          label: binary
+      selectors:
+        # Shells, tools that fetch, relay or scan, tunnel clients that
+        # agentic attack frameworks leave behind to pivot, and the dynamic
+        # loader run as a program, which starts a binary without exec() of it.
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /mksh
+                - /csh
+                - /tcsh
+                - /fish
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                - /frpc
+                - /npc
+                - /chisel
+                - /ngrok
+                - /cloudflared
+                - /gost
+                - /rathole
+                - /bore
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /mksh
+                - /csh
+                - /tcsh
+                - /fish
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                - /frpc
+                - /npc
+                - /chisel
+                - /ngrok
+                - /cloudflared
+                - /gost
+                - /rathole
+                - /bore
+        # Binaries dropped into writable places, and fileless ones run from a
+        # memfd.
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          # Old runc versions start every container and exec from a memfd
+          # named runc_cloned. They do it from the host mount namespace, so
+          # that case is left out.
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          # Old runc versions start every container and exec from a memfd
+          # named runc_cloned. They do it from the host mount namespace, so
+          # that case is left out.
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]

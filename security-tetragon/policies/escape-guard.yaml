@@ -1,0 +1,275 @@
+# Escape guard: container escape and privilege escalation primitives.
+#
+# Applies to pods labeled tetragon.openchoreo.dev/escape-guard by the
+# tetragon-escape-guard trait. "audit" reports, "enforce" also kills the
+# process. An application container has almost no legitimate use for any of
+# these calls.
+#
+# Hooks read what the kernel already resolved (paths, flags, ids), not user
+# memory, so a second thread cannot change what is reported after the check.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: openchoreo-escape-guard
+  labels:
+    app.kubernetes.io/name: security-tetragon
+    app.kubernetes.io/part-of: openchoreo
+spec:
+  podSelector:
+    matchExpressions:
+      - key: tetragon.openchoreo.dev/escape-guard
+        operator: In
+        values: [audit, enforce]
+  options:
+    # Set to "monitor" to stop every kill of this guard on the cluster at once,
+    # without touching any component.
+    - name: policy-mode
+      value: enforce
+  kprobes:
+    # New user namespace, through unshare or clone. Inside it the process holds
+    # every capability, which most kernel exploits from a container start from.
+    - call: create_user_ns
+      syscall: false
+      args:
+        - index: 0
+          type: nop
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+    # Joining another namespace. runc calls setns for every kubectl exec and
+    # exec probe while still in the host mount namespace, so that case is left
+    # out. A process inside the container calling it is not.
+    - call: sys_setns
+      syscall: true
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: int
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
+    # Mounts, remounts and bind mounts with the old API.
+    - call: security_sb_mount
+      syscall: false
+      args:
+        - index: 0
+          type: string
+          label: source
+        - index: 1
+          type: path
+          label: target
+        - index: 2
+          type: string
+          label: fstype
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+    # Attaching a mount with the new API (fsmount, open_tree).
+    - call: security_move_mount
+      syscall: false
+      args:
+        - index: 0
+          type: path
+          label: source
+        - index: 1
+          type: path
+          label: target
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+    # ptrace attach and reads of another process's memory. Only the attach
+    # mode (PTRACE_MODE_ATTACH, 0x2) matches, so ps and top reading /proc do not.
+    - call: security_ptrace_access_check
+      syscall: false
+      args:
+        - index: 1
+          type: int
+          label: mode
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchArgs:
+            - index: 1
+              operator: Mask
+              values: ["2"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+          matchArgs:
+            - index: 1
+              operator: Mask
+              values: ["2"]
+    # Any bpf() call.
+    - call: security_bpf
+      syscall: false
+      args:
+        - index: 0
+          type: bpf_cmd
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+    # Kernel module autoload, for example a socket of a rare protocol family
+    # that pulls in an old, vulnerable module.
+    - call: security_kernel_module_request
+      syscall: false
+      args:
+        - index: 0
+          type: string
+          label: module
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+    # Explicit module loads.
+    - call: sys_init_module
+      syscall: true
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+    - call: sys_finit_module
+      syscall: true
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+    # Writes to kernel tunables under /proc/sys (core_pattern and friends).
+    # Only fires where /proc/sys is writable, which means a privileged pod.
+    - call: proc_sys_write
+      syscall: false
+      args:
+        - index: 0
+          type: kiocb
+          label: file
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+    # Writes to sysfs and cgroupfs files (release_agent, uevent_helper and
+    # friends). Same condition: only a writable mount lets it happen.
+    - call: kernfs_fop_write_iter
+      syscall: false
+      args:
+        - index: 0
+          type: kiocb
+          label: file
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+    # Running a privilege escalation tool. Matched on the binary the kernel is
+    # about to run, after symlinks are resolved.
+    - call: security_bprm_check
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+          label: binary
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values: [/su, /sudo, /pkexec, /doas]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values: [/su, /sudo, /pkexec, /doas]

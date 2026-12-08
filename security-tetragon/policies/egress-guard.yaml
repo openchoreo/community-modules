@@ -1,0 +1,149 @@
+# Egress guard: network connections from shells, network tools and dropped
+# binaries.
+#
+# Applies to pods labeled tetragon.openchoreo.dev/egress-guard by the
+# tetragon-egress-guard trait. "audit" reports, "enforce" kills the process.
+#
+# Reverse shells, second stage downloads and exfiltration with curl or nc
+# connect from a process that is not the application. Loopback is left out.
+#
+# The address is the copy the kernel made for connect(), not the caller's
+# buffer. With Cilium and Hubble, flows and DNS names come from Hubble. This
+# guard adds which binary opened the connection.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: openchoreo-egress-guard
+  labels:
+    app.kubernetes.io/name: security-tetragon
+    app.kubernetes.io/part-of: openchoreo
+spec:
+  podSelector:
+    matchExpressions:
+      - key: tetragon.openchoreo.dev/egress-guard
+        operator: In
+        values: [audit, enforce]
+  options:
+    # Set to "monitor" to stop every kill of this guard on the cluster at once.
+    - name: policy-mode
+      value: enforce
+  kprobes:
+    - call: security_socket_connect
+      syscall: false
+      args:
+        - index: 1
+          type: sockaddr
+          label: address
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchBinaries:
+            - operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                - /frpc
+                - /npc
+                - /chisel
+                - /ngrok
+                - /cloudflared
+                - /gost
+                - /rathole
+                - /bore
+          matchArgs:
+            - index: 1
+              operator: NotSAddr
+              values: ["127.0.0.0/8", "::1/128"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit
+          matchBinaries:
+            - operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                - /frpc
+                - /npc
+                - /chisel
+                - /ngrok
+                - /cloudflared
+                - /gost
+                - /rathole
+                - /bore
+          matchArgs:
+            - index: 1
+              operator: NotSAddr
+              values: ["127.0.0.0/8", "::1/128"]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchBinaries:
+            - operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+          matchArgs:
+            - index: 1
+              operator: NotSAddr
+              values: ["127.0.0.0/8", "::1/128"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit
+          matchBinaries:
+            - operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+          matchArgs:
+            - index: 1
+              operator: NotSAddr
+              values: ["127.0.0.0/8", "::1/128"]

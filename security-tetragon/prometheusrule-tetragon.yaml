@@ -26,9 +26,7 @@ spec:
             summary: "{{ $labels.policy }} matched {{ $labels.binary }} in {{ $labels.namespace }}/{{ $labels.pod }}"
             description: >-
               Look up the event in the logs of the tetragon export-stdout
-              container. In enforce mode the process was killed. If the
-              component sits behind the WAF, check the WAF blocks for the same
-              component around the same time.
+              container. In enforce mode the process was killed.
         # A guard that did not load on a node is silent there: its pods look
         # clean. Hooks can be missing on a kernel, or renamed in a new one.
         - alert: TetragonPolicyNotLoaded

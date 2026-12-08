@@ -5,7 +5,7 @@
 # before the new binary runs.
 #
 # Most remote code execution payloads start a shell or fetch a second stage.
-# This is where an attack that got past the WAF usually shows up first.
+# This is usually where an exploit shows up first.
 #
 # Matched on the binary the kernel is about to run, after symlinks are
 # resolved, so a link named "app" that points at /bin/sh still matches.

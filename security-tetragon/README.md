@@ -5,7 +5,6 @@ This module watches what runs inside your components with [Tetragon](https://tet
 ## Table of Contents
 
 - [Overview](#overview)
-- [With the CrowdSec WAF](#with-the-crowdsec-waf)
 - [Guards](#guards)
 - [Installation](#installation)
 - [Modes](#modes)
@@ -34,23 +33,13 @@ Each trait only adds a label to the component's pods. The module ships one Traci
 
 Tetragon is a privileged DaemonSet that loads eBPF programs into each node's kernel. That is unlike the other modules in this repository, which run as ordinary workloads. Review it like any other node agent.
 
-## With the CrowdSec WAF
-
-The [security-crowdsec](../security-crowdsec) module stops known attacks at the gateway. This module watches what happens inside the pod if one gets through. They do not overlap and do not get in each other's way:
-
-- The WAF fails open when CrowdSec is down, and no WAF blocks every new exploit. The guards do not depend on the request path, so they keep working in both cases.
-- An exploit the WAF missed usually shows up next as a shell (exec guard), a token read (secrets guard) or a connection to the attacker (egress guard). In enforce mode that is where it stops.
-- The guards only select labeled component pods. The CrowdSec pods, the gateway and the rest of the data plane are never matched, so enforcement cannot kill the WAF itself. CrowdSec's LAPI runs as root and calls cscli at start, which the escape and exec guards would otherwise flag.
-- Nothing is added to the request path. The WAF adds latency per request at the gateway. The guards add a cgroup lookup to each hooked call on the node, see [Cost](#cost).
-- Both write to the same logs module. WAF blocks carry the host and the gateway request ID, guard events carry the pod's OpenChoreo labels. Search both for the same component and time window to go from the request that got through to what it did.
-
 ## Guards
 
 | Trait | Policy | Reports | Hooks |
 | --- | --- | --- | --- |
 | `tetragon-escape-guard` | `openchoreo-escape-guard` | new user namespaces, `setns`, mounts, ptrace attach, `bpf()`, module loads and autoloads, writes under `/proc/sys` and `/sys`, `su`, `sudo`, `pkexec` and `doas`, connections to container runtime, kubelet, Cilium and Tetragon sockets, file capabilities set on a file | `create_user_ns`, `sys_setns`, `security_sb_mount`, `security_move_mount`, `security_ptrace_access_check`, `security_bpf`, `security_kernel_module_request`, `sys_init_module`, `sys_finit_module`, `proc_sys_write`, `kernfs_fop_write_iter`, `security_bprm_check`, `security_socket_connect`, `security_inode_setxattr` |
 | `tetragon-kernel-guard` | `openchoreo-kernel-guard` | io_uring, userfaultfd, keyrings and perf events, which kernel exploits start from and applications rarely use | `sys_io_uring_setup`, `sys_userfaultfd`, `sys_keyctl`, `sys_add_key`, `sys_request_key`, `sys_perf_event_open`, `security_file_open` |
-| `tetragon-exec-guard` | `openchoreo-exec-guard` | shells, network tools (curl, wget, nc, socat and similar), tunnel and overlay clients (61 names, from frpc, chisel and cloudflared to NetBird's nblink, Tailscale, gsocket and DNS or ICMP tunnels), cryptocurrency miners, the dynamic loader run as a program, and binaries run from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd | `security_bprm_check` |
+| `tetragon-exec-guard` | `openchoreo-exec-guard` | shells, network tools (curl, wget, nc, socat and similar), tunnel and overlay clients (61 names, from frpc, chisel and cloudflared to userspace VPN clients, gsocket and DNS or ICMP tunnels), cryptocurrency miners, the dynamic loader run as a program, and binaries run from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd | `security_bprm_check` |
 | `tetragon-secrets-guard` | `openchoreo-secrets-guard` | `/var/run/secrets` (service account and workload identity tokens), `/etc/shadow`, cloud or SSH credentials under `/root` and any process's `/proc/<pid>/environ`, opened by shells, file tools (cat, cp, base64 and similar) or binaries from writable paths | `security_file_open` |
 | `tetragon-egress-guard` | `openchoreo-egress-guard` | connections to anything but loopback, and listening sockets (bind shells), from shells, network tools, tunnel clients, miners or binaries from writable paths. Packet and raw sockets from any process | `security_socket_connect`, `security_socket_listen`, `security_socket_create` |
 | `tetragon-tamper-guard` | `openchoreo-tamper-guard` | opens for writing, by any process, of `/etc/ld.so.preload`, accounts and sudo, PAM, cron, root's SSH keys and shell profiles | `security_file_open` |
@@ -61,12 +50,12 @@ The secrets and egress guards leave the application's own process alone, since r
 
 ### Agentic attack frameworks
 
-Frameworks such as ARTEX, Cairn, Strix or PentAGI attack at machine speed, and the WAF module bans their fingerprints at the gateway. What they do after a successful exploit looks like any other intrusion, and the guards cover the steps published detections describe for the victim side ([ThreatDefence/agentic-attack-detections](https://github.com/ThreatDefence/agentic-attack-detections), MIT):
+Frameworks such as ARTEX, Cairn, Strix or PentAGI attack at machine speed. What they do after a successful exploit looks like any other intrusion, and the guards cover the steps published detections describe for the victim side ([ThreatDefence/agentic-attack-detections](https://github.com/ThreatDefence/agentic-attack-detections), MIT):
 
 | After the exploit | Guard |
 | --- | --- |
 | A web service spawns a shell or a downloader | exec |
-| A tunnel or overlay client (frp, nps, chisel, NetBird, Tailscale and similar) is dropped to pivot | exec, egress |
+| A tunnel or overlay client (frp, nps, chisel and similar) is dropped to pivot | exec, egress |
 | A payload runs from `/tmp`, `/dev/shm` or a memfd, or through the dynamic loader | exec |
 | The service account token or the environment is read | secrets |
 | A reverse shell or a second stage calls home | egress |
@@ -164,11 +153,11 @@ A mode change edits the pod template, so the pods roll and each pod runs under o
 
 ### Injected sidecars
 
-A guard applies to every container of a labeled pod. The NetBird client and its `resolv-conf` init container, which the NetBird operator injects through a SidecarProfile, are left out by container name: the client runs privileged, loads the WireGuard module and starts shells, and would otherwise be killed in enforce mode. To leave out another injected container, add its name to `containerSelector` in each policy. Whoever can name a container in the pod spec can also drop the guard label, so this does not widen who can turn a guard off.
+A guard applies to every container of a labeled pod. Containers named in each policy's `containerSelector` are left out, for injected sidecars that need what the guards match, such as a VPN client that runs privileged and loads kernel modules. Whoever can name a container in the pod spec can also drop the guard label, so this does not widen who can turn a guard off.
 
 ### Updating a guard
 
-Tetragon replaces a policy by unloading it and loading the new version. In between, for about one to two seconds per node in our tests, the guard is off: in a loop that started a shell every 20 ms under enforce, 151 shells ran during four updates. Changes to comments alone do not reload the policy.
+Tetragon replaces a policy by unloading it and loading the new version. In between, for a second or two on each node, the guard is off. Changes to comments alone do not reload the policy.
 
 Update a guard with a temporary copy, so one version is always loaded:
 
@@ -180,9 +169,9 @@ kubectl apply -f policies/exec-guard.yaml
 kubectl delete tracingpolicy openchoreo-exec-guard-next
 ```
 
-With this, no shell ran during three updates in the same loop. The export filter and the alerts already include the `-next` names.
+The export filter and the alerts already include the `-next` names.
 
-An agent restart (upgrade, eviction, crash) leaves its node without the guards until the new agent has loaded them, about five seconds in our tests. `tetragon.enableKeepSensorsOnExit` did not close that gap on 1.8.0. Restart agents one node at a time, as the DaemonSet does by default.
+An agent restart (upgrade, eviction, crash) leaves its node without the guards for a few seconds, until the new agent has loaded them. `tetragon.enableKeepSensorsOnExit` does not close that gap on 1.8.0. Restart agents one node at a time, as the DaemonSet does by default.
 
 ### When the kill lands
 
@@ -193,7 +182,7 @@ SIGKILL arrives when the hooked call returns. The process dies before it runs an
 The agent writes events as JSON lines on its `export-stdout` container, so any logs module collects them like other container logs. Only events of the six guard policies are exported. Events show the process, its parent chain, the hook's arguments, the pod with its OpenChoreo labels (`openchoreo.dev/component`, `project`, `environment` and their UIDs) and, in enforce mode, the action.
 
 ```json
-{"process_kprobe":{"process":{"binary":"/usr/bin/cat","arguments":"/etc/shadow","pod":{"namespace":"dp-default-default-development-f8e58905","name":"orders-development-c6d944db-6f68799fb6-ffsvw","pod_labels":{"openchoreo.dev/component":"orders","openchoreo.dev/environment":"development","openchoreo.dev/project":"default","tetragon.openchoreo.dev/secrets-guard":"audit"}}},"parent":{"binary":"/bin/runc"},"function_name":"security_file_open","args":[{"file_arg":{"path":"/etc/shadow","permission":"-rw-r-----"},"label":"file"}],"action":"KPROBE_ACTION_POST","policy_name":"openchoreo-secrets-guard"},"node_name":"k3d-openchoreo-server-0","time":"2026-12-08T21:11:20.374175621Z"}
+{"process_kprobe":{"process":{"binary":"/usr/bin/cat","arguments":"/etc/shadow","pod":{"namespace":"dp-default-default-development-1a2b3c4d","name":"orders-development-5d8f7c6b9-x2k4p","pod_labels":{"openchoreo.dev/component":"orders","openchoreo.dev/environment":"development","openchoreo.dev/project":"default","tetragon.openchoreo.dev/secrets-guard":"audit"}}},"parent":{"binary":"/bin/runc"},"function_name":"security_file_open","args":[{"file_arg":{"path":"/etc/shadow","permission":"-rw-r-----"},"label":"file"}],"action":"KPROBE_ACTION_POST","policy_name":"openchoreo-secrets-guard"},"node_name":"node-1","time":"2026-12-08T21:11:20.374175621Z"}
 ```
 
 This one is trimmed: real events also carry the process IDs, capabilities, namespaces, the full label set and the parent chain.
@@ -222,7 +211,7 @@ Tetragon on the node sees processes that share the node's kernel.
 | Runtime | What the guards see |
 | --- | --- |
 | runc (default) | Everything listed above, and enforce works. |
-| Kata Containers | Nothing inside the pod. The pod runs its own kernel in a VM, the node sees only the hypervisor and virtiofsd. A Tetragon sidecar inside the VM did not report either. |
+| Kata Containers | Nothing inside the pod. The pod runs its own kernel in a VM, the node sees only the hypervisor and virtiofsd. |
 | gVisor | The gVisor Sentry, not the application. Use gVisor's own runtime monitoring. |
 
 A guarded component on Kata or gVisor reports nothing, which looks the same as a clean one. Do not count those components as covered.
@@ -257,7 +246,6 @@ One shared policy per guard is a deliberate choice. A policy per component would
 - Setting a file capability is reported twice on overlayfs, once for the overlay file and once for the layer below.
 - Policies apply once Tetragon has mapped the container to its pod through the Kubernetes API. What a container runs before that is not matched.
 - Pod labels can be changed by anyone allowed to patch pods in the namespace, which would take a pod out of a guard. Keep that permission away from workloads.
-- On kind and k3d, where nodes are containers, runc does not run in the namespaces Tetragon takes for the host's. The escape guard then also reports the `setns` calls of every `kubectl exec`, and in enforce mode kills them, which breaks `kubectl exec` into those pods. On a regular node runc joins the pod from the host mount namespace and is left out.
 
 ## Uninstall
 
@@ -273,6 +261,6 @@ kubectl delete -n <namespace> -f prometheusrule-tetragon.yaml   # where you appl
 
 | Component | Version | Notes |
 | :-- | :-- | :-- |
-| **OpenChoreo** | `>=1.3.x` | Verified on `1.3.4` |
-| **Tetragon** | `1.8.x` | `matchWorkloads` selectors and the `policy-mode` option. Verified on `1.8.0` |
-| **Linux** | `>=6.0` | BTF required. Hooks verified on `7.3` |
+| **OpenChoreo** | `>=1.3.x` | |
+| **Tetragon** | `1.8.x` | `matchWorkloads` selectors and the `policy-mode` option |
+| **Linux** | `>=6.0` | BTF required |

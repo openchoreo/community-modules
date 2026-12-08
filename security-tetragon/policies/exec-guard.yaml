@@ -145,6 +145,24 @@ spec:
                 - /dns2tcpc
                 - /ptunnel
                 - /ptunnel-ng
+                # Cryptocurrency miners.
+                - /xmrig
+                - /xmr-stak
+                - /xmr-stak-rx
+                - /cpuminer
+                - /minerd
+                - /ccminer
+                - /t-rex
+                - /lolMiner
+                - /nbminer
+                - /PhoenixMiner
+                - /teamredminer
+                - /SRBMiner-MULTI
+                - /nanominer
+                - /ethminer
+                - /bfgminer
+                - /cgminer
+                - /kawpowminer
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -247,6 +265,24 @@ spec:
                 - /dns2tcpc
                 - /ptunnel
                 - /ptunnel-ng
+                # Cryptocurrency miners.
+                - /xmrig
+                - /xmr-stak
+                - /xmr-stak-rx
+                - /cpuminer
+                - /minerd
+                - /ccminer
+                - /t-rex
+                - /lolMiner
+                - /nbminer
+                - /PhoenixMiner
+                - /teamredminer
+                - /SRBMiner-MULTI
+                - /nanominer
+                - /ethminer
+                - /bfgminer
+                - /cgminer
+                - /kawpowminer
         # Binaries dropped into writable places, and fileless ones run from a
         # memfd.
         - matchWorkloads:

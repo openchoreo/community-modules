@@ -1,0 +1,97 @@
+# Alerts for the Tetragon guards. Apply where Prometheus evaluates rules: with
+# OpenChoreo's metrics module that is the observability plane (data planes run a
+# Prometheus agent that only forwards). Needs the Tetragon ServiceMonitor
+# (tetragon.prometheus.serviceMonitor.enabled in tetragon-values.yaml). It
+# labels agent series with node and tetragon_pod, and keeps pod and namespace
+# for the workload a guard matched. Remote-written metrics usually carry a cluster or plane label: add it to the
+# "by" clauses to tell data planes apart. No namespace is set: apply it with
+# kubectl apply -n <namespace>.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tetragon-guards
+spec:
+  groups:
+    - name: tetragon-guards
+      rules:
+        # A guard matched: something in a component ran a shell, read a token,
+        # tried to escape or connected from a tool. In enforce mode the process
+        # was killed. Tetragon's export-stdout log has the full event.
+        - alert: TetragonGuardMatched
+          expr: >-
+            sum by (namespace, pod, policy, binary) (increase(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress)-guard(-next)?"}[5m])) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.policy }} matched {{ $labels.binary }} in {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: >-
+              Look up the event in the logs of the tetragon export-stdout
+              container. In enforce mode the process was killed. If the
+              component sits behind the WAF, check the WAF blocks for the same
+              component around the same time.
+        # A guard that did not load on a node is silent there: its pods look
+        # clean. Hooks can be missing on a kernel, or renamed in a new one.
+        - alert: TetragonPolicyNotLoaded
+          expr: >-
+            max by (node, tetragon_pod) (tetragon_tracingpolicy_loaded{state=~"error|load_error|partially_enabled"}) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "A tracing policy failed to load on node {{ $labels.node }}"
+            description: >-
+              Run kubectl exec -n tetragon {{ $labels.tetragon_pod }} -c tetragon -- tetra tracingpolicy list
+              to see which policy and why. Pods on that node are not guarded.
+        - alert: TetragonGuardsMissing
+          expr: >-
+            sum by (node, tetragon_pod) (tetragon_tracingpolicy_loaded{state="enabled"}) < 4
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Fewer than the four guard policies are enabled on node {{ $labels.node }}"
+            description: >-
+              Apply the policies/ directory of the security-tetragon module, or
+              check tetra tracingpolicy list on that agent.
+        - alert: TetragonAgentDown
+          expr: up{job="tetragon"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "The Tetragon agent on node {{ $labels.node }} is down"
+            description: >-
+              Pods on that node are not guarded while the agent is down.
+        # up == 0 only covers targets that still exist. A node whose agent never
+        # started has no series at all. Needs kube-state-metrics.
+        - alert: TetragonAgentUnavailable
+          expr: kube_daemonset_status_number_unavailable{daemonset="tetragon"} > 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $value }} nodes run no Tetragon agent"
+            description: >-
+              Pods on those nodes are not guarded. Check the tetragon DaemonSet
+              in the tetragon namespace.
+        # Events lost between the kernel and the agent. A guard may have matched
+        # without a report. Kills in enforce mode still happen in the kernel.
+        - alert: TetragonEventsLost
+          expr: >-
+            sum by (node) (increase({__name__=~"tetragon_bpf_missed_events_total|tetragon_observer_ringbuf_events_lost_total"}[10m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Tetragon lost kernel events on node {{ $labels.node }}"
+            description: >-
+              Events were dropped before export. A burst of matches can cause
+              this, so check TetragonGuardMatched for the same node.
+        - alert: TetragonExportRateLimited
+          expr: sum by (node) (increase(tetragon_export_ratelimit_events_dropped_total[10m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Tetragon dropped events over the export rate limit on node {{ $labels.node }}"
+            description: >-
+              More than tetragon.exportRateLimit events per minute. Something
+              on that node matches a guard in a loop.

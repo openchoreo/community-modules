@@ -19,7 +19,7 @@ spec:
         # was killed. Tetragon's export-stdout log has the full event.
         - alert: TetragonGuardMatched
           expr: >-
-            sum by (namespace, pod, policy, binary) (increase(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress)-guard(-next)?"}[5m])) > 0
+            sum by (namespace, pod, policy, binary) (increase(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}[5m])) > 0
           labels:
             severity: critical
           annotations:
@@ -44,12 +44,12 @@ spec:
               to see which policy and why. Pods on that node are not guarded.
         - alert: TetragonGuardsMissing
           expr: >-
-            sum by (node, tetragon_pod) (tetragon_tracingpolicy_loaded{state="enabled"}) < 4
+            sum by (node, tetragon_pod) (tetragon_tracingpolicy_loaded{state="enabled"}) < 6
           for: 10m
           labels:
             severity: warning
           annotations:
-            summary: "Fewer than the four guard policies are enabled on node {{ $labels.node }}"
+            summary: "Fewer than the six guard policies are enabled on node {{ $labels.node }}"
             description: >-
               Apply the policies/ directory of the security-tetragon module, or
               check tetra tracingpolicy list on that agent.

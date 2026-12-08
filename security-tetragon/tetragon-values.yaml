@@ -9,7 +9,7 @@ tetragon:
   # needs them to build process ancestry. Events of a kubectl exec carry no pod
   # yet, so the filter is on policy names and not on pod labels.
   exportAllowList: |-
-    {"event_set":["PROCESS_KPROBE"],"policy_names":["openchoreo-escape-guard","openchoreo-escape-guard-next","openchoreo-exec-guard","openchoreo-exec-guard-next","openchoreo-secrets-guard","openchoreo-secrets-guard-next","openchoreo-egress-guard","openchoreo-egress-guard-next"]}
+    {"event_set":["PROCESS_KPROBE"],"policy_names":["openchoreo-escape-guard","openchoreo-escape-guard-next","openchoreo-exec-guard","openchoreo-exec-guard-next","openchoreo-secrets-guard","openchoreo-secrets-guard-next","openchoreo-egress-guard","openchoreo-egress-guard-next","openchoreo-kernel-guard","openchoreo-kernel-guard-next","openchoreo-tamper-guard","openchoreo-tamper-guard-next"]}
   exportDenyList: |-
     {"health_check":true}
   # Events per minute per node. A loop in a compromised pod must not flood the

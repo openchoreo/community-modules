@@ -155,6 +155,10 @@ Run a guard in audit long enough to see the component's normal behavior before y
 
 A mode change edits the pod template, so the pods roll and each pod runs under one mode for its whole life. To turn off every kill of one guard on the whole cluster at once, for example during an incident, set its policy's `policy-mode` option to `monitor`. Matches are still reported.
 
+### Injected sidecars
+
+A guard applies to every container of a labeled pod. The NetBird client and its `resolv-conf` init container, which the NetBird operator injects through a SidecarProfile, are left out by container name: the client runs privileged, loads the WireGuard module and starts shells, and would otherwise be killed in enforce mode. To leave out another injected container, add its name to `containerSelector` in each policy. Whoever can name a container in the pod spec can also drop the guard label, so this does not widen who can turn a guard off.
+
 ### Updating a guard
 
 Tetragon replaces a policy by unloading it and loading the new version. In between, for about one to two seconds per node in our tests, the guard is off: in a loop that started a shell every 20 ms under enforce, 151 shells ran during four updates. Changes to comments alone do not reload the policy.

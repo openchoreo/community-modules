@@ -20,6 +20,14 @@ spec:
       - key: tetragon.openchoreo.dev/escape-guard
         operator: In
         values: [audit, enforce]
+  # Containers left alone: the NetBird client and its resolv.conf init
+  # container, which the NetBird operator injects through a SidecarProfile. The
+  # client runs privileged, loads the WireGuard module and starts shells.
+  containerSelector:
+    matchExpressions:
+      - key: name
+        operator: NotIn
+        values: [netbird, resolv-conf]
   options:
     # Set to "monitor" to stop every kill of this guard on the cluster at once,
     # without touching any component.

@@ -57,13 +57,28 @@ var _ gen.StrictServerInterface = (*LogsHandler)(nil)
 // since this adapter applies regexPhrase for every scope.
 const regexPhraseApplied = "true"
 
-// regexPhraseBadRequest returns the message for a log query that failed because of its
+// invalidRegexPhraseErrorCode is the Observer's error code for a regexPhrase the backend can't
+// run. The Observer reports an adapter 400 as a regexPhrase error only when it carries this code.
+const invalidRegexPhraseErrorCode = "OBS-V1-L-09"
+
+// regexPhraseBadRequest returns the 400 body for a log query that failed because of its
 // regexPhrase, and false for any other failure.
-func regexPhraseBadRequest(err error, regexPhrase string) (string, bool) {
+func regexPhraseBadRequest(err error, regexPhrase string) (gen.ErrorResponse, bool) {
+	var msg string
+	var ok bool
 	if errors.Is(err, opensearch.ErrInvalidRegexPhrase) {
-		return err.Error(), true
+		msg, ok = err.Error(), true
+	} else {
+		msg, ok = opensearch.RegexPhraseSearchError(err, regexPhrase)
 	}
-	return opensearch.RegexPhraseSearchError(err, regexPhrase)
+	if !ok {
+		return gen.ErrorResponse{}, false
+	}
+	return gen.ErrorResponse{
+		Title:     ptr(gen.BadRequest),
+		ErrorCode: ptr(invalidRegexPhraseErrorCode),
+		Message:   ptr(msg),
+	}, true
 }
 
 // Health implements the health check endpoint.
@@ -151,8 +166,8 @@ func (h *LogsHandler) queryComponentLogs(ctx context.Context, req *gen.LogsQuery
 	}
 
 	query, err := h.queryBuilder.BuildComponentLogsQueryV1(params)
-	if msg, ok := regexPhraseBadRequest(err, params.RegexPhrase); ok {
-		return gen.QueryLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	if body, ok := regexPhraseBadRequest(err, params.RegexPhrase); ok {
+		return gen.QueryLogs400JSONResponse(body), nil
 	}
 	if err != nil {
 		h.logger.Error("Failed to build component logs query",
@@ -178,8 +193,8 @@ func (h *LogsHandler) queryComponentLogs(ctx context.Context, req *gen.LogsQuery
 	}
 
 	result, err := h.osClient.Search(ctx, indices, query)
-	if msg, ok := regexPhraseBadRequest(err, params.RegexPhrase); ok {
-		return gen.QueryLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	if body, ok := regexPhraseBadRequest(err, params.RegexPhrase); ok {
+		return gen.QueryLogs400JSONResponse(body), nil
 	}
 	if err != nil {
 		h.logger.Error("Failed to query component logs",
@@ -276,8 +291,8 @@ func (h *LogsHandler) queryWorkflowLogs(ctx context.Context, req *gen.LogsQueryR
 	}
 
 	query, err := h.queryBuilder.BuildWorkflowRunLogsQuery(params)
-	if msg, ok := regexPhraseBadRequest(err, queryParams.RegexPhrase); ok {
-		return gen.QueryLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	if body, ok := regexPhraseBadRequest(err, queryParams.RegexPhrase); ok {
+		return gen.QueryLogs400JSONResponse(body), nil
 	}
 	if err != nil {
 		h.logger.Error("Failed to build workflow logs query",
@@ -303,8 +318,8 @@ func (h *LogsHandler) queryWorkflowLogs(ctx context.Context, req *gen.LogsQueryR
 	}
 
 	result, err := h.osClient.Search(ctx, indices, query)
-	if msg, ok := regexPhraseBadRequest(err, queryParams.RegexPhrase); ok {
-		return gen.QueryLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	if body, ok := regexPhraseBadRequest(err, queryParams.RegexPhrase); ok {
+		return gen.QueryLogs400JSONResponse(body), nil
 	}
 	if err != nil {
 		h.logger.Error("Failed to query workflow logs",

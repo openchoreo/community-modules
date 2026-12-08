@@ -55,8 +55,8 @@ func (h *LogsHandler) QueryResourceLogs(ctx context.Context, request gen.QueryRe
 	}
 
 	result, err := h.searchResourceLogs(ctx, params)
-	if msg, ok := regexPhraseBadRequest(err, params.RegexPhrase); ok {
-		return gen.QueryResourceLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	if body, ok := regexPhraseBadRequest(err, params.RegexPhrase); ok {
+		return gen.QueryResourceLogs400JSONResponse(body), nil
 	}
 	if err != nil {
 		h.logger.Error("Failed to query resource logs",

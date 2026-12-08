@@ -95,6 +95,7 @@ func TestQueryLogs_RegexPhrase(t *testing.T) {
 			if bad.Message == nil || !strings.Contains(*bad.Message, "invalid regexPhrase") {
 				t.Errorf("unexpected message: %v", bad.Message)
 			}
+			assertRegexPhraseErrorCode(t, bad.ErrorCode)
 		})
 
 		t.Run(name+" scope reports a pattern OpenSearch rejects as a bad request", func(t *testing.T) {
@@ -112,6 +113,7 @@ func TestQueryLogs_RegexPhrase(t *testing.T) {
 			if bad.Message == nil || *bad.Message != "OpenSearch can't run regexPhrase: too complex to determinize" {
 				t.Errorf("unexpected message: %v", bad.Message)
 			}
+			assertRegexPhraseErrorCode(t, bad.ErrorCode)
 		})
 	}
 }
@@ -164,7 +166,40 @@ func TestQueryResourceLogs_RegexPhrase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if _, isBad := resp.(gen.QueryResourceLogs400JSONResponse); !isBad {
+	bad, isBad := resp.(gen.QueryResourceLogs400JSONResponse)
+	if !isBad {
 		t.Fatalf("expected 400 response, got %T", resp)
+	}
+	assertRegexPhraseErrorCode(t, bad.ErrorCode)
+}
+
+func TestQueryResourceLogs_OtherBadRequestsHaveNoRegexPhraseCode(t *testing.T) {
+	handler := NewLogsHandler(nil, osearch.NewQueryBuilder("logs-"), nil, nil, nil, testLogger())
+	pattern := "^FATAL"
+	req := gen.QueryResourceLogsRequestObject{Body: &gen.ResourceLogsQueryRequest{
+		StartTime:   time.Date(2026, 12, 7, 11, 0, 0, 0, time.UTC),
+		EndTime:     time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
+		SearchScope: testResourceScope(),
+		RegexPhrase: &pattern,
+	}}
+
+	resp, err := handler.QueryResourceLogs(context.Background(), req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	bad, isBad := resp.(gen.QueryResourceLogs400JSONResponse)
+	if !isBad {
+		t.Fatalf("expected 400 response, got %T", resp)
+	}
+	if bad.ErrorCode != nil {
+		t.Errorf("expected no error code for a bad time range, got %q", *bad.ErrorCode)
+	}
+}
+
+// assertRegexPhraseErrorCode checks for the code the Observer needs to report a 400 as a regexPhrase error.
+func assertRegexPhraseErrorCode(t *testing.T, code *string) {
+	t.Helper()
+	if code == nil || *code != "OBS-V1-L-09" {
+		t.Errorf("expected errorCode OBS-V1-L-09, got %v", code)
 	}
 }

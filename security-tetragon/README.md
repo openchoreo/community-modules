@@ -1,6 +1,6 @@
 # Tetragon Runtime Guards for the OpenChoreo Data Plane
 
-This module watches what runs inside your components with [Tetragon](https://tetragon.io/), an eBPF agent on every node. Four guards report, or stop, what an attacker does after getting code to run in a pod: escape the container, start a shell, read credentials, call home. You turn each one on per component with a trait, and pick per environment whether it audits or enforces.
+This module watches what runs inside your components with [Tetragon](https://tetragon.io/), an eBPF agent on every node. Six guards report, or stop, what an attacker does after getting code to run in a pod: escape the container, exploit the kernel, start a shell, read credentials, tamper with the system, call home. You turn each one on per component with a trait, and pick per environment whether it audits or enforces.
 
 ## Table of Contents
 
@@ -48,12 +48,14 @@ The [security-crowdsec](../security-crowdsec) module stops known attacks at the 
 
 | Trait | Policy | Reports | Hooks |
 | --- | --- | --- | --- |
-| `tetragon-escape-guard` | `openchoreo-escape-guard` | new user namespaces, `setns`, mounts, ptrace attach, `bpf()`, module loads and autoloads, writes under `/proc/sys` and `/sys`, `su`, `sudo`, `pkexec` and `doas` | `create_user_ns`, `sys_setns`, `security_sb_mount`, `security_move_mount`, `security_ptrace_access_check`, `security_bpf`, `security_kernel_module_request`, `sys_init_module`, `sys_finit_module`, `proc_sys_write`, `kernfs_fop_write_iter`, `security_bprm_check` |
-| `tetragon-exec-guard` | `openchoreo-exec-guard` | shells, network tools (curl, wget, nc, socat and similar), tunnel and overlay clients (61 names, from frpc, chisel and cloudflared to NetBird's nblink, Tailscale, gsocket and DNS or ICMP tunnels), the dynamic loader run as a program, and binaries run from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd | `security_bprm_check` |
+| `tetragon-escape-guard` | `openchoreo-escape-guard` | new user namespaces, `setns`, mounts, ptrace attach, `bpf()`, module loads and autoloads, writes under `/proc/sys` and `/sys`, `su`, `sudo`, `pkexec` and `doas`, connections to container runtime, kubelet, Cilium and Tetragon sockets, file capabilities set on a file | `create_user_ns`, `sys_setns`, `security_sb_mount`, `security_move_mount`, `security_ptrace_access_check`, `security_bpf`, `security_kernel_module_request`, `sys_init_module`, `sys_finit_module`, `proc_sys_write`, `kernfs_fop_write_iter`, `security_bprm_check`, `security_socket_connect`, `security_inode_setxattr` |
+| `tetragon-kernel-guard` | `openchoreo-kernel-guard` | io_uring, userfaultfd, keyrings and perf events, which kernel exploits start from and applications rarely use | `sys_io_uring_setup`, `sys_userfaultfd`, `sys_keyctl`, `sys_add_key`, `sys_request_key`, `sys_perf_event_open`, `security_file_open` |
+| `tetragon-exec-guard` | `openchoreo-exec-guard` | shells, network tools (curl, wget, nc, socat and similar), tunnel and overlay clients (61 names, from frpc, chisel and cloudflared to NetBird's nblink, Tailscale, gsocket and DNS or ICMP tunnels), cryptocurrency miners, the dynamic loader run as a program, and binaries run from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd | `security_bprm_check` |
 | `tetragon-secrets-guard` | `openchoreo-secrets-guard` | `/var/run/secrets` (service account and workload identity tokens), `/etc/shadow`, cloud or SSH credentials under `/root` and any process's `/proc/<pid>/environ`, opened by shells, file tools (cat, cp, base64 and similar) or binaries from writable paths | `security_file_open` |
-| `tetragon-egress-guard` | `openchoreo-egress-guard` | connections to anything but loopback from shells, network tools or binaries from writable paths | `security_socket_connect` |
+| `tetragon-egress-guard` | `openchoreo-egress-guard` | connections to anything but loopback, and listening sockets (bind shells), from shells, network tools, tunnel clients, miners or binaries from writable paths. Packet and raw sockets from any process | `security_socket_connect`, `security_socket_listen`, `security_socket_create` |
+| `tetragon-tamper-guard` | `openchoreo-tamper-guard` | opens for writing, by any process, of `/etc/ld.so.preload`, accounts and sudo, PAM, cron, root's SSH keys and shell profiles | `security_file_open` |
 
-The guards hook the kernel where it has already resolved what the call is about: the path after symlinks, the address copied into the kernel, the binary it is about to run. A second thread cannot change the reported value after the check, and `/var/run/../run/secrets` is reported as `/run/secrets`.
+The guards hook the kernel where it has already resolved what the call is about: the path after symlinks, the address copied into the kernel, the binary it is about to run. The exception is the unix socket path of the escape guard, see [Limitations](#limitations). A second thread cannot change the reported value after the check, and `/var/run/../run/secrets` is reported as `/run/secrets`.
 
 The secrets and egress guards leave the application's own process alone, since reading its token or calling an API is its job. They match the tools an attacker uses instead. An attacker who does everything inside the exploited process, without starting anything, is not matched by them. The exec guard is the one that catches the usual first step, starting a shell.
 
@@ -84,7 +86,7 @@ helm upgrade --install tetragon cilium/tetragon -n tetragon --create-namespace \
 kubectl apply -f policies/
 ```
 
-Check that every agent loaded the four guards. `STATE` must be `enabled` on every node:
+Check that every agent loaded the six guards. `STATE` must be `enabled` on every node:
 
 ```bash
 for p in $(kubectl -n tetragon get pods -l app.kubernetes.io/name=tetragon -o name); do
@@ -126,6 +128,8 @@ kubectl -n tetragon logs ds/tetragon -c export-stdout | grep openchoreo-exec-gua
 
 There's a full example in [samples/component-with-guards.yaml](samples/component-with-guards.yaml).
 
+Tetragon's own gRPC API (CVE-2026-65960) stays out of reach of pods as long as `tetragon.grpc.address` keeps its default unix socket. The escape guard also reports guarded pods that connect to that socket.
+
 ## Modes
 
 Each trait has one setting, `mode`, set per environment in the ReleaseBinding:
@@ -151,6 +155,9 @@ Run a guard in audit long enough to see the component's normal behavior before y
 - `kubectl exec` with a shell, and exec probes that run `sh -c`. Use HTTP, TCP or gRPC probes.
 - Entrypoint scripts that run shells after the pod starts. Start the application directly, or keep the exec guard in audit for that component.
 - Applications that shell out to curl or another listed tool.
+- Components that use io_uring on purpose (PostgreSQL 18 with `io_method=io_uring`, Netty's io_uring transport) or run a profiler that uses perf events, under the kernel guard.
+- Images that add the running user to `/etc/passwd` at start (the arbitrary UID pattern), under the tamper guard.
+- Ping with a raw socket, under the egress guard. Ping with ICMP datagram sockets is not matched.
 - On Alpine and other BusyBox images, every coreutils command (`ls`, `sleep`, `cat`) is `/bin/busybox`, so the exec guard kills all of them.
 
 A mode change edits the pod template, so the pods roll and each pod runs under one mode for its whole life. To turn off every kill of one guard on the whole cluster at once, for example during an incident, set its policy's `policy-mode` option to `monitor`. Matches are still reported.
@@ -183,7 +190,7 @@ SIGKILL arrives when the hooked call returns. The process dies before it runs an
 
 ## Events
 
-The agent writes events as JSON lines on its `export-stdout` container, so any logs module collects them like other container logs. Only events of the four guard policies are exported. Events show the process, its parent chain, the hook's arguments, the pod with its OpenChoreo labels (`openchoreo.dev/component`, `project`, `environment` and their UIDs) and, in enforce mode, the action.
+The agent writes events as JSON lines on its `export-stdout` container, so any logs module collects them like other container logs. Only events of the six guard policies are exported. Events show the process, its parent chain, the hook's arguments, the pod with its OpenChoreo labels (`openchoreo.dev/component`, `project`, `environment` and their UIDs) and, in enforce mode, the action.
 
 ```json
 {"process_kprobe":{"process":{"binary":"/usr/bin/cat","arguments":"/etc/shadow","pod":{"namespace":"dp-default-default-development-f8e58905","name":"orders-development-c6d944db-6f68799fb6-ffsvw","pod_labels":{"openchoreo.dev/component":"orders","openchoreo.dev/environment":"development","openchoreo.dev/project":"default","tetragon.openchoreo.dev/secrets-guard":"audit"}}},"parent":{"binary":"/bin/runc"},"function_name":"security_file_open","args":[{"file_arg":{"path":"/etc/shadow","permission":"-rw-r-----"},"label":"file"}],"action":"KPROBE_ACTION_POST","policy_name":"openchoreo-secrets-guard"},"node_name":"k3d-openchoreo-server-0","time":"2026-12-08T21:11:20.374175621Z"}
@@ -202,7 +209,7 @@ The first process of a `kubectl exec` is reported as `runc` with no pod, because
 If you run the Prometheus Operator, set `tetragon.prometheus.serviceMonitor.enabled=true` and apply `prometheusrule-tetragon.yaml` with `-n <namespace>` where your rules are evaluated (the observability plane). You get an alert when:
 
 - a guard matches, with the namespace, pod and binary,
-- a policy fails to load on a node, or fewer than four guards are enabled there,
+- a policy fails to load on a node, or fewer than six guards are enabled there,
 - an agent is down or a node has none,
 - events are lost between the kernel and the agent, or dropped by the export rate limit.
 
@@ -245,7 +252,9 @@ One shared policy per guard is a deliberate choice. A policy per component would
 - Interpreters (python, node, perl, ruby, php) are not in the lists, since they are often the application itself. A `python -c` started from a shell is caught at the shell, but an interpreter reading its own environment or opening a connection is not.
 - Credentials under other users' home directories and secrets mounted at custom paths are not in the secrets guard's list. Add prefixes to `policies/secrets-guard.yaml` (up to 8).
 - Tunnel clients are matched by name, from the projects in [awesome-tunneling](https://github.com/anderspitman/awesome-tunneling) plus DNS and ICMP tunnels. Names too generic to match on are left out (ligolo-ng's `agent` and `proxy`, n2n's `edge`, localtunnel's `lt`), as are tunnels that run as a script under an interpreter. A renamed copy outside the writable paths is not matched either.
-- The egress guard covers `connect()`. UDP sent with `sendto` on an unconnected socket is not covered.
+- The egress guard covers `connect()` and `listen()`. UDP sent with `sendto` on an unconnected socket is not covered.
+- Runtime sockets are matched on the path the caller passed to `connect()`, which the kernel has not resolved: a relative path, a symlink or a socket mounted at another path is not matched. Forbid hostPath mounts of these sockets at admission, for example with the security-kubewarden module or Pod Security `restricted`.
+- Setting a file capability is reported twice on overlayfs, once for the overlay file and once for the layer below.
 - Policies apply once Tetragon has mapped the container to its pod through the Kubernetes API. What a container runs before that is not matched.
 - Pod labels can be changed by anyone allowed to patch pods in the namespace, which would take a pod out of a guard. Keep that permission away from workloads.
 - On kind and k3d, where nodes are containers, runc does not run in the namespaces Tetragon takes for the host's. The escape guard then also reports the `setns` calls of every `kubectl exec`, and in enforce mode kills them, which breaks `kubectl exec` into those pods. On a regular node runc joins the pod from the host mount namespace and is left out.

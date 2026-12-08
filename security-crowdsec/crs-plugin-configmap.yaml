@@ -114,7 +114,7 @@ data:
     # IAB US privacy strings (usprivacy and ccpa cookies, such as 1---) look like
     # SQL to libinjection.
     SecRule REQUEST_COOKIES_NAMES "@rx ^(?:usprivacy|ccpa)$" \
-        "id:9500012,phase:1,pass,nolog,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:usprivacy,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:ccpa"
+        "id:9500012,phase:1,pass,nolog,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:usprivacy,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:ccpa,ctl:ruleRemoveTargetById=9500036;REQUEST_COOKIES:usprivacy,ctl:ruleRemoveTargetById=9500036;REQUEST_COOKIES:ccpa"
 
     # 920180 (POST without Content-Length or Transfer-Encoding) adds 3 points to
     # every empty POST: the request reaches AppSec without the client's

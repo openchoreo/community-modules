@@ -49,7 +49,7 @@ The [security-crowdsec](../security-crowdsec) module stops known attacks at the 
 | Trait | Policy | Reports | Hooks |
 | --- | --- | --- | --- |
 | `tetragon-escape-guard` | `openchoreo-escape-guard` | new user namespaces, `setns`, mounts, ptrace attach, `bpf()`, module loads and autoloads, writes under `/proc/sys` and `/sys`, `su`, `sudo`, `pkexec` and `doas` | `create_user_ns`, `sys_setns`, `security_sb_mount`, `security_move_mount`, `security_ptrace_access_check`, `security_bpf`, `security_kernel_module_request`, `sys_init_module`, `sys_finit_module`, `proc_sys_write`, `kernfs_fop_write_iter`, `security_bprm_check` |
-| `tetragon-exec-guard` | `openchoreo-exec-guard` | shells, network tools (curl, wget, nc, socat and similar), tunnel clients (frpc, npc, chisel, ngrok, cloudflared, gost, rathole, bore), the dynamic loader run as a program, and binaries run from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd | `security_bprm_check` |
+| `tetragon-exec-guard` | `openchoreo-exec-guard` | shells, network tools (curl, wget, nc, socat and similar), tunnel and overlay clients (61 names, from frpc, chisel and cloudflared to NetBird's nblink, Tailscale, gsocket and DNS or ICMP tunnels), the dynamic loader run as a program, and binaries run from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd | `security_bprm_check` |
 | `tetragon-secrets-guard` | `openchoreo-secrets-guard` | `/var/run/secrets` (service account and workload identity tokens), `/etc/shadow`, cloud or SSH credentials under `/root` and any process's `/proc/<pid>/environ`, opened by shells, file tools (cat, cp, base64 and similar) or binaries from writable paths | `security_file_open` |
 | `tetragon-egress-guard` | `openchoreo-egress-guard` | connections to anything but loopback from shells, network tools or binaries from writable paths | `security_socket_connect` |
 
@@ -64,7 +64,7 @@ Frameworks such as ARTEX, Cairn, Strix or PentAGI attack at machine speed, and t
 | After the exploit | Guard |
 | --- | --- |
 | A web service spawns a shell or a downloader | exec |
-| A tunnel client (frp, nps, chisel and similar) is dropped to pivot | exec, egress |
+| A tunnel or overlay client (frp, nps, chisel, NetBird, Tailscale and similar) is dropped to pivot | exec, egress |
 | A payload runs from `/tmp`, `/dev/shm` or a memfd, or through the dynamic loader | exec |
 | The service account token or the environment is read | secrets |
 | A reverse shell or a second stage calls home | egress |
@@ -240,7 +240,7 @@ One shared policy per guard is a deliberate choice. A policy per component would
 - The tool lists match on the binary's path suffix, so a renamed copy (`/app/x` copied from `/bin/sh`) is not matched by the tool lists. The exec guard still catches it when it runs from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd.
 - Interpreters (python, node, perl, ruby, php) are not in the lists, since they are often the application itself. A `python -c` started from a shell is caught at the shell, but an interpreter reading its own environment or opening a connection is not.
 - Credentials under other users' home directories and secrets mounted at custom paths are not in the secrets guard's list. Add prefixes to `policies/secrets-guard.yaml` (up to 8).
-- Tunnel clients are matched by name. A renamed copy outside the writable paths is not matched.
+- Tunnel clients are matched by name, from the projects in [awesome-tunneling](https://github.com/anderspitman/awesome-tunneling) plus DNS and ICMP tunnels. Names too generic to match on are left out (ligolo-ng's `agent` and `proxy`, n2n's `edge`, localtunnel's `lt`), as are tunnels that run as a script under an interpreter. A renamed copy outside the writable paths is not matched either.
 - The egress guard covers `connect()`. UDP sent with `sendto` on an unconnected socket is not covered.
 - Policies apply once Tetragon has mapped the container to its pod through the Kubernetes API. What a container runs before that is not matched.
 - Pod labels can be changed by anyone allowed to patch pods in the namespace, which would take a pod out of a guard. Keep that permission away from workloads.

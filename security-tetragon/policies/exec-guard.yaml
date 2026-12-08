@@ -73,14 +73,70 @@ spec:
                 - /ld-linux.so.2
                 - /ld-musl-x86_64.so.1
                 - /ld-musl-aarch64.so.1
+                # Expose and reverse tunnels.
                 - /frpc
+                - /frps
                 - /npc
-                - /chisel
+                - /nps
                 - /ngrok
                 - /cloudflared
-                - /gost
+                - /chisel
                 - /rathole
                 - /bore
+                - /gost
+                - /wstunnel
+                - /tunnelto
+                - /zrok
+                - /pgrok
+                - /portr
+                - /piko
+                - /tmole
+                - /jprq
+                - /boringproxy
+                - /reverst
+                - /inlets
+                - /inlets-pro
+                - /loclx
+                - /playit
+                - /pktriot
+                - /devtunnel
+                - /loophole
+                - /localtonet
+                - /remoteit
+                - /openport
+                - /wiretap
+                - /gs-netcat
+                - /gs-sftp
+                - /gs-mount
+                - /autossh
+                - /stunnel
+                # Overlay networks and VPN clients, userspace ones run without privileges.
+                - /netbird
+                - /nblink
+                - /tailscale
+                - /tailscaled
+                - /nebula
+                - /zerotier-one
+                - /zerotier-cli
+                - /netclient
+                - /innernet
+                - /tincd
+                - /ziti
+                - /ziti-edge-tunnel
+                - /edgevpn
+                - /yggdrasil
+                - /teleport
+                - /openvpn
+                - /wireguard-go
+                - /boringtun
+                # Tor, DNS and ICMP tunnels.
+                - /tor
+                - /onionpipe
+                - /iodine
+                - /dnscat
+                - /dns2tcpc
+                - /ptunnel
+                - /ptunnel-ng
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -119,14 +175,70 @@ spec:
                 - /ld-linux.so.2
                 - /ld-musl-x86_64.so.1
                 - /ld-musl-aarch64.so.1
+                # Expose and reverse tunnels.
                 - /frpc
+                - /frps
                 - /npc
-                - /chisel
+                - /nps
                 - /ngrok
                 - /cloudflared
-                - /gost
+                - /chisel
                 - /rathole
                 - /bore
+                - /gost
+                - /wstunnel
+                - /tunnelto
+                - /zrok
+                - /pgrok
+                - /portr
+                - /piko
+                - /tmole
+                - /jprq
+                - /boringproxy
+                - /reverst
+                - /inlets
+                - /inlets-pro
+                - /loclx
+                - /playit
+                - /pktriot
+                - /devtunnel
+                - /loophole
+                - /localtonet
+                - /remoteit
+                - /openport
+                - /wiretap
+                - /gs-netcat
+                - /gs-sftp
+                - /gs-mount
+                - /autossh
+                - /stunnel
+                # Overlay networks and VPN clients, userspace ones run without privileges.
+                - /netbird
+                - /nblink
+                - /tailscale
+                - /tailscaled
+                - /nebula
+                - /zerotier-one
+                - /zerotier-cli
+                - /netclient
+                - /innernet
+                - /tincd
+                - /ziti
+                - /ziti-edge-tunnel
+                - /edgevpn
+                - /yggdrasil
+                - /teleport
+                - /openvpn
+                - /wireguard-go
+                - /boringtun
+                # Tor, DNS and ICMP tunnels.
+                - /tor
+                - /onionpipe
+                - /iodine
+                - /dnscat
+                - /dns2tcpc
+                - /ptunnel
+                - /ptunnel-ng
         # Binaries dropped into writable places, and fileless ones run from a
         # memfd.
         - matchWorkloads:

@@ -48,7 +48,7 @@ Measured on a local bench with the same images and gateway settings:
 | [WAF-A-MoLE](https://github.com/AvalZ/waf-a-mole), 24 SQLi seeds | 0 to 1 evaded |
 | nuclei, 47 intrusive 2025 and 2026 CVEs | 34% blocked |
 
-Limitations: binary protobuf is scanned as raw strings, gRPC-Web text bodies are checked by plain patterns after base64 decoding instead of CRS, responses aren't inspected, GraphQL, OData and HTML in JSON can need exclusions, and Envoy before 1.40 rejects `QUERY` over HTTP/1.1. On protobuf requests, CRS rules 942190, 942290, 942540, 932370 and 932250 are off, and 920270, 921150, 920250 and 942100 check only the query string, cookies and headers. Plain patterns check the body instead.
+Limitations: binary protobuf is scanned as raw strings, gRPC-Web text bodies are checked by plain patterns after base64 decoding instead of CRS, responses aren't inspected, GraphQL, OData and HTML in JSON can need exclusions, and Envoy before 1.40 rejects `QUERY` over HTTP/1.1. On protobuf requests, CRS rules 942190, 942290, 942540, 932370 and 932250 are off, and 920270, 921150, 920250 and 942100 are replaced by copies (9500033 to 9500036) that don't check the body. Plain patterns check the body instead.
 
 It's also worth stripping forwarding headers sent by clients at the gateway, since CRS doesn't inspect them at level 1:
 
@@ -177,7 +177,8 @@ ENTRYPOINT ["crowdsec"]
 The image starts `crowdsec` directly, without the chart's commands or the image's start script, so the manifests have to do what those did:
 
 - LAPI runs with `-no-cs`. AppSec runs with `api.server.enable: false` and the acquisition, CRS plugin and request-ID context from `crowdsec-values.yaml`.
-- An init container on LAPI registers the AppSec machine and the bouncer key with `cscli machines add` and `cscli bouncers add`, with the output sent to `/dev/null` since it prints the key.
+- An init container on LAPI registers the AppSec machine with `cscli machines add` and the bouncer with `cscli bouncers add envoy --key`, using the key from the `crowdsec-bouncer-key` Secret. Send the output to `/dev/null`, since it prints the key.
+- The image has no `local_api_credentials.yaml`, so AppSec gets one from a Secret, with the machine name and password registered in LAPI.
 - `plugin_config` is `user: crowdsec` and `group: crowdsec`. LAPI only loads plugins owned by its own user.
 
 Rebuild the image on a schedule to pick up new virtual patches.

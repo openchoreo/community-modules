@@ -5,9 +5,8 @@
 #
 # Most kernel exploits that end in a container escape start from one of these:
 # io_uring, userfaultfd to win a race, keyrings or perf events for heap
-# grooming. Some applications use io_uring on purpose (PostgreSQL 18 with
-# io_method=io_uring, Netty's io_uring transport) and profilers use perf
-# events: keep the guard in audit for those components, or off.
+# grooming. Some databases and network runtimes use io_uring on purpose and
+# profilers use perf events: keep the guard in audit for those components, or off.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -21,14 +20,6 @@ spec:
       - key: tetragon.openchoreo.dev/kernel-guard
         operator: In
         values: [audit, enforce]
-  # Containers left alone: the NetBird client and its resolv.conf init
-  # container, which the NetBird operator injects through a SidecarProfile. The
-  # client runs privileged, loads the WireGuard module and starts shells.
-  containerSelector:
-    matchExpressions:
-      - key: name
-        operator: NotIn
-        values: [netbird, resolv-conf]
   options:
     # Set to "monitor" to stop every kill of this guard on the cluster at once.
     - name: policy-mode

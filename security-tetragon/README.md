@@ -37,7 +37,7 @@ Tetragon is a privileged DaemonSet that loads eBPF programs into each node's ker
 
 | Trait | Policy | Reports | Hooks |
 | --- | --- | --- | --- |
-| `tetragon-escape-guard` | `openchoreo-escape-guard` | new user namespaces, `setns`, mounts, ptrace attach, `bpf()`, module loads and autoloads, writes under `/proc/sys` and `/sys`, `su`, `sudo`, `pkexec` and `doas`, connections to container runtime, kubelet, Cilium and Tetragon sockets, file capabilities set on a file | `create_user_ns`, `sys_setns`, `security_sb_mount`, `security_move_mount`, `security_ptrace_access_check`, `security_bpf`, `security_kernel_module_request`, `sys_init_module`, `sys_finit_module`, `proc_sys_write`, `kernfs_fop_write_iter`, `security_bprm_check`, `security_socket_connect`, `security_inode_setxattr` |
+| `tetragon-escape-guard` | `openchoreo-escape-guard` | new user namespaces, `setns`, mounts, ptrace attach, `bpf()`, module loads and autoloads, writes under `/proc/sys` and `/sys`, `su`, `sudo`, `pkexec` and `doas`, connections to container runtime, kubelet, CNI and node agent sockets, file capabilities set on a file | `create_user_ns`, `sys_setns`, `security_sb_mount`, `security_move_mount`, `security_ptrace_access_check`, `security_bpf`, `security_kernel_module_request`, `sys_init_module`, `sys_finit_module`, `proc_sys_write`, `kernfs_fop_write_iter`, `security_bprm_check`, `security_socket_connect`, `security_inode_setxattr` |
 | `tetragon-kernel-guard` | `openchoreo-kernel-guard` | io_uring, userfaultfd, keyrings and perf events, which kernel exploits start from and applications rarely use | `sys_io_uring_setup`, `sys_userfaultfd`, `sys_keyctl`, `sys_add_key`, `sys_request_key`, `sys_perf_event_open`, `security_file_open` |
 | `tetragon-exec-guard` | `openchoreo-exec-guard` | shells, network tools (curl, wget, nc, socat and similar), tunnel and overlay clients (61 names, from frpc, chisel and cloudflared to userspace VPN clients, gsocket and DNS or ICMP tunnels), cryptocurrency miners, the dynamic loader run as a program, and binaries run from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd | `security_bprm_check` |
 | `tetragon-secrets-guard` | `openchoreo-secrets-guard` | `/var/run/secrets` (service account and workload identity tokens), `/etc/shadow`, cloud or SSH credentials under `/root` and any process's `/proc/<pid>/environ`, opened by shells, file tools (cat, cp, base64 and similar) or binaries from writable paths | `security_file_open` |
@@ -60,7 +60,7 @@ Frameworks such as ARTEX, Cairn, Strix or PentAGI attack at machine speed. What 
 | The service account token or the environment is read | secrets |
 | A reverse shell or a second stage calls home | egress |
 
-Two signals in those detections are not visible here. Out-of-band callbacks (interactsh and similar DNS names) made by the exploited process itself need DNS names, which come from Hubble or a Cilium `toFQDNs` policy. Implant traffic patterns need a network sensor.
+Two signals in those detections are not visible here. Out-of-band callbacks (interactsh and similar DNS names) made by the exploited process itself need DNS names, which come from a DNS-aware network policy or flow sensor. Implant traffic patterns need a network sensor.
 
 ## Installation
 
@@ -144,7 +144,7 @@ Run a guard in audit long enough to see the component's normal behavior before y
 - `kubectl exec` with a shell, and exec probes that run `sh -c`. Use HTTP, TCP or gRPC probes.
 - Entrypoint scripts that run shells after the pod starts. Start the application directly, or keep the exec guard in audit for that component.
 - Applications that shell out to curl or another listed tool.
-- Components that use io_uring on purpose (PostgreSQL 18 with `io_method=io_uring`, Netty's io_uring transport) or run a profiler that uses perf events, under the kernel guard.
+- Components that use io_uring on purpose (some databases and network runtimes) or run a profiler that uses perf events, under the kernel guard.
 - Images that add the running user to `/etc/passwd` at start (the arbitrary UID pattern), under the tamper guard.
 - Ping with a raw socket, under the egress guard. Ping with ICMP datagram sockets is not matched.
 - On Alpine and other BusyBox images, every coreutils command (`ls`, `sleep`, `cat`) is `/bin/busybox`, so the exec guard kills all of them.
@@ -153,7 +153,18 @@ A mode change edits the pod template, so the pods roll and each pod runs under o
 
 ### Injected sidecars
 
-A guard applies to every container of a labeled pod. Containers named in each policy's `containerSelector` are left out, for injected sidecars that need what the guards match, such as a VPN client that runs privileged and loads kernel modules. Whoever can name a container in the pod spec can also drop the guard label, so this does not widen who can turn a guard off.
+A guard applies to every container of a labeled pod. If an injected sidecar needs what a guard matches, for example a VPN client that runs privileged and loads kernel modules, leave it out by container name with a `containerSelector` in each policy:
+
+```yaml
+spec:
+  containerSelector:
+    matchExpressions:
+      - key: name
+        operator: NotIn
+        values: [<sidecar container name>]
+```
+
+Whoever can name a container in the pod spec can also drop the guard label, so this does not widen who can turn a guard off.
 
 ### Updating a guard
 
@@ -218,7 +229,7 @@ A guarded component on Kata or gVisor reports nothing, which looks the same as a
 
 ## Node requirements
 
-- Linux 6.0 or later with BTF (`/sys/kernel/btf/vmlinux`), which current AKS, EKS and GKE node images have.
+- Linux 6.0 or later with BTF (`/sys/kernel/btf/vmlinux`), which current distribution and managed Kubernetes node images have.
 - Every hooked function must exist on the node's kernel. A missing one fails the whole policy on that node, which `TetragonPolicyNotLoaded` reports. `proc_sys_write` and `kernfs_fop_write_iter` are internal functions and the likeliest to change between kernels.
 - The SIGKILL action works on any of these kernels. It needs neither BPF LSM nor `CONFIG_BPF_KPROBE_OVERRIDE`.
 
@@ -242,7 +253,7 @@ One shared policy per guard is a deliberate choice. A policy per component would
 - Credentials under other users' home directories and secrets mounted at custom paths are not in the secrets guard's list. Add prefixes to `policies/secrets-guard.yaml` (up to 8).
 - Tunnel clients are matched by name, from the projects in [awesome-tunneling](https://github.com/anderspitman/awesome-tunneling) plus DNS and ICMP tunnels. Names too generic to match on are left out (ligolo-ng's `agent` and `proxy`, n2n's `edge`, localtunnel's `lt`), as are tunnels that run as a script under an interpreter. A renamed copy outside the writable paths is not matched either.
 - The egress guard covers `connect()` and `listen()`. UDP sent with `sendto` on an unconnected socket is not covered.
-- Runtime sockets are matched on the path the caller passed to `connect()`, which the kernel has not resolved: a relative path, a symlink or a socket mounted at another path is not matched. Forbid hostPath mounts of these sockets at admission, for example with the security-kubewarden module or Pod Security `restricted`.
+- Runtime sockets are matched on the path the caller passed to `connect()`, which the kernel has not resolved: a relative path, a symlink or a socket mounted at another path is not matched. Forbid hostPath mounts of these sockets at admission, with an admission policy or Pod Security `restricted`.
 - Setting a file capability is reported twice on overlayfs, once for the overlay file and once for the layer below.
 - Policies apply once Tetragon has mapped the container to its pod through the Kubernetes API. What a container runs before that is not matched.
 - Pod labels can be changed by anyone allowed to patch pods in the namespace, which would take a pod out of a guard. Keep that permission away from workloads.

@@ -48,7 +48,7 @@ Measured on a local bench with the same images and gateway settings:
 | [WAF-A-MoLE](https://github.com/AvalZ/waf-a-mole), 24 SQLi seeds | 0 to 1 evaded |
 | nuclei, 47 intrusive 2025 and 2026 CVEs | 34% blocked |
 
-Limitations: binary protobuf is scanned as raw strings, responses aren't inspected, GraphQL, OData and HTML in JSON can need exclusions, and Envoy before 1.40 rejects `QUERY` over HTTP/1.1.
+Limitations: binary protobuf is scanned as raw strings, responses aren't inspected, GraphQL, OData and HTML in JSON can need exclusions, and Envoy before 1.40 rejects `QUERY` over HTTP/1.1. On protobuf requests, CRS rules 942190, 942290, 942540, 932370 and 932250 don't check the query string and cookies.
 
 It's also worth stripping forwarding headers sent by clients at the gateway, since CRS doesn't inspect them at level 1:
 
@@ -175,7 +175,17 @@ USER 65532:65532
 ENTRYPOINT ["crowdsec"]
 ```
 
-Run LAPI with `-no-cs`, and give AppSec its own config and machine credentials from a Secret: an init container on LAPI registers the machine with `cscli machines add` and the bouncer key with `cscli bouncers delete envoy; cscli bouncers add envoy --key "$BOUNCER_KEY"` against LAPI's database, so both survive a fresh database. For the block log, set `plugin_config` to `crowdsec`. Rebuild the image on a schedule to pick up new virtual patches.
+Run LAPI with `-no-cs`, and give AppSec its own config and machine credentials from a Secret. An init container on LAPI registers both against its database, so they survive a fresh one:
+
+```bash
+cscli machines add appsec --password "$MACHINE_PASSWORD" --force -f /dev/null
+cscli bouncers delete envoy >/dev/null 2>&1 || true
+cscli bouncers add envoy --key "$BOUNCER_KEY" >/dev/null
+```
+
+`MACHINE_PASSWORD` and `BOUNCER_KEY` come from Secrets, AppSec's credentials file uses the machine name `appsec`, and the output goes to `/dev/null` because `cscli bouncers add` prints the key.
+
+For the block log, set `plugin_config` to `crowdsec`. Rebuild the image on a schedule to pick up new virtual patches.
 
 ## Uninstall
 

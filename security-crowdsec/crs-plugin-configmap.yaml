@@ -79,6 +79,29 @@ data:
         SecRule REQUEST_BODY "@rx (?i)\b(?:eval|set(?:timeout|interval)|a(?:lert|tob)|btoa|prompt|confirm)[\s\x0b]*(?:\.[\s\x0b]*(?:call|apply|bind)[\s\x0b]*)?\(|(?:;|&&|\|\|?|\$\(|`)[\s\x0b]*(?:cat|ls|id|whoami|uname|wget|curl|nc|ncat|bash|sh|zsh|ping|nslookup|sleep|ifconfig|hostname|pwd|python[23]?|perl|php|powershell)\b|/etc/(?:passwd|shadow)\b" \
             "t:none,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
 
+    # 9500010 turns these CRS rules off for the whole request, so these copies
+    # check the parts of a protobuf request that carry no framing: the query
+    # string, cookies and headers. 942190, 942290, 942540, 932370 and 932250 have no
+    # copy, other CRS SQL and command rules still check those parts.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500033,phase:2,block,t:none,msg:'Invalid character in request (920270, protobuf request)',severity:CRITICAL,chain"
+        SecRule REQUEST_URI_RAW|REQUEST_HEADERS|ARGS_GET|ARGS_GET_NAMES "@validateByteRange 1-255" \
+            "t:none,t:urlDecodeUni,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500034,phase:2,block,t:none,msg:'Header injection via argument name (921150, protobuf request)',severity:CRITICAL,chain"
+        SecRule ARGS_GET_NAMES "@rx [\n\r]" \
+            "capture,t:none,setvar:'tx.http_violation_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500035,phase:2,block,t:none,msg:'UTF8 Encoding Abuse Attack Attempt (920250, protobuf request)',severity:WARNING,chain"
+        SecRule TX:CRS_VALIDATE_UTF8_ENCODING "@eq 1" \
+            "t:none,chain"
+            SecRule REQUEST_FILENAME|ARGS_GET|ARGS_GET_NAMES "@validateUtf8Encoding" \
+                "setvar:'tx.inbound_anomaly_score_pl1=+%{tx.warning_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500036,phase:2,block,t:none,msg:'SQL Injection Attack Detected via libinjection (942100, protobuf request)',severity:CRITICAL,chain"
+        SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|REQUEST_HEADERS:User-Agent|REQUEST_HEADERS:Referer|ARGS_GET_NAMES|ARGS_GET "@detectSQLi" \
+            "capture,t:none,t:utf8toUnicode,t:urlDecodeUni,t:removeNulls,multiMatch,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}',setvar:'tx.sql_injection_score=+%{tx.critical_anomaly_score}'"
+
     # 930120 (OS file names) matches inside JWTs: its list has dotfiles such as .cvs
     # and .git, and a signature starting with "cVs" reads as ".cVs". 9500040 is
     # 930120 skipping values shaped like a JWT or JWE, which can't hold a path.

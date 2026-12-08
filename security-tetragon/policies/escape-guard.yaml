@@ -1,4 +1,5 @@
-# Escape guard: container escape and privilege escalation primitives.
+# Escape guard: container escape and privilege escalation primitives, host
+# sockets mounted into the pod and file capabilities.
 #
 # Applies to pods labeled tetragon.openchoreo.dev/escape-guard by the
 # tetragon-escape-guard trait. "audit" reports, "enforce" also kills the
@@ -281,3 +282,55 @@ spec:
             - index: 0
               operator: Postfix
               values: [/su, /sudo, /pkexec, /doas]
+    # Container runtime, kubelet, Cilium and Tetragon sockets. From an application
+    # they mean a host socket mounted into the pod, which controls the node.
+    # The path is the one the caller passed, so a relative path or another
+    # mount point is not matched. Forbid such hostPath mounts at admission.
+    - call: security_socket_connect
+      syscall: false
+      args:
+        - {index: 1, type: sockaddr_un, label: address}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchArgs:
+            - index: 1
+              operator: Prefix
+              values: [/var/run/docker.sock, /run/docker.sock, /var/run/containerd/, /run/containerd/, /var/run/crio/, /run/crio/, /var/run/podman/, /run/podman/, /run/k3s/, /var/lib/kubelet/, /var/run/cilium/, /run/cilium/, /var/run/tetragon/, /run/tetragon/]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+          matchArgs:
+            - index: 1
+              operator: Prefix
+              values: [/var/run/docker.sock, /run/docker.sock, /var/run/containerd/, /run/containerd/, /var/run/crio/, /run/crio/, /var/run/podman/, /run/podman/, /run/k3s/, /var/lib/kubelet/, /var/run/cilium/, /run/cilium/, /var/run/tetragon/, /run/tetragon/]
+    # File capabilities set on a file, which makes a binary privileged on exec.
+    # Also the primitive of the overlayfs escapes CVE-2023-2640 and CVE-2023-32629.
+    - call: security_inode_setxattr
+      syscall: false
+      args:
+        - {index: 2, type: string, label: name}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: enforce
+          matchArgs:
+            - index: 2
+              operator: Prefix
+              values: [security.capability]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/escape-guard: audit
+          matchArgs:
+            - index: 2
+              operator: Prefix
+              values: [security.capability]

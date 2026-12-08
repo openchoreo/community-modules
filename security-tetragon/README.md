@@ -66,7 +66,12 @@ Two signals in those detections are not visible here. Out-of-band callbacks (int
 
 You need OpenChoreo v1.3 or later and Linux 6.0 or later on the data plane nodes, see [Node requirements](#node-requirements).
 
-Install Tetragon on the data plane. Use its own namespace, the logs modules skip `kube-system`:
+Install Tetragon on the data plane. Use its own namespace, the logs modules skip `kube-system`. If Pod Security admission is enforced on the cluster, create the namespace first and label it, since the agent needs host access:
+
+```bash
+kubectl create namespace tetragon
+kubectl label namespace tetragon pod-security.kubernetes.io/enforce=privileged
+```
 
 ```bash
 helm repo add cilium https://helm.cilium.io
@@ -229,7 +234,10 @@ A guarded component on Kata or gVisor reports nothing, which looks the same as a
 
 ## Node requirements
 
-- Linux 6.0 or later with BTF (`/sys/kernel/btf/vmlinux`), which current distribution and managed Kubernetes node images have.
+- Linux 6.0 or later with BTF (`/sys/kernel/btf/vmlinux`), kprobes and BPF events, which current distribution and managed Kubernetes node images have. Read-only and image-based node operating systems work: Tetragon only writes to `/var/run`, `/var/log` and `/sys/fs/bpf`.
+- Kernel lockdown off or in `integrity` mode. `confidentiality` mode blocks the kernel reads Tetragon depends on, and nothing loads.
+- On nodes with SELinux enforcing, the agent may need `tetragon.securityContext.privileged=true` (or the `spc_t` type) to load eBPF programs, since it runs with capabilities and not privileged by default.
+- Without multi-kprobe support (`CONFIG_FPROBE`), Tetragon attaches one kprobe per hooked function. The guards still work, but load more slowly and use more memory.
 - Every hooked function must exist on the node's kernel. A missing one fails the whole policy on that node, which `TetragonPolicyNotLoaded` reports. `proc_sys_write` and `kernfs_fop_write_iter` are internal functions and the likeliest to change between kernels.
 - The SIGKILL action works on any of these kernels. It needs neither BPF LSM nor `CONFIG_BPF_KPROBE_OVERRIDE`.
 
@@ -237,7 +245,7 @@ Check a node's kernel before you rely on a guard there:
 
 ```bash
 kubectl debug node/<node> -it --image=busybox -- sh -c \
-  'uname -r; ls /sys/kernel/btf/vmlinux; for f in create_user_ns proc_sys_write kernfs_fop_write_iter security_bprm_check security_file_open security_socket_connect; do grep -qw "$f" /host/proc/kallsyms && echo "$f ok" || echo "$f MISSING"; done'
+  'uname -r; ls /sys/kernel/btf/vmlinux; cat /host/sys/kernel/security/lockdown; cat /host/sys/fs/selinux/enforce 2>/dev/null; for f in create_user_ns proc_sys_write kernfs_fop_write_iter security_bprm_check security_file_open security_socket_connect; do grep -qw "$f" /host/proc/kallsyms && echo "$f ok" || echo "$f MISSING"; done'
 ```
 
 ## Cost

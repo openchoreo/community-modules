@@ -150,6 +150,10 @@ func (qb *QueryBuilder) BuildComponentLogsQueryV1(params ComponentLogsQueryParam
 	}
 
 	mustConditions = addSearchPhraseFilter(mustConditions, params.SearchPhrase)
+	mustConditions, err := addRegexPhraseFilter(mustConditions, params.RegexPhrase)
+	if err != nil {
+		return nil, err
+	}
 	mustConditions = addLogLevelFilter(mustConditions, params.LogLevels)
 
 	limit := params.Limit
@@ -199,6 +203,10 @@ func (qb *QueryBuilder) BuildResourceLogsQuery(params ResourceLogsQueryParams) (
 	mustConditions := addTimeRangeFilter([]map[string]interface{}{}, params.StartTime, params.EndTime)
 	mustConditions = append(mustConditions, scope...)
 	mustConditions = addSearchPhraseFilter(mustConditions, params.SearchPhrase)
+	mustConditions, err = addRegexPhraseFilter(mustConditions, params.RegexPhrase)
+	if err != nil {
+		return nil, err
+	}
 	mustConditions = addLogLevelFilter(mustConditions, params.LogLevels)
 
 	limit := params.Limit
@@ -250,7 +258,7 @@ func resourceScopeConditions(f resourceScopeFields, namespace, projectID, resour
 }
 
 // BuildWorkflowRunLogsQuery builds a query for workflow run logs with wildcard search.
-func (qb *QueryBuilder) BuildWorkflowRunLogsQuery(params WorkflowRunQueryParams) map[string]interface{} {
+func (qb *QueryBuilder) BuildWorkflowRunLogsQuery(params WorkflowRunQueryParams) (map[string]interface{}, error) {
 	sanitizedWorkflowRunID := sanitizeWildcardValue(params.WorkflowRunID)
 	podNamePattern := sanitizedWorkflowRunID + "*"
 
@@ -282,6 +290,10 @@ func (qb *QueryBuilder) BuildWorkflowRunLogsQuery(params WorkflowRunQueryParams)
 		}
 		mustConditions = append(mustConditions, namespaceFilter)
 	}
+	mustConditions, err := addRegexPhraseFilter(mustConditions, params.QueryParams.RegexPhrase)
+	if err != nil {
+		return nil, err
+	}
 
 	mustNotConditions := []map[string]interface{}{
 		{
@@ -312,7 +324,7 @@ func (qb *QueryBuilder) BuildWorkflowRunLogsQuery(params WorkflowRunQueryParams)
 			},
 		},
 	}
-	return query
+	return query, nil
 }
 
 // reasonsFilter builds a terms filter restricting results to the given event

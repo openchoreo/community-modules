@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -51,6 +52,19 @@ func NewLogsHandler(
 
 // Ensure LogsHandler implements the interface at compile time.
 var _ gen.StrictServerInterface = (*LogsHandler)(nil)
+
+// regexPhraseApplied is the OpenChoreo-Regex-Phrase-Applied value of every log query response,
+// since this adapter applies regexPhrase for every scope.
+const regexPhraseApplied = "true"
+
+// regexPhraseBadRequest returns the message for a log query that failed because of its
+// regexPhrase, and false for any other failure.
+func regexPhraseBadRequest(err error, regexPhrase string) (string, bool) {
+	if errors.Is(err, opensearch.ErrInvalidRegexPhrase) {
+		return err.Error(), true
+	}
+	return opensearch.RegexPhraseSearchError(err, regexPhrase)
+}
 
 // Health implements the health check endpoint.
 func (h *LogsHandler) Health(_ context.Context, _ gen.HealthRequestObject) (gen.HealthResponseObject, error) {
@@ -125,6 +139,9 @@ func (h *LogsHandler) queryComponentLogs(ctx context.Context, req *gen.LogsQuery
 	if req.SearchPhrase != nil {
 		params.SearchPhrase = *req.SearchPhrase
 	}
+	if req.RegexPhrase != nil {
+		params.RegexPhrase = *req.RegexPhrase
+	}
 	if req.LogLevels != nil {
 		levels := make([]string, len(*req.LogLevels))
 		for i, l := range *req.LogLevels {
@@ -134,6 +151,9 @@ func (h *LogsHandler) queryComponentLogs(ctx context.Context, req *gen.LogsQuery
 	}
 
 	query, err := h.queryBuilder.BuildComponentLogsQueryV1(params)
+	if msg, ok := regexPhraseBadRequest(err, params.RegexPhrase); ok {
+		return gen.QueryLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	}
 	if err != nil {
 		h.logger.Error("Failed to build component logs query",
 			slog.String("function", "QueryLogs"),
@@ -158,6 +178,9 @@ func (h *LogsHandler) queryComponentLogs(ctx context.Context, req *gen.LogsQuery
 	}
 
 	result, err := h.osClient.Search(ctx, indices, query)
+	if msg, ok := regexPhraseBadRequest(err, params.RegexPhrase); ok {
+		return gen.QueryLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	}
 	if err != nil {
 		h.logger.Error("Failed to query component logs",
 			slog.String("function", "QueryLogs"),
@@ -197,8 +220,11 @@ func (h *LogsHandler) queryComponentLogs(ctx context.Context, req *gen.LogsQuery
 	resp.Logs = &logs
 
 	return gen.QueryLogs200JSONResponse{
-		Body:    resp,
-		Headers: gen.QueryLogs200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineID, params.ComponentID)},
+		Body: resp,
+		Headers: gen.QueryLogs200ResponseHeaders{
+			OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineID, params.ComponentID),
+			OpenChoreoRegexPhraseApplied: regexPhraseApplied,
+		},
 	}, nil
 }
 
@@ -221,6 +247,9 @@ func (h *LogsHandler) queryWorkflowLogs(ctx context.Context, req *gen.LogsQueryR
 	}
 	if req.SearchPhrase != nil {
 		queryParams.SearchPhrase = *req.SearchPhrase
+	}
+	if req.RegexPhrase != nil {
+		queryParams.RegexPhrase = *req.RegexPhrase
 	}
 	if req.LogLevels != nil {
 		levels := make([]string, len(*req.LogLevels))
@@ -246,7 +275,20 @@ func (h *LogsHandler) queryWorkflowLogs(ctx context.Context, req *gen.LogsQueryR
 		StepName:      stepName,
 	}
 
-	query := h.queryBuilder.BuildWorkflowRunLogsQuery(params)
+	query, err := h.queryBuilder.BuildWorkflowRunLogsQuery(params)
+	if msg, ok := regexPhraseBadRequest(err, queryParams.RegexPhrase); ok {
+		return gen.QueryLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	}
+	if err != nil {
+		h.logger.Error("Failed to build workflow logs query",
+			slog.String("function", "QueryLogs"),
+			slog.Any("error", err),
+		)
+		return gen.QueryLogs500JSONResponse{
+			Title:   ptr(gen.InternalServerError),
+			Message: ptr("internal server error"),
+		}, nil
+	}
 
 	indices, err := h.queryBuilder.GenerateIndices(startTime, endTime)
 	if err != nil {
@@ -261,6 +303,9 @@ func (h *LogsHandler) queryWorkflowLogs(ctx context.Context, req *gen.LogsQueryR
 	}
 
 	result, err := h.osClient.Search(ctx, indices, query)
+	if msg, ok := regexPhraseBadRequest(err, queryParams.RegexPhrase); ok {
+		return gen.QueryLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	}
 	if err != nil {
 		h.logger.Error("Failed to query workflow logs",
 			slog.String("function", "QueryLogs"),
@@ -311,7 +356,10 @@ func (h *LogsHandler) queryWorkflowLogs(ctx context.Context, req *gen.LogsQueryR
 	}
 	resp.Logs = &logs
 
-	return gen.QueryLogs200JSONResponse{Body: resp}, nil
+	return gen.QueryLogs200JSONResponse{
+		Body:    resp,
+		Headers: gen.QueryLogs200ResponseHeaders{OpenChoreoRegexPhraseApplied: regexPhraseApplied},
+	}, nil
 }
 
 // QueryEvents implements POST /api/v1/events/query.

@@ -45,6 +45,9 @@ func (h *LogsHandler) QueryResourceLogs(ctx context.Context, request gen.QueryRe
 	if req.SearchPhrase != nil {
 		params.SearchPhrase = *req.SearchPhrase
 	}
+	if req.RegexPhrase != nil {
+		params.RegexPhrase = *req.RegexPhrase
+	}
 	if req.LogLevels != nil {
 		for _, l := range *req.LogLevels {
 			params.LogLevels = append(params.LogLevels, string(l))
@@ -52,6 +55,9 @@ func (h *LogsHandler) QueryResourceLogs(ctx context.Context, request gen.QueryRe
 	}
 
 	result, err := h.searchResourceLogs(ctx, params)
+	if msg, ok := regexPhraseBadRequest(err, params.RegexPhrase); ok {
+		return gen.QueryResourceLogs400JSONResponse{Title: ptr(gen.BadRequest), Message: ptr(msg)}, nil
+	}
 	if err != nil {
 		h.logger.Error("Failed to query resource logs",
 			slog.String("function", "QueryResourceLogs"),
@@ -68,7 +74,10 @@ func (h *LogsHandler) QueryResourceLogs(ctx context.Context, request gen.QueryRe
 	}
 	total := result.Hits.Total.Value
 	took := result.Took
-	return gen.QueryResourceLogs200JSONResponse{Logs: &entries, Total: &total, TookMs: &took}, nil
+	return gen.QueryResourceLogs200JSONResponse{
+		Body:    gen.ResourceLogsQueryResponse{Logs: &entries, Total: &total, TookMs: &took},
+		Headers: gen.QueryResourceLogs200ResponseHeaders{OpenChoreoRegexPhraseApplied: regexPhraseApplied},
+	}, nil
 }
 
 func (h *LogsHandler) searchResourceLogs(ctx context.Context, params opensearch.ResourceLogsQueryParams) (*opensearch.SearchResponse, error) {

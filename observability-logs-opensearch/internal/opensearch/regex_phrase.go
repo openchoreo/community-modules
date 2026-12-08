@@ -245,17 +245,24 @@ func writeLuceneClass(b *strings.Builder, ranges []rune) error {
 	return nil
 }
 
-// RegexPhraseSearchError returns the message for a search that OpenSearch rejected as a bad
-// request while running a regexPhrase, such as a pattern too long or too complex for it. It
-// returns false for any other error.
+// RegexPhraseSearchError returns the message for a search that OpenSearch rejected because of
+// its regexPhrase: a pattern too complex to determinize, or longer than index.max_regex_length
+// once translated. It returns false for any other error, including other bad requests.
 func RegexPhraseSearchError(err error, regexPhrase string) (string, bool) {
 	var osErr *opensearchgo.StructError
 	if regexPhrase == "" || !errors.As(err, &osErr) || osErr.Status != http.StatusBadRequest {
 		return "", false
 	}
-	reason := osErr.Err.Reason
-	if len(osErr.Err.RootCause) > 0 && osErr.Err.RootCause[0].Reason != "" {
-		reason = osErr.Err.RootCause[0].Reason
+	// The shared root cause is a generic query_shard_exception; the nested causes name the problem.
+	reason := ""
+	for cause := osErr.Err.CausedBy; cause != nil; cause = cause.CausedBy {
+		if cause.Type == "too_complex_to_determinize_exception" ||
+			strings.Contains(cause.Reason, "[index.max_regex_length]") {
+			reason = cause.Reason
+		}
+	}
+	if reason == "" {
+		return "", false
 	}
 	return "OpenSearch can't run regexPhrase: " + reason, true
 }

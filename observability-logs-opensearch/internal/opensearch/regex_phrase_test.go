@@ -224,20 +224,49 @@ func TestBuildQueriesWithRegexPhrase(t *testing.T) {
 	}
 }
 
-func TestRegexPhraseSearchError(t *testing.T) {
-	// The client returns OpenSearch errors as *StructError.
-	var tooComplex error = &opensearchgo.StructError{
+// searchPhaseError builds a 400 the way OpenSearch reports a query it can't create: a generic
+// query_shard_exception root cause, and the specific error nested under caused_by.
+func searchPhaseError(causeType, reason string) error {
+	return &opensearchgo.StructError{
 		Status: 400,
 		Err: opensearchgo.Err{
 			Type:      "search_phase_execution_exception",
 			Reason:    "all shards failed",
-			RootCause: []opensearchgo.RootCause{{Type: "too_complex_to_determinize_exception", Reason: "too complex"}},
+			RootCause: []opensearchgo.RootCause{{Type: "query_shard_exception", Reason: "failed to create query: " + reason}},
+			CausedBy: &opensearchgo.CausedBy{
+				Type:     "query_shard_exception",
+				Reason:   "failed to create query: " + reason,
+				CausedBy: &opensearchgo.CausedBy{Type: causeType, Reason: reason},
+			},
 		},
 	}
-	wrapped := fmt.Errorf("search request failed: %w", tooComplex)
+}
 
-	if msg, ok := RegexPhraseSearchError(wrapped, "(a|b)*c"); !ok || msg != "OpenSearch can't run regexPhrase: too complex" {
+func TestRegexPhraseSearchError(t *testing.T) {
+	const tooComplexReason = "Determinizing automaton with 24 states and 27 transitions would require more than 10000 effort."
+	const tooLongReason = "The length of regex [1204] used in the Regexp Query request has exceeded the allowed maximum of [1000]. " +
+		"This maximum can be set by changing the [index.max_regex_length] index level setting."
+	// The client returns OpenSearch errors as *StructError.
+	wrapped := fmt.Errorf("search request failed: %w", searchPhaseError("too_complex_to_determinize_exception", tooComplexReason))
+
+	if msg, ok := RegexPhraseSearchError(wrapped, "(a|b)*c"); !ok || msg != "OpenSearch can't run regexPhrase: "+tooComplexReason {
 		t.Errorf("got %q, %v", msg, ok)
+	}
+	if msg, ok := RegexPhraseSearchError(searchPhaseError("illegal_argument_exception", tooLongReason), "x"); !ok ||
+		msg != "OpenSearch can't run regexPhrase: "+tooLongReason {
+		t.Errorf("a pattern over index.max_regex_length: got %q, %v", msg, ok)
+	}
+	var resultWindow error = &opensearchgo.StructError{
+		Status: 400,
+		Err: opensearchgo.Err{
+			Type:      "search_phase_execution_exception",
+			Reason:    "all shards failed",
+			RootCause: []opensearchgo.RootCause{{Type: "illegal_argument_exception", Reason: "Result window is too large"}},
+			CausedBy:  &opensearchgo.CausedBy{Type: "illegal_argument_exception", Reason: "Result window is too large"},
+		},
+	}
+	if _, ok := RegexPhraseSearchError(resultWindow, "^ok$"); ok {
+		t.Error("a bad request unrelated to the pattern isn't a regexPhrase failure")
 	}
 	if _, ok := RegexPhraseSearchError(wrapped, ""); ok {
 		t.Error("a query without a regexPhrase isn't a regexPhrase failure")

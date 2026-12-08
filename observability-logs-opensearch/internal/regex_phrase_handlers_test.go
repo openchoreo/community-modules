@@ -18,8 +18,16 @@ import (
 
 const emptySearchResponse = `{"took":1,"timed_out":false,"hits":{"total":{"value":0,"relation":"eq"},"hits":[]}}`
 
-const tooComplexSearchResponse = `{"error":{"root_cause":[{"type":"too_complex_to_determinize_exception",` +
-	`"reason":"too complex to determinize"}],"type":"search_phase_execution_exception","reason":"all shards failed"},"status":400}`
+// tooComplexSearchResponse is OpenSearch's 400 for a regexp it can't determinize.
+const tooComplexSearchResponse = `{"error":{"root_cause":[{"type":"query_shard_exception",` +
+	`"reason":"failed to create query: too complex to determinize"}],"type":"search_phase_execution_exception",` +
+	`"reason":"all shards failed","caused_by":{"type":"query_shard_exception","reason":"failed to create query: too complex to determinize",` +
+	`"caused_by":{"type":"too_complex_to_determinize_exception","reason":"too complex to determinize"}}},"status":400}`
+
+// resultWindowSearchResponse is OpenSearch's 400 for a size over index.max_result_window.
+const resultWindowSearchResponse = `{"error":{"root_cause":[{"type":"illegal_argument_exception",` +
+	`"reason":"Result window is too large"}],"type":"search_phase_execution_exception","reason":"all shards failed",` +
+	`"caused_by":{"type":"illegal_argument_exception","reason":"Result window is too large"}},"status":400}`
 
 // newRegexSearchServer answers searches with status and body and records the last search body.
 func newRegexSearchServer(t *testing.T, status int, body string, gotQuery *string) *httptest.Server {
@@ -115,6 +123,19 @@ func TestQueryLogs_RegexPhrase(t *testing.T) {
 			}
 			assertRegexPhraseErrorCode(t, bad.ErrorCode)
 		})
+	}
+}
+
+func TestQueryLogs_OtherBadRequestWithRegexPhraseStaysInternal(t *testing.T) {
+	server := newRegexSearchServer(t, http.StatusBadRequest, resultWindowSearchResponse, nil)
+	handler := NewLogsHandler(newTestOSClient(t, server.URL), osearch.NewQueryBuilder("logs-"), nil, nil, nil, testLogger())
+
+	resp, err := handler.QueryLogs(context.Background(), regexLogsRequest(t, false, "timeout"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, isInternal := resp.(gen.QueryLogs500JSONResponse); !isInternal {
+		t.Fatalf("expected 500 response, got %T", resp)
 	}
 }
 

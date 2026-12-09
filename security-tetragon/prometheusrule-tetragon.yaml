@@ -19,11 +19,13 @@ spec:
         # has the full event, including whether the process was killed.
         # A new series starts at its first count, which increase() doesn't see.
         # The second half catches series that appeared in the last 5 minutes.
+        # It looks back an hour, so a scrape gap shorter than that does not
+        # look like a new match.
         - alert: TetragonGuardMatched
           expr: >-
             (sum by (node, namespace, pod, policy, binary) (increase(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}[5m])) > 0)
             or
-            sum by (node, namespace, pod, policy, binary) (tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"} unless tetragon_policy_events_total offset 5m)
+            sum by (node, namespace, pod, policy, binary) (tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"} unless max_over_time(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}[1h] offset 5m))
           labels:
             severity: critical
           annotations:

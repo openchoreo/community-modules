@@ -6,8 +6,8 @@
 #
 # Reverse shells, second stage downloads and exfiltration with curl or nc
 # connect from a process that is not the application. Loopback is left out.
-# The same binaries listening make a bind shell. Packet and raw sockets are
-# matched for any process.
+# The same binaries listening make a bind shell. Packet, raw and ICMP
+# datagram sockets are matched for any process.
 #
 # The address is the copy the kernel made for connect(), not the caller's
 # buffer. Flows and DNS names come from the network layer. This guard adds
@@ -605,3 +605,20 @@ spec:
             - index: 3
               operator: Equal
               values: ["0"]
+
+    # ICMP datagram sockets: any pod can open them (ping_group_range covers
+    # every group), and echo payloads make a tunnel past TCP and UDP rules.
+    # Called for IPv4 and IPv6 alike.
+    - call: ping_init_sock
+      syscall: false
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit

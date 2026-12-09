@@ -9,6 +9,9 @@
 #
 # Matched on the binary the kernel is about to run, after symlinks are
 # resolved, so a link named "app" that points at /bin/sh still matches.
+#
+# Code that never goes through exec() is matched too: files in writable
+# places or memfds mapped executable, and writes to /proc/<pid>/mem.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -309,3 +312,123 @@ spec:
             - index: 0
               operator: Prefix
               values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+
+    # Code loaded into memory without exec(): a file in a writable place or a
+    # memfd mapped executable, as reflective loaders and in-memory droppers do.
+    # A memfd has no path here, so it is matched by its filesystem (tmpfs or
+    # hugetlbfs magic). .NET maps its JIT code from a memfd named doublemapper
+    # thousands of times, so that name is left out.
+    - call: security_mmap_file
+      syscall: false
+      args:
+        - {index: 0, type: file, label: file}
+        - {index: 1, type: uint64, label: prot}
+        - {index: 0, type: uint64, resolve: f_inode.i_sb.s_magic, label: fsmagic}
+        - {index: 0, type: string, resolve: f_path.dentry.d_name.name, label: name}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/tmp/, /var/tmp/, /dev/shm/]}
+            - {index: 1, args: [1], operator: Mask, values: ["4"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/tmp/, /var/tmp/, /dev/shm/]}
+            - {index: 1, args: [1], operator: Mask, values: ["4"]}
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 1, args: [1], operator: Mask, values: ["4"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 1, args: [1], operator: Mask, values: ["4"]}
+
+    # The same, mapped writable first and made executable later. Anonymous
+    # memory (JIT runtimes) has no file and never matches.
+    - call: security_file_mprotect
+      syscall: false
+      args:
+        - {index: 0, type: file, resolve: vm_file, label: file}
+        - {index: 2, type: uint64, label: prot}
+        - {index: 0, type: uint64, resolve: vm_file.f_inode.i_sb.s_magic, label: fsmagic}
+        - {index: 0, type: string, resolve: vm_file.f_path.dentry.d_name.name, label: name}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/tmp/, /var/tmp/, /dev/shm/]}
+            - {index: 2, args: [1], operator: Mask, values: ["4"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/tmp/, /var/tmp/, /dev/shm/]}
+            - {index: 2, args: [1], operator: Mask, values: ["4"]}
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 2, args: [1], operator: Mask, values: ["4"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 2, args: [1], operator: Mask, values: ["4"]}
+
+    # A process opening its own or another's memory for writing, to patch code
+    # in place. Reads are left out. Mask 2 is FMODE_WRITE.
+    - call: security_file_open
+      syscall: false
+      args:
+        - {index: 0, type: file, label: file}
+        - {index: 0, type: int, resolve: f_mode, label: mode}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/proc/]}
+            - {index: 0, args: [0], operator: Postfix, values: [/mem]}
+            - {index: 0, args: [1], operator: Mask, values: ["2"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/proc/]}
+            - {index: 0, args: [0], operator: Postfix, values: [/mem]}
+            - {index: 0, args: [1], operator: Mask, values: ["2"]}

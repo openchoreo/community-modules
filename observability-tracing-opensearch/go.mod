@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/oapi-codegen/runtime v1.8.0
-	github.com/opensearch-project/opensearch-go/v4 v4.8.2
+	github.com/opensearch-project/opensearch-go/v4 v4.8.3
 )
 
 require (

@@ -132,7 +132,7 @@ spec:
                 tetragon.openchoreo.dev/kernel-guard: enforce
           matchArgs:
             - index: 0
-              operator: Prefix
+              operator: Equal
               values: [/dev/userfaultfd]
           matchActions:
             - action: Sigkill
@@ -142,5 +142,5 @@ spec:
                 tetragon.openchoreo.dev/kernel-guard: audit
           matchArgs:
             - index: 0
-              operator: Prefix
+              operator: Equal
               values: [/dev/userfaultfd]

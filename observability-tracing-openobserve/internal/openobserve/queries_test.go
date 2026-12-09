@@ -70,6 +70,7 @@ func TestBuildFilterConditions(t *testing.T) {
 				ProjectID:     "proj-1",
 				EnvironmentID: "env-1",
 				ComponentID:   "comp-1",
+				stored:        lineColumns{legacyComponent: true},
 			},
 		}
 
@@ -188,6 +189,7 @@ func TestGenerateTracesListQuery(t *testing.T) {
 				ProjectID:     "proj-1",
 				EnvironmentID: "env-1",
 				ComponentID:   "comp-1",
+				stored:        lineColumns{legacyComponent: true},
 			},
 			Limit:     50,
 			SortOrder: "asc",

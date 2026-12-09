@@ -39,19 +39,35 @@ func escapeSQLString(value string) string {
 	return value
 }
 
-// Resource attribute columns that place a span on a component's release lines. The collector copies
-// the pod labels onto spans and OpenObserve flattens them under the service_ prefix.
+// Identity columns that place a span on a component's release lines. OpenObserve prefixes
+// resource attributes with service_, including the component UID on historical spans.
 const (
-	componentUIDColumn   = "service_openchoreo_dev_component_uid"
-	releaseLineUIDColumn = "service_openchoreo_dev_release_line_uid"
+	componentUIDColumn       = "openchoreo_dev_component_uid"
+	legacyComponentUIDColumn = "service_openchoreo_dev_component_uid"
+	releaseLineUIDColumn     = "service_openchoreo_dev_release_line_uid"
 	// releaseLineComponentUIDColumn is the component UID on a release line's spans, which don't carry componentUIDColumn.
 	releaseLineComponentUIDColumn = "service_openchoreo_dev_release_line_component_uid"
 )
 
-// lineColumns reports which release line attribute columns the traces stream has stored.
+// lineColumns reports which component and release line columns the traces stream has stored.
 // OpenObserve rejects a query naming a column the stream lacks.
 type lineColumns struct {
-	line, lineComponent bool
+	line, lineComponent        bool
+	component, legacyComponent bool
+}
+
+// componentUIDExpression prefers the normalized UID and falls back per row on mixed schemas.
+func (c lineColumns) componentUIDExpression() string {
+	switch {
+	case c.component && c.legacyComponent:
+		return "COALESCE(NULLIF(" + componentUIDColumn + ", ''), " + legacyComponentUIDColumn + ")"
+	case c.component:
+		return "NULLIF(" + componentUIDColumn + ", '')"
+	case c.legacyComponent:
+		return legacyComponentUIDColumn
+	default:
+		return "CAST(NULL AS VARCHAR)"
+	}
 }
 
 // releaseLineConditions matches a component's spans by release line. The component UID alone keeps
@@ -68,7 +84,7 @@ func releaseLineConditions(scope Scope) []string {
 		return nil
 	}
 
-	match := componentUIDColumn + " = '" + escapeSQLString(scope.ComponentID) + "'"
+	match := scope.stored.componentUIDExpression() + " = '" + escapeSQLString(scope.ComponentID) + "'"
 	if scope.AllReleaseLines {
 		if scope.stored.lineComponent {
 			match = "(" + match + " OR " + releaseLineComponentUIDColumn + " = '" + escapeSQLString(scope.ComponentID) + "')"
@@ -92,7 +108,8 @@ func spanConditions(params TracesQueryParams) []string {
 	case scope.ReleaseLineID != "" && scope.ComponentID == "":
 		conditions = append(conditions, releaseLineUIDColumn+" = '"+escapeSQLString(scope.ReleaseLineID)+"'")
 	case scope.ReleaseLineID != "":
-		otherComponent := "(" + componentUIDColumn + " IS NULL OR " + componentUIDColumn + " != '" + component + "')"
+		uid := scope.stored.componentUIDExpression()
+		otherComponent := "(" + uid + " IS NULL OR " + uid + " != '" + component + "')"
 		if scope.stored.lineComponent {
 			otherComponent += " AND (" + releaseLineComponentUIDColumn + " IS NULL OR " + releaseLineComponentUIDColumn + " != '" + component + "')"
 		}

@@ -154,7 +154,7 @@ Run a guard in audit long enough to see the component's normal behavior before y
 - Ping with a raw socket, under the egress guard. Ping with ICMP datagram sockets is not matched.
 - On Alpine and other BusyBox images, every coreutils command (`ls`, `sleep`, `cat`) is `/bin/busybox`, so the exec guard kills all of them.
 
-A mode change edits the pod template, so the pods roll and each pod runs under one mode for its whole life. A Job's pod template can't change: delete the Job to change its mode. To turn off every kill of one guard on the whole cluster at once, for example during an incident, set its policy's `policy-mode` option to `monitor`. Matches are still reported.
+A mode change edits the pod template, so the pods roll and each pod runs under one mode for its whole life. A Job's pod template can't change: delete the Job to change its mode. To turn off every kill of one guard on the whole cluster at once, for example during an incident, set its policy's `policy-mode` option to `monitor`, and the `-next` copy's too if an update is under way. Matches are still reported.
 
 ### Injected sidecars
 

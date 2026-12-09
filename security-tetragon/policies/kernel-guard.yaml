@@ -53,20 +53,33 @@ spec:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/kernel-guard: audit
-    # Kernel keyrings.
+    # Kernel keyrings. runc joins a new session keyring
+    # (KEYCTL_JOIN_SESSION_KEYRING) for every kubectl exec and exec probe, so
+    # that operation is left out.
     - call: sys_keyctl
       syscall: true
+      args:
+        - index: 0
+          type: int
       selectors:
         - matchWorkloads:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/kernel-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: NotEqual
+              values: ["1"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/kernel-guard: audit
+          matchArgs:
+            - index: 0
+              operator: NotEqual
+              values: ["1"]
     - call: sys_add_key
       syscall: true
       selectors:

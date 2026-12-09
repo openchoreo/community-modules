@@ -47,7 +47,9 @@ spec:
                 tetragon.openchoreo.dev/escape-guard: audit
     # Joining another namespace. runc calls setns for every kubectl exec and
     # exec probe while still in the host mount namespace, so that case is left
-    # out. A process inside the container calling it is not.
+    # out. A process inside the container calling it is not. runc joins the
+    # cgroup namespace last, from the container's mount namespace, so
+    # CLONE_NEWCGROUP is left out too.
     - call: sys_setns
       syscall: true
       args:
@@ -64,6 +66,10 @@ spec:
             - namespace: Mnt
               operator: NotIn
               values: [host_ns]
+          matchArgs:
+            - index: 1
+              operator: NotEqual
+              values: ["33554432"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -74,6 +80,10 @@ spec:
             - namespace: Mnt
               operator: NotIn
               values: [host_ns]
+          matchArgs:
+            - index: 1
+              operator: NotEqual
+              values: ["33554432"]
     # Mounts, remounts and bind mounts with the old API.
     - call: security_sb_mount
       syscall: false

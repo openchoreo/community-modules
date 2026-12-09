@@ -263,6 +263,7 @@ One shared policy per guard is a deliberate choice. A policy per component would
 - The egress guard covers `connect()` and `listen()`. UDP sent with `sendto` on an unconnected socket is not covered.
 - Runtime sockets are matched on the path the caller passed to `connect()`, which the kernel has not resolved: a relative path, a symlink or a socket mounted at another path is not matched. Forbid hostPath mounts of these sockets at admission, with an admission policy or Pod Security `restricted`.
 - Setting a file capability is reported twice on overlayfs, once for the overlay file and once for the layer below.
+- `setns` into a cgroup namespace and `keyctl` joining a session keyring are not reported, since runc does both for every `kubectl exec` and exec probe.
 - Policies apply once Tetragon has mapped the container to its pod through the Kubernetes API. What a container runs before that is not matched.
 - Pod labels can be changed by anyone allowed to patch pods in the namespace, which would take a pod out of a guard. Keep that permission away from workloads.
 

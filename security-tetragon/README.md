@@ -46,7 +46,7 @@ Tetragon is a privileged DaemonSet that loads eBPF programs into each node's ker
 
 The guards hook the kernel where it has already resolved what the call is about: the path after symlinks, the address copied into the kernel, the binary it is about to run. The exception is the unix socket path of the escape guard, see [Limitations](#limitations). A second thread cannot change the reported value after the check, and `/var/run/../run/secrets` is reported as `/run/secrets`.
 
-The secrets and egress guards leave the application's own process alone, since reading its token or calling an API is its job. They match the tools an attacker uses instead. An attacker who does everything inside the exploited process, without starting anything, is not matched by them. The exec guard is the one that catches the usual first step, starting a shell.
+The secrets and egress guards leave the application's own process alone, since reading its token or calling an API is its job. They match the tools an attacker uses instead. Packet and raw sockets are the exception: the egress guard reports them for any process, the application included. An attacker who does everything inside the exploited process, without starting anything, is not matched by them. The exec guard is the one that catches the usual first step, starting a shell.
 
 ### Agentic attack frameworks
 
@@ -117,7 +117,7 @@ To check it works, run a shell in a guarded pod and look for the event:
 
 ```bash
 kubectl exec -n <namespace> <pod> -- sh -c true
-kubectl -n tetragon logs ds/tetragon -c export-stdout | grep openchoreo-exec-guard
+kubectl -n tetragon logs -l app.kubernetes.io/name=tetragon -c export-stdout --tail=-1 --max-log-requests=50 | grep openchoreo-exec-guard
 ```
 
 There's a full example in [samples/component-with-guards.yaml](samples/component-with-guards.yaml).
@@ -154,7 +154,7 @@ Run a guard in audit long enough to see the component's normal behavior before y
 - Ping with a raw socket, under the egress guard. Ping with ICMP datagram sockets is not matched.
 - On Alpine and other BusyBox images, every coreutils command (`ls`, `sleep`, `cat`) is `/bin/busybox`, so the exec guard kills all of them.
 
-A mode change edits the pod template, so the pods roll and each pod runs under one mode for its whole life. To turn off every kill of one guard on the whole cluster at once, for example during an incident, set its policy's `policy-mode` option to `monitor`. Matches are still reported.
+A mode change edits the pod template, so the pods roll and each pod runs under one mode for its whole life. A Job's pod template can't change: delete the Job to change its mode. To turn off every kill of one guard on the whole cluster at once, for example during an incident, set its policy's `policy-mode` option to `monitor`. Matches are still reported.
 
 ### Injected sidecars
 

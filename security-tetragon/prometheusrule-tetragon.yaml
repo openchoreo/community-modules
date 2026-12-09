@@ -15,8 +15,8 @@ spec:
     - name: tetragon-guards
       rules:
         # A guard matched: something in a component ran a shell, read a token,
-        # tried to escape or connected from a tool. In enforce mode the process
-        # was killed. Tetragon's export-stdout log has the full event.
+        # tried to escape or connected from a tool. Tetragon's export-stdout log
+        # has the full event, including whether the process was killed.
         # A new series starts at its first count, which increase() doesn't see.
         # The second half catches series that appeared in the last 5 minutes.
         - alert: TetragonGuardMatched
@@ -30,7 +30,7 @@ spec:
             summary: "{{ $labels.policy }} matched {{ $labels.binary }} on node {{ $labels.node }}{{ with $labels.pod }} in {{ $labels.namespace }}/{{ . }}{{ end }}"
             description: >-
               Look up the event in the logs of the tetragon export-stdout
-              container. In enforce mode the process was killed. kubectl exec
+              container. Its action shows whether the process was killed. kubectl exec
               and exec probes show runc and no pod: runc starts the process
               before it joins the pod.
         # A guard that did not load on a node is silent there: its pods look

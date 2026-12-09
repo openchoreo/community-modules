@@ -43,6 +43,8 @@ transform = "transform/component_identity"
   Tempfile.create(["collector", ".yaml"]) do |file|
     file.write(relay)
     file.flush
+    file.chmod(0o644)
+
     valid = system(
       "docker", "run", "--rm",
       "-e", "MY_POD_IP=127.0.0.1",

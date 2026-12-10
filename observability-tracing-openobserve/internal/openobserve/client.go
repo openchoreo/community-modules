@@ -185,15 +185,15 @@ func (c *Client) storedLineColumns(ctx context.Context) (lineColumns, error) {
 }
 
 const (
-	// lineColumnsRecheck is how long a stream that lacks a release line column goes before it is
-	// asked again, so a new line's first spans are picked up quickly.
+	// lineColumnsRecheck is how long a stream that lacks an identity column goes before it is
+	// asked again, so newly stored component or release line attributes are picked up quickly.
 	lineColumnsRecheck = 30 * time.Second
-	// lineColumnsRefresh is how long a stream with both columns goes before it is asked again.
+	// lineColumnsRefresh is how long a stream with all identity columns goes before it is asked again.
 	// OpenObserve keeps a stored column, so this only guards against a deleted stream.
 	lineColumnsRefresh = 10 * time.Minute
 )
 
-// lineColumnsCache remembers the release line columns of each stream. The zero value is ready.
+// lineColumnsCache remembers the identity columns of each stream. The zero value is ready.
 type lineColumnsCache struct {
 	mu      sync.Mutex
 	entries map[string]lineColumnsEntry
@@ -215,7 +215,7 @@ func (l *lineColumnsCache) get(stream string) (lineColumns, bool, bool) {
 		return lineColumns{}, false, false
 	}
 	maxAge := lineColumnsRecheck
-	if e.stored.line && e.stored.lineComponent {
+	if e.stored.line && e.stored.lineComponent && e.stored.component && e.stored.legacyComponent {
 		maxAge = lineColumnsRefresh
 	}
 	return e.stored, true, l.clock().Sub(e.checkedAt) < maxAge
@@ -282,6 +282,10 @@ func (c *Client) fetchLineColumns(ctx context.Context) (lineColumns, error) {
 	var stored lineColumns
 	for _, field := range parsed.Schema {
 		switch field.Name {
+		case componentUIDColumn:
+			stored.component = true
+		case legacyComponentUIDColumn:
+			stored.legacyComponent = true
 		case releaseLineUIDColumn:
 			stored.line = true
 		case releaseLineComponentUIDColumn:

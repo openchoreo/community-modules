@@ -87,6 +87,19 @@ data:
             },
         ]
       {{- end }}
+      {{- if or (eq .Values.global.installationMode "singleCluster") (eq .Values.global.installationMode "multiClusterReceiver") }}
+      transform/component_identity:
+        error_mode: propagate
+        trace_statements:
+          # OpenObserve prefixes resource attributes with service_. Move the UID only
+          # on the Collector that exports to OpenObserve, after enrichment and sampling.
+          - context: span
+            statements:
+              - set(span.attributes["openchoreo.dev.component_uid"], resource.attributes["openchoreo.dev.component_uid"]) where resource.attributes["openchoreo.dev.component_uid"] != nil
+          - context: resource
+            statements:
+              - delete_key(resource.attributes, "openchoreo.dev.component_uid")
+      {{- end }}
 
     service:
       {{- if or (eq .Values.global.installationMode "singleCluster") (eq .Values.global.installationMode "multiClusterReceiver") }}
@@ -104,6 +117,9 @@ data:
           {{- end }}
           {{- if .Values.opentelemetryCollectorCustomizations.tailSampling.enabled }}
           {{- $processors = append $processors "tail_sampling" }}
+          {{- end }}
+          {{- if or (eq .Values.global.installationMode "singleCluster") (eq .Values.global.installationMode "multiClusterReceiver") }}
+          {{- $processors = append $processors "transform/component_identity" }}
           {{- end }}
           {{- if $processors }}
           processors: [{{ join ", " $processors }}]

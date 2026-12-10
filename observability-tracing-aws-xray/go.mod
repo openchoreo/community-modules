@@ -6,7 +6,7 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.49.0
 	github.com/aws/aws-sdk-go-v2/config v1.33.26
 	github.com/aws/aws-sdk-go-v2/service/sts v1.54.0
-	github.com/aws/aws-sdk-go-v2/service/xray v1.46.7
+	github.com/aws/aws-sdk-go-v2/service/xray v1.46.10
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/oapi-codegen/runtime v1.8.0
 )

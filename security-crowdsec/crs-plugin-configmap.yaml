@@ -1,0 +1,181 @@
+# CRS plugin mounted into the AppSec pods at data_dir/crs-plugins/openchoreo/.
+# CRS includes *-config.conf and *-before.conf before its own rules.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crowdsec-crs-plugin-openchoreo
+  namespace: crowdsec
+data:
+  openchoreo-config.conf: |
+    # Loaded after crs-setup.conf and before REQUEST-901, which only sets these when
+    # they are still empty.
+    #
+    # Methods: CRS allows GET HEAD POST OPTIONS only, REST APIs need PUT PATCH DELETE.
+    # QUERY (RFC 10008) is allowed too. Envoy before 1.40 rejects it over HTTP/1.1.
+    SecAction "id:9500001,phase:1,pass,nolog,setvar:'tx.allowed_methods=|GET| |HEAD| |POST| |OPTIONS| |PUT| |PATCH| |DELETE| |QUERY|'"
+    # Content types: the CRS list plus gRPC-Web, ConnectRPC, browser reports, JSON
+    # variants, text/plain (browser beacons) and other bodies CRS has no parser for.
+    # Those are parsed as form data in openchoreo-before.conf, so they are still
+    # inspected. application/octet-stream stays out (CRS default).
+    SecAction "id:9500002,phase:1,pass,nolog,setvar:'tx.allowed_request_content_type=|application/x-www-form-urlencoded| |multipart/form-data| |text/xml| |application/xml| |application/soap+xml| |application/json| |application/merge-patch+json| |application/json-patch+json| |application/problem+json| |application/cloudevents+json| |application/csp-report| |application/reports+json| |application/grpc-web| |application/grpc-web+proto| |application/grpc-web-text| |application/grpc-web-text+proto| |application/proto| |application/connect+proto| |application/connect+json| |text/plain| |application/x-protobuf| |application/json+protobuf| |application/x-ndjson| |application/graphql|'"
+  openchoreo-before.conf: |
+    # Protobuf bodies (gRPC-Web, ConnectRPC, plain protobuf) are parsed as form
+    # data so CRS reads the strings inside them: base-config would set its raw
+    # parser and leave them uninspected. Their framing reads as protocol violations,
+    # SQL and shell syntax (null bytes, CR/LF, varints over 0x7f, a tag byte that is
+    # a quote or a backtick, a length byte that is $), so the rules that fire on it
+    # are off for these types. 9500030 to 9500032 check these bodies instead.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500010,phase:1,pass,nolog,ctl:ruleRemoveById=920270,ctl:ruleRemoveById=921150,ctl:ruleRemoveById=942290,ctl:ruleRemoveById=920250,ctl:ruleRemoveById=942100,ctl:ruleRemoveById=942540,ctl:ruleRemoveById=932370,ctl:ruleRemoveById=932250,ctl:ruleRemoveById=942190,ctl:requestBodyProcessor=URLENCODED"
+
+    # Bodies CRS has no parser for (text/plain beacons, NDJSON, raw GraphQL) are
+    # parsed as form data too, so they are inspected instead of rejected. Their
+    # "argument names" are body text, and NDJSON has line breaks by definition, so
+    # 921150 (CR/LF in argument names) is off for them.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^(?:text/plain|application/(?:x-ndjson|graphql))" \
+        "id:9500011,phase:1,pass,nolog,ctl:requestBodyProcessor=URLENCODED,ctl:ruleRemoveById=921150"
+
+    # CSP reports are JSON with their own media type, which the JSON parser isn't
+    # selected for.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/csp-report(?:$|[\s;])" \
+        "id:9500014,phase:1,pass,nolog,ctl:requestBodyProcessor=JSON"
+
+    # gRPC-Web text bodies are base64, which the form parser doesn't decode. These
+    # rules decode them and check for SQL injection, XSS, JavaScript calls and shell
+    # commands, with plain patterns: the decoded framing reads as quotes and SQL
+    # comments to libinjection. Phase 2, after CRS's initialization.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/grpc-web-text(?:\+proto)?(?:$|[\s;])" \
+        "id:9500015,phase:2,block,t:none,msg:'SQL injection in a gRPC-Web text body',severity:CRITICAL,chain"
+        SecRule REQUEST_BODY "@rx (?i)\bunion\b[\s\x0b]+(?:all[\s\x0b]+)?select\b|'[\s\x0b]*(?:or|and|xor)[\s\x0b]+['\"]?\w+['\"]?[\s\x0b]*(?:=|<|>|like\b)|;[\s\x0b]*(?:drop|truncate|shutdown|exec)\b|\b(?:sleep|benchmark|pg_sleep)[\s\x0b]*\(|\bwaitfor[\s\x0b]+delay\b" \
+            "t:none,t:base64DecodeExt,setvar:'tx.sql_injection_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/grpc-web-text(?:\+proto)?(?:$|[\s;])" \
+        "id:9500016,phase:2,block,t:none,msg:'XSS in a gRPC-Web text body',severity:CRITICAL,chain"
+        SecRule REQUEST_BODY "@rx (?i)<(?:script|img|svg|iframe|body|object|embed|video|audio|math|details|style|link|meta|base|form)\b|\bon(?:error|load|click|mouseover|focus|blur|toggle|begin|animationstart|pointerover)[\s\x0b]*=|javascript[\s\x0b]*:" \
+            "t:none,t:base64DecodeExt,setvar:'tx.xss_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/grpc-web-text(?:\+proto)?(?:$|[\s;])" \
+        "id:9500017,phase:2,block,t:none,msg:'JavaScript call or shell command in a gRPC-Web text body',severity:CRITICAL,chain"
+        SecRule REQUEST_BODY "@rx (?i)\b(?:eval|set(?:timeout|interval)|a(?:lert|tob)|btoa|prompt|confirm)[\s\x0b]*(?:\.[\s\x0b]*(?:call|apply|bind)[\s\x0b]*)?\(|(?:;|&&|\|\|?|\$\(|`)[\s\x0b]*(?:cat|ls|id|whoami|uname|wget|curl|nc|ncat|bash|sh|zsh|ping|nslookup|sleep|ifconfig|hostname|pwd|python[23]?|perl|php|powershell)\b|/etc/(?:passwd|shadow)\b" \
+            "t:none,t:base64DecodeExt,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+    # gRPC-Web clients send one message per request (unary and server-streaming
+    # calls only), so one base64 chunk. Padding in the middle means several chunks,
+    # where the decoding above would stop.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/grpc-web-text(?:\+proto)?(?:$|[\s;])" \
+        "id:9500018,phase:2,block,t:none,msg:'gRPC-Web text body with more than one message',severity:CRITICAL,chain"
+        SecRule REQUEST_BODY "@rx =[A-Za-z0-9+/]" \
+            "t:none,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # The same patterns on binary protobuf bodies, where the CRS rules listed at
+    # 9500010 are off.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500030,phase:2,block,t:none,msg:'SQL injection in a binary protobuf body',severity:CRITICAL,chain"
+        SecRule REQUEST_BODY "@rx (?i)\bunion\b[\s\x0b]+(?:all[\s\x0b]+)?select\b|'[\s\x0b]*(?:or|and|xor)[\s\x0b]+['\"]?\w+['\"]?[\s\x0b]*(?:=|<|>|like\b)|;[\s\x0b]*(?:drop|truncate|shutdown|exec)\b|\b(?:sleep|benchmark|pg_sleep)[\s\x0b]*\(|\bwaitfor[\s\x0b]+delay\b" \
+            "t:none,setvar:'tx.sql_injection_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500031,phase:2,block,t:none,msg:'XSS in a binary protobuf body',severity:CRITICAL,chain"
+        SecRule REQUEST_BODY "@rx (?i)<(?:script|img|svg|iframe|body|object|embed|video|audio|math|details|style|link|meta|base|form)\b|\bon(?:error|load|click|mouseover|focus|blur|toggle|begin|animationstart|pointerover)[\s\x0b]*=|javascript[\s\x0b]*:" \
+            "t:none,setvar:'tx.xss_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500032,phase:2,block,t:none,msg:'JavaScript call or shell command in a binary protobuf body',severity:CRITICAL,chain"
+        SecRule REQUEST_BODY "@rx (?i)\b(?:eval|set(?:timeout|interval)|a(?:lert|tob)|btoa|prompt|confirm)[\s\x0b]*(?:\.[\s\x0b]*(?:call|apply|bind)[\s\x0b]*)?\(|(?:;|&&|\|\|?|\$\(|`)[\s\x0b]*(?:cat|ls|id|whoami|uname|wget|curl|nc|ncat|bash|sh|zsh|ping|nslookup|sleep|ifconfig|hostname|pwd|python[23]?|perl|php|powershell)\b|/etc/(?:passwd|shadow)\b" \
+            "t:none,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # 9500010 turns these CRS rules off for the whole request, so these copies
+    # check the parts of a protobuf request that carry no framing: the query
+    # string, cookies and headers. 942190, 942290, 942540, 932370 and 932250 have no
+    # copy, other CRS SQL and command rules still check those parts.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500033,phase:2,block,t:none,msg:'Invalid character in request (920270, protobuf request)',severity:CRITICAL,chain"
+        SecRule REQUEST_URI_RAW|REQUEST_HEADERS|ARGS_GET|ARGS_GET_NAMES "@validateByteRange 1-255" \
+            "t:none,t:urlDecodeUni,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500034,phase:2,block,t:none,msg:'Header injection via argument name (921150, protobuf request)',severity:CRITICAL,chain"
+        SecRule ARGS_GET_NAMES "@rx [\n\r]" \
+            "capture,t:none,setvar:'tx.http_violation_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500035,phase:2,block,t:none,msg:'UTF8 Encoding Abuse Attack Attempt (920250, protobuf request)',severity:WARNING,chain"
+        SecRule TX:CRS_VALIDATE_UTF8_ENCODING "@eq 1" \
+            "t:none,chain"
+            SecRule REQUEST_FILENAME|ARGS_GET|ARGS_GET_NAMES "@validateUtf8Encoding" \
+                "setvar:'tx.inbound_anomaly_score_pl1=+%{tx.warning_anomaly_score}'"
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/(?:grpc-web(?:-text)?(?:\+proto)?|proto|connect\+proto|x-protobuf)(?:$|[\s;])" \
+        "id:9500036,phase:2,block,t:none,msg:'SQL Injection Attack Detected via libinjection (942100, protobuf request)',severity:CRITICAL,chain"
+        SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|REQUEST_HEADERS:User-Agent|REQUEST_HEADERS:Referer|ARGS_GET_NAMES|ARGS_GET "@detectSQLi" \
+            "capture,t:none,t:utf8toUnicode,t:urlDecodeUni,t:removeNulls,multiMatch,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}',setvar:'tx.sql_injection_score=+%{tx.critical_anomaly_score}'"
+
+    # 930120 (OS file names) matches inside JWTs: its list has dotfiles such as .cvs
+    # and .git, and a signature starting with "cVs" reads as ".cVs". 9500040 is
+    # 930120 skipping values shaped like a JWT or JWE, which can't hold a path.
+    SecAction "id:9500039,phase:1,pass,nolog,ctl:ruleRemoveById=930120"
+    SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|ARGS_NAMES|ARGS|XML:/*|XML://@* "@pmFromFile crs/4.31.0/lfi-os-files.data" \
+        "id:9500040,phase:2,block,capture,t:none,t:utf8toUnicode,t:urlDecodeUni,t:normalizePathWin,msg:'OS File Access Attempt (930120 without JWTs)',severity:CRITICAL,chain"
+        SecRule MATCHED_VARS "!@rx ^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]*){0,2}$" \
+            "t:none,setvar:'tx.lfi_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # IAB US privacy strings (usprivacy and ccpa cookies, such as 1---) look like
+    # SQL to libinjection.
+    SecRule REQUEST_COOKIES_NAMES "@rx ^(?:usprivacy|ccpa)$" \
+        "id:9500012,phase:1,pass,nolog,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:usprivacy,ctl:ruleRemoveTargetById=942100;REQUEST_COOKIES:ccpa,ctl:ruleRemoveTargetById=9500036;REQUEST_COOKIES:usprivacy,ctl:ruleRemoveTargetById=9500036;REQUEST_COOKIES:ccpa"
+
+    # 920180 (POST without Content-Length or Transfer-Encoding) adds 3 points to
+    # every empty POST: the request reaches AppSec without the client's
+    # Content-Length: 0, so any other warning blocks a plain logout or action
+    # call. Envoy already enforces HTTP framing, the rule adds nothing behind it.
+    SecAction "id:9500013,phase:1,pass,nolog,ctl:ruleRemoveById=920180"
+
+    # SQL tautologies (x = x): CRS 942130, normally paranoia level 2, run at level 1.
+    # It catches mutated ' OR 1=1 injections that level 1 misses.
+    SecRule ARGS_NAMES|ARGS|XML:/*|XML://@* "@rx (?i)[\s\x0b\"'-\)`]*?\b([0-9A-Z_a-z]+)\b[\s\x0b\"'-\)`]*?(?:=|<=>|(?:sounds[\s\x0b]+)?like|glob|r(?:like|egexp))[\s\x0b\"'-\)`]*?\b([0-9A-Z_a-z]+)\b" \
+        "id:9500020,phase:2,block,capture,t:none,t:urlDecodeUni,t:replaceComments,msg:'SQL tautology (942130 at PL1)',severity:CRITICAL,chain"
+        SecRule TX:1 "@streq %{TX.2}" \
+            "t:none,setvar:'tx.sql_injection_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Encoded path traversal in raw form bodies: the form parser decodes ARGS once,
+    # so CRS 930100 no longer sees the encodings it looks for. This runs its pattern
+    # on the raw body.
+    SecRule REQUEST_HEADERS:Content-Type "@rx ^application/x-www-form-urlencoded" \
+        "id:9500021,phase:2,block,t:none,msg:'Path traversal in raw form body (930100)',severity:CRITICAL,chain"
+        SecRule REQUEST_BODY "@rx (?i)(?:[/\x5c]|%(?:2(?:f|5(?:2f|5c|c(?:1%259c|0%25af))|%46)|5c|c(?:0%(?:[2aq]f|5c|9v)|1%(?:[19p]c|8s|af))|(?:bg%q|(?:e|f(?:8%8)?0%8)0%80%a)f|u(?:221[56]|EFC8|F025|002f)|%3(?:2(?:%(?:%6|4)6|F)|5%%63)|1u)|0x(?:2f|5c))(?:\.(?:%0[01]|\?)?|\?\.?|%(?:2(?:(?:5(?:2|c0%25a))?e|%45)|c0(?:\.|%[256aef]e)|u(?:(?:ff0|002)e|2024)|%32(?:%(?:%6|4)5|E)|(?:e|f(?:(?:8|c%80)%8)?0%8)0%80%ae)|0x2e){2,3}(?:[/\x5c]|%(?:2(?:f|5(?:2f|5c|c(?:1%259c|0%25af))|%46)|5c|c(?:0%(?:[2aq]f|5c|9v)|1%(?:[19p]c|8s|af))|(?:bg%q|(?:e|f(?:8%8)?0%8)0%80%a)f|u(?:221[56]|EFC8|F025|002f)|%3(?:2(?:%(?:%6|4)6|F)|5%%63)|1u)|0x(?:2f|5c))" \
+            "t:none,setvar:'tx.lfi_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # The rules below close gaps paranoia level 1 leaves. All run in phase 2, the
+    # header checks too: in phase 1 this file runs before CRS's initialization,
+    # which resets the anomaly scores they add.
+
+    # JavaScript calls through Function.prototype (alert.call(null,1),
+    # confirm.apply(...)): 941390 matches eval, alert, prompt or confirm followed
+    # by "(" only, so the .call and .apply forms pass.
+    SecRule REQUEST_COOKIES|REQUEST_COOKIES_NAMES|ARGS_NAMES|ARGS|REQUEST_FILENAME|XML:/*|XML://@* "@rx (?i)\b(?:eval|set(?:timeout|interval)|a(?:lert|tob)|btoa|prompt|confirm)[\s\x0b]*\.[\s\x0b]*(?:call|apply|bind)[\s\x0b]*\(" \
+        "id:9500022,phase:2,block,t:none,t:utf8toUnicode,t:urlDecodeUni,t:htmlEntityDecode,t:jsDecode,t:removeComments,msg:'JavaScript method call via call/apply/bind (941390)',severity:CRITICAL,setvar:'tx.xss_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Shell commands in request headers. CRS checks arguments and cookies, and of
+    # the headers only User-Agent and Referer, so a command in another header (an
+    # app passing X-Something to a shell) passes. This matches a command a shell
+    # would run after a separator, in ( ), $( ) or backticks, after redirects,
+    # assignments or !, with quotes, backslashes or carets in the word, and the
+    # usual target files. Cookies are left to CRS.
+    SecRule REQUEST_HEADERS|!REQUEST_HEADERS:Cookie "@rx (?:;|&&?|\|\|?|\$?\(|`)[\s\x0b]*(?:(?:!|[0-9]*[<>]{1,2}&?[\s\x0b]*[^\s\x0b;|&<>]+|[A-Za-z_][A-Za-z0-9_]*=[^\s\x0b;|&]*)[\s\x0b]+)*[\"'\\^]*(?:c[\"'\\^]*a[\"'\\^]*t|l[\"'\\^]*s|i[\"'\\^]*d|w[\"'\\^]*h[\"'\\^]*o[\"'\\^]*a[\"'\\^]*m[\"'\\^]*i|u[\"'\\^]*n[\"'\\^]*a[\"'\\^]*m[\"'\\^]*e|w[\"'\\^]*g[\"'\\^]*e[\"'\\^]*t|c[\"'\\^]*u[\"'\\^]*r[\"'\\^]*l|n[\"'\\^]*c|n[\"'\\^]*c[\"'\\^]*a[\"'\\^]*t|b[\"'\\^]*a[\"'\\^]*s[\"'\\^]*h|s[\"'\\^]*h|z[\"'\\^]*s[\"'\\^]*h|p[\"'\\^]*i[\"'\\^]*n[\"'\\^]*g|n[\"'\\^]*s[\"'\\^]*l[\"'\\^]*o[\"'\\^]*o[\"'\\^]*k[\"'\\^]*u[\"'\\^]*p|s[\"'\\^]*l[\"'\\^]*e[\"'\\^]*e[\"'\\^]*p|i[\"'\\^]*f[\"'\\^]*c[\"'\\^]*o[\"'\\^]*n[\"'\\^]*f[\"'\\^]*i[\"'\\^]*g|h[\"'\\^]*o[\"'\\^]*s[\"'\\^]*t[\"'\\^]*n[\"'\\^]*a[\"'\\^]*m[\"'\\^]*e|p[\"'\\^]*w[\"'\\^]*d|p[\"'\\^]*y[\"'\\^]*t[\"'\\^]*h[\"'\\^]*o[\"'\\^]*n[\"'\\^]*[23]?|p[\"'\\^]*e[\"'\\^]*r[\"'\\^]*l|p[\"'\\^]*h[\"'\\^]*p|p[\"'\\^]*o[\"'\\^]*w[\"'\\^]*e[\"'\\^]*r[\"'\\^]*s[\"'\\^]*h[\"'\\^]*e[\"'\\^]*l[\"'\\^]*l)\b[\"'\\^]*(?:[\s\x0b]+[^\s\x0b;|&]|[\s\x0b]*(?:$|[`);|&<>]))|/etc/(?:passwd|shadow|group|hosts|issue|sudoers)\b" \
+        "id:9500023,phase:2,block,t:none,t:lowercase,t:cmdLine,multiMatch,msg:'Shell command in a request header',severity:CRITICAL,setvar:'tx.rce_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Commands in backticks glued to an option or assignment, the git argument
+    # injection shape (--exec=`id`). Markdown inline code (`ls` after a space)
+    # doesn't match.
+    SecRule ARGS_NAMES|ARGS|XML:/* "@rx [=-]`[\s\x0b]*(?:cat|ls|id|whoami|uname|wget|curl|nc|ncat|bash|sh|zsh|ping|nslookup|sleep|ifconfig|hostname|pwd|python[23]?|perl|php|powershell)(?:[\s\x0b][^`]{0,64})?`" \
+        "id:9500024,phase:2,block,t:none,t:lowercase,msg:'Command substitution in an option value',severity:CRITICAL,setvar:'tx.rce_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Response splitting through Unicode: U+560A and U+560D end in the bytes of
+    # LF and CR, and HTTP stacks that truncate characters to one byte (old
+    # Node.js) write them as a line break. Matched only when a header name and a
+    # colon follow: U+560D is a common Cantonese character.
+    SecRule REQUEST_FILENAME|ARGS_GET_NAMES|ARGS_GET "@rx [\x{560a}\x{560d}]{1,2}[A-Za-z][A-Za-z0-9-]*[\s\x0b]*:" \
+        "id:9500025,phase:2,block,t:none,t:urlDecodeUni,msg:'HTTP response splitting through Unicode line breaks',severity:CRITICAL,setvar:'tx.http_violation_score=+%{tx.critical_anomaly_score}',setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Out-of-band testing domains (Burp Collaborator, interactsh, dnslog and
+    # similar) anywhere in the request: scanners plant them to detect blind SSRF,
+    # injection and Log4Shell by the callback. No real client sends them.
+    SecRule REQUEST_FILENAME|REQUEST_HEADERS|ARGS_NAMES|ARGS|XML:/* "@rx (?i)\.(?:burpcollaborator\.net|oastify\.com|oast\.(?:me|pro|live|site|online|fun)|interact\.sh|interactsh\.com|dnslog\.cn|ceye\.io|requestrepo\.com|bxss\.me)\b" \
+        "id:9500026,phase:2,block,t:none,t:urlDecodeUni,msg:'Out-of-band testing domain',severity:CRITICAL,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"
+
+    # Nessus plugin names in the User-Agent (CRS 913100 knows the scanner, not
+    # its plugin file names).
+    SecRule REQUEST_HEADERS:User-Agent "@rx (?i)\w\.nasl\b" \
+        "id:9500027,phase:2,block,t:none,msg:'Nessus plugin name in User-Agent',severity:CRITICAL,setvar:'tx.inbound_anomaly_score_pl1=+%{tx.critical_anomaly_score}'"

@@ -1,0 +1,39 @@
+# Values for the kdwils envoy-proxy-bouncer chart (tested with v0.8.4).
+# kgateway calls it over gRPC ext_authz. It answers from LAPI decisions held in memory
+# (IP bans, blocklists) and asks the AppSec engine about each request.
+fullnameOverride: crowdsec-envoy-bouncer
+replicaCount: 2
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+config:
+  server:
+    logLevel: warn
+  bouncer:
+    lapiURL: http://crowdsec-service.crowdsec.svc.cluster.local:8080
+    apiKeySecretRef:
+      name: crowdsec-bouncer-key
+      key: api-key
+  waf:
+    enabled: true
+    appSecURL: http://crowdsec-appsec-service.crowdsec.svc.cluster.local:7422
+    apiKeySecretRef:
+      name: crowdsec-bouncer-key
+      key: api-key
+    httpTimeout: 500ms
+    # A WAF outage lets traffic through instead of taking down every protected route.
+    # The GatewayExtension fails open too.
+    failOpen: true
+  # Metrics on port 9090: requests the WAF couldn't inspect (fail open), verdicts, the
+  # LAPI decision stream. Set serviceMonitor.enabled to true where the Prometheus
+  # Operator CRDs exist, for the alerts in prometheusrule-waf.yaml.
+  prometheus:
+    enabled: true
+    port: 9090
+    serviceMonitor:
+      enabled: false

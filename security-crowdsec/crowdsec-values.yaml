@@ -1,0 +1,437 @@
+# Values for the crowdsecurity/crowdsec chart (tested with chart 0.24.3, CrowdSec v1.8.2).
+# Runs the Local API (LAPI) and the AppSec (WAF) engine only. The log-reading agent is
+# off: the WAF is its own datasource and sends its alerts straight to LAPI.
+agent:
+  enabled: false
+
+lapi:
+  env:
+    # Registers the bouncer with the key stored in the crowdsec-bouncer-key Secret.
+    - name: BOUNCER_KEY_envoy
+      valueFrom:
+        secretKeyRef:
+          name: crowdsec-bouncer-key
+          key: api-key
+    # Uncomment to run without CrowdSec's Central API: no community blocklist, nothing
+    # sent to CrowdSec.
+    # - name: DISABLE_ONLINE_API
+    #   value: "true"
+
+config:
+  # Kept from the chart default (auto_registration), plus: no usage metrics to the
+  # console, and no signals to the Central API. The community blocklist is still pulled.
+  # Set sharing to true to contribute signals (see README, Data sharing).
+  config.yaml.local: |
+    api:
+      server:
+        auto_registration:
+          enabled: true
+          token: "${REGISTRATION_TOKEN}"
+          allowed_ranges:
+            - "127.0.0.1/32"
+            - "192.168.0.0/16"
+            - "10.0.0.0/8"
+            - "172.16.0.0/12"
+        disable_usage_metrics_export: true
+        online_client:
+          sharing: false
+    # The waf_events notification (below) writes to PID 1's stdout, which only a
+    # plugin running as LAPI's own user can open. The chart runs LAPI as root.
+    plugin_config:
+      user: root
+      group: root
+  # Even with sharing on, never send request details (alert context), custom or
+  # modified scenarios, or manual decisions.
+  console.yaml: |
+    share_manual_decisions: false
+    share_custom: false
+    share_tainted: false
+    share_context: false
+  # One JSON line per WAF block on LAPI's stdout, for whatever collects container logs:
+  # event "waf.block", time, host, method, path without the query string, client, the
+  # gateway's request ID (the X-Request-Id Envoy also logs and returns), and the rules
+  # that scored with message and zone. Matched data is never written. CRS bookkeeping
+  # rules (901340, 949110, 980170) are left out. The plugin's own stdout carries the
+  # plugin protocol, so it writes to PID 1's.
+  notifications:
+    waf-events.yaml: |
+      type: file
+      name: waf_events
+      log_level: warn
+      group_wait: 5s
+      format: |
+        {{- range . -}}
+        {{- $m := dict -}}
+        {{- range .Meta -}}{{- $_ := set $m .Key (.Value | fromJson) -}}{{- end -}}
+        {{- $rules := list -}}
+        {{- $host := "" -}}
+        {{- range .Events -}}
+        {{- $e := dict -}}
+        {{- range .Meta -}}{{- $_ := set $e .Key .Value -}}{{- end -}}
+        {{- $host = default $host (get $e "target_fqdn") -}}
+        {{- $id := trimPrefix "native_rule:" (get $e "rule_name") -}}
+        {{- if not (has $id (list "901340" "949110" "980170")) -}}
+        {{- $rules = append $rules (dict "id" $id "msg" (get $e "message") "zone" (get $e "matched_zones")) -}}
+        {{- end -}}
+        {{- end -}}
+        {{- dict "event" "waf.block" "time" .StopAt "host" $host "method" (first (default (list "") (get $m "method"))) "path" (regexReplaceAll "\\?.*" (first (default (list "") (get $m "target_uri"))) "") "client" .Source.IP "request_id" (first (default (list "") (get $m "request_id"))) "rules" $rules | toJson }}
+        {{ end -}}
+      log_path: /proc/1/fd/1
+      rotate:
+        enabled: false
+  # IP bans need the real client IP. Traffic reaching the gateway from private ranges
+  # (VPN, mesh or proxy hops, in-cluster callers) shares a few addresses, and one ban
+  # would lock out everyone behind them. Those keep their alerts but get no decision,
+  # public IPs are banned for 4h. The WAF blocks bad requests either way.
+  # The first profile only logs every WAF block (waf_events below), it decides nothing.
+  profiles.yaml: |
+    name: waf_block_log
+    filters:
+      - Alert.Kind == "waf"
+    notifications:
+      - waf_events
+    on_success: continue
+    ---
+    # crowdsecurity/crowdsec-appsec-outofband (CRS collection) bans after 5 out-of-band
+    # matches. CRS runs in band here, so those are the AI agent page readers, which
+    # are only recorded.
+    name: no_ban_outofband_readers
+    filters:
+      - Alert.Remediation == true && Alert.GetScenario() == "crowdsecurity/crowdsec-appsec-outofband"
+    decisions: []
+    on_success: break
+    ---
+    name: no_ban_private_ranges
+    filters:
+      - >-
+        Alert.Remediation == true && Alert.GetScope() == "Ip" && (
+        IpInRange(Alert.GetValue(), "10.0.0.0/8") || IpInRange(Alert.GetValue(), "172.16.0.0/12") ||
+        IpInRange(Alert.GetValue(), "192.168.0.0/16") || IpInRange(Alert.GetValue(), "100.64.0.0/10") ||
+        IpInRange(Alert.GetValue(), "127.0.0.0/8") || IpInRange(Alert.GetValue(), "fc00::/7") ||
+        IpInRange(Alert.GetValue(), "::1/128"))
+    decisions: []
+    on_success: break
+    ---
+    name: default_ip_remediation
+    filters:
+      - Alert.Remediation == true && Alert.GetScope() == "Ip"
+    decisions:
+      - type: ban
+        duration: 4h
+    on_success: break
+
+appsec:
+  enabled: true
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+  env:
+    - name: COLLECTIONS
+      value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/crs-4.31"
+  acquisitions:
+    - source: appsec
+      listen_addr: "0.0.0.0:7422"
+      path: /
+      routines: 2
+      appsec_configs:
+        - openchoreo/agentic
+        - crowdsecurity/appsec-default
+        - openchoreo/waf
+      labels:
+        type: appsec
+  configs:
+    # CRS 4.31 in band (blocking) next to appsec-default (virtual patches and generic
+    # rules). Bodies the WAF can't read are dropped:
+    # - bodies Envoy cut at the route's limit (x-envoy-auth-partial-body: true), otherwise
+    #   a payload placed after the cut is never inspected. With the trait's
+    #   allowPartialMessage false, Envoy answers 413 while a body is still arriving past
+    #   the limit, and a body it already holds in full arrives here cut and flagged, so
+    #   this drop rejects it. Both are needed;
+    # - compressed request bodies, which the engine doesn't decompress. CRS 920450
+    #   already rejects the Content-Encoding header, this keeps the block if 920450 is
+    #   ever excluded.
+    # Agentic attack framework fingerprints (see rules below), listed first in
+    # appsec_configs so they run before the virtual patches and CRS: rules after a
+    # block are not evaluated, and a probe another rule also blocks must still be
+    # attributed and banned.
+    openchoreo-agentic.yaml: |
+      name: openchoreo/agentic
+      inband_rules:
+        - openchoreo/agentic-block-*
+        - openchoreo/agentic-challenge-*
+      outofband_rules:
+        - openchoreo/agentic-log-*
+    openchoreo-waf.yaml: |
+      name: openchoreo/waf
+      default_remediation: ban
+      inband_rules:
+        - crowdsecurity/crs-4.31
+        - openchoreo/xxe
+      inband:
+        pre_eval:
+          - filter: req.Header.Get("X-Envoy-Auth-Partial-Body") == "true"
+            apply:
+              - DropRequest("request body is larger than the WAF inspects")
+          - filter: lower(req.Header.Get("Content-Encoding")) not in ["", "identity"]
+            apply:
+              - DropRequest("compressed request bodies are not accepted")
+  rules:
+    openchoreo-xxe.yaml: |
+      # XML external entities (XXE). CRS at paranoia level 1 doesn't catch them in
+      # XML bodies. Real XML clients (SOAP, e-invoices) don't declare external entities or
+      # external DTDs, nor use UTF-7. Matched on the raw body, so it holds when the
+      # XML parser fails on the payload.
+      name: openchoreo/xxe
+      description: 'Blocks XML bodies that declare external entities or an external DTD, or use UTF-7, UTF-16 or UTF-32.'
+      rules:
+        - and:
+            - zones:
+                - HEADERS
+              variables:
+                - Content-Type
+              transform:
+                - lowercase
+              match:
+                type: contains
+                value: 'xml'
+            - zones:
+                - RAW_BODY
+              transform:
+                - lowercase
+              match:
+                type: regex
+                # UTF-16 and UTF-32 put a NUL byte next to every ASCII character, so XML
+                # with a NUL byte is blocked instead (APIs don't send UTF-16).
+                value: '<!entity\s+(?:%\s*)?[^\s>]+\s+(?:system|public)\b|<!doctype\s+[^\[>]*\b(?:system|public)\b|encoding\s*=\s*[\x22'']utf-7|\x00'
+      labels:
+        type: exploit
+        service: http
+        behavior: 'http:exploit'
+        label: 'XML external entity'
+    # Agentic attack frameworks (ARTEX, HexStrike, CyberStrikeAI and the tools AI
+    # pentesting agents drive), converted from waf/signatures.yaml of
+    # github.com/ThreatDefence/agentic-attack-detections at commit 6bb1bad
+    # (MIT License, Copyright (c) 2026 ThreatDefence Pty Ltd and contributors).
+    # One rule per signature group (CrowdSec reads one rule per file). block and
+    # challenge tiers block, the log tier (AI agents people also use for real
+    # work) is only recorded. Reported addresses are left out.
+    openchoreo-agentic-block-framework-user-agents.yaml: |
+      name: openchoreo/agentic-block-framework-user-agents
+      description: Agentic framework user agents
+      rules:
+      - or:
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          transform:
+          - lowercase
+          match:
+            type: regex
+            value: (?:artex-readonly/|artex-pentest/|artex-audit/|artex-verify/|artex-spawn/|artex-enrich/|artex-worker/|artex-i21861-canary|artex-authorized-pentest|mozilla/5\.0 artex|mozilla/5\.0 \(artex\)|scopeweaver|spa-api-recon|antifox-enrich/|hexstrike-http-framework/|hexstrike-browseragent/|cyberstrikeai-webshell/)
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          match:
+            type: regex
+            value: (?:ArtExVerify/1\.0|ArtEx/1\.0)
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          match:
+            type: regex
+            value: ^(?:CyberStrikeAI/|artex-agent|artex-judge-)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Agentic framework user agents'
+    openchoreo-agentic-block-probe-markers.yaml: |
+      name: openchoreo/agentic-block-probe-markers
+      description: Framework probe markers and AI assistant file paths in the URL, and framework request headers
+      rules:
+      - or:
+        - zones:
+          - URI_FULL
+          transform:
+          - urldecode
+          - lowercase
+          match:
+            type: regex
+            value: (?:zzz-nonexistent-xyz123|zzz_nonexistent_abc\.txt|notexist-xyz|artex_write_probe|artx_persist_ok|artex_control_marker_zz9q|artex-probe-|code=aaaa&state=notvalidb64!!|hexstrikexsstest123|osprobe_)
+        - zones:
+          - URI
+          transform:
+          - urldecode
+          match:
+            type: regex
+            value: ^(?:/\.claude/\.credentials\.json|/\.config/claude/\.credentials\.json|/\.claude/settings\.json|/\.claude/settings\.local\.json|/\.claude/mcp\.json|/\.mcp\.json|/\.cursor/mcp\.json|/\.cursor/mcp_config\.json|/\.vscode/mcp\.json|/\.mcp/config\.json)
+        - zones:
+          - HEADERS_NAMES
+          transform:
+          - lowercase
+          match:
+            type: regex
+            value: ^(?:x-artx-key|x-artex-replay-nonce)$
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Framework probe markers and AI assistant file paths in the URL, and framework request headers'
+    openchoreo-agentic-block-jwt-alg-none.yaml: |
+      name: openchoreo/agentic-block-jwt-alg-none
+      description: Unsigned alg none JWT in the URL or Authorization header
+      rules:
+      - or:
+        - zones:
+          - URI_FULL
+          transform:
+          - urldecode
+          match:
+            type: regex
+            value: (?:eyJhbGciOiJub25lI|eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lI|eyJhbGciOiJOb25lI|eyJhbGciOiJOT05FI)
+        - zones:
+          - HEADERS
+          variables:
+          - Authorization
+          match:
+            type: regex
+            value: (?:eyJhbGciOiJub25lI|eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lI|eyJhbGciOiJOb25lI|eyJhbGciOiJOT05FI)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Unsigned alg none JWT in the URL or Authorization header'
+    openchoreo-agentic-block-webshell-probe-body.yaml: |
+      name: openchoreo/agentic-block-webshell-probe-body
+      description: CyberStrikeAI webshell OS probe in the request body
+      rules:
+      - zones:
+        - RAW_BODY
+        match:
+          type: regex
+          value: (?:OSPROBE_)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: CyberStrikeAI webshell OS probe in the request body'
+    openchoreo-agentic-challenge-scanner-user-agents.yaml: |
+      name: openchoreo/agentic-challenge-scanner-user-agents
+      description: Attack tool user agents seen with agentic frameworks (medium confidence)
+      rules:
+      - zones:
+        - HEADERS
+        variables:
+        - User-Agent
+        transform:
+        - lowercase
+        match:
+          type: regex
+          value: (?:fuzz faster u fool v2\.1\.0-dev|mozilla/5\.0 \(compatible exploit\)|reconprobe/1\.0|norma/0\.4|azure-toolkit/1\.0)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Attack tool user agents seen with agentic frameworks (medium confidence)'
+    openchoreo-agentic-log-ai-agent-readers.yaml: |
+      name: openchoreo/agentic-log-ai-agent-readers
+      description: AI agent page readers (also legitimate use)
+      rules:
+      - or:
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          match:
+            type: regex
+            value: (?:Claude-User \(claude-code/)
+        - zones:
+          - HEADERS
+          variables:
+          - User-Agent
+          match:
+            type: regex
+            value: ^(?:QwenCode/|KimiCLI/|opencode/|agent-zero/)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: AI agent page readers (also legitimate use)'
+    openchoreo-agentic-log-hermes-results-path.yaml: |
+      name: openchoreo/agentic-log-hermes-results-path
+      description: Hermes results folder requested
+      rules:
+      - zones:
+        - URI_FULL
+        transform:
+        - urldecode
+        match:
+          type: regex
+          value: (?:/hermes-results/)
+      labels:
+        type: scan
+        service: http
+        behavior: http:scan
+        label: 'Agentic attack framework: Hermes results folder requested'
+  scenarios:
+    # One agentic framework fingerprint from the block tier is enough for an
+    # alert, and a ban under the profiles above. Matched rules are searched by
+    # name: evt.Meta.rule_name only holds the first match (CRS's setup rule).
+    openchoreo-agentic-framework.yaml: |
+      type: trigger
+      format: 3.0
+      name: openchoreo/agentic-framework
+      description: "Request matched an agentic attack framework fingerprint"
+      filter: "evt.Meta.log_type == 'appsec-block' && any(evt.Appsec.MatchedRules, {#.name startsWith 'openchoreo/agentic-block-'})"
+      groupby: evt.Meta.source_ip
+      blackhole: 1m
+      labels:
+        service: http
+        confidence: 3
+        spoofable: 0
+        classification:
+          - attack.T1595
+        label: "Agentic attack framework fingerprint"
+        behavior: "http:scan"
+        remediation: true
+    # AI agent page readers: an alert per source and minute, no decision.
+    openchoreo-agentic-reader.yaml: |
+      type: trigger
+      format: 3.0
+      name: openchoreo/agentic-reader
+      description: "AI agent page reader seen"
+      filter: "any(evt.Appsec.MatchedRules, {#.name startsWith 'openchoreo/agentic-log-'})"
+      groupby: evt.Meta.source_ip
+      blackhole: 1m
+      labels:
+        service: http
+        confidence: 1
+        spoofable: 3
+        label: "AI agent page reader"
+        behavior: "http:scan"
+        remediation: false
+  # Set to true where the Prometheus Operator CRDs exist (OpenChoreo's metrics module):
+  # the WAF alerts in prometheusrule-waf.yaml read these metrics.
+  metrics:
+    podMonitor:
+      enabled: false
+  # CRS plugin with the OpenChoreo defaults (methods, content types, protobuf), and the
+  # alert context that adds the gateway's request ID to every WAF alert.
+  extraVolumes:
+    - name: crs-plugin-openchoreo
+      configMap:
+        name: crowdsec-crs-plugin-openchoreo
+    - name: appsec-context-openchoreo
+      configMap:
+        name: crowdsec-appsec-context-openchoreo
+  extraVolumeMounts:
+    - name: crs-plugin-openchoreo
+      mountPath: /var/lib/crowdsec/data/crs-plugins/openchoreo
+      readOnly: true
+    - name: appsec-context-openchoreo
+      mountPath: /etc/crowdsec/contexts/openchoreo-request-id.yaml
+      subPath: openchoreo-request-id.yaml
+      readOnly: true

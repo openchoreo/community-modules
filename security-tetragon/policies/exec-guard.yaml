@@ -1,0 +1,434 @@
+# Exec guard: shells, network tools and binaries run from writable paths.
+#
+# Applies to pods labeled tetragon.openchoreo.dev/exec-guard by the
+# tetragon-exec-guard trait. "audit" reports, "enforce" kills the process
+# before the new binary runs.
+#
+# Most remote code execution payloads start a shell or fetch a second stage.
+# This is usually where an exploit shows up first.
+#
+# Matched on the binary the kernel is about to run, after symlinks are
+# resolved, so a link named "app" that points at /bin/sh still matches.
+#
+# Code that never goes through exec() is matched too: files in writable
+# places or memfds mapped executable, and writes to /proc/<pid>/mem.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: openchoreo-exec-guard
+  labels:
+    app.kubernetes.io/name: security-tetragon
+    app.kubernetes.io/part-of: openchoreo
+spec:
+  podSelector:
+    matchExpressions:
+      - key: tetragon.openchoreo.dev/exec-guard
+        operator: In
+        values: [audit, enforce]
+  options:
+    # Set to "monitor" to stop every kill of this guard on the cluster at once.
+    - name: policy-mode
+      value: enforce
+  kprobes:
+    - call: security_bprm_check
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+          label: binary
+      selectors:
+        # Shells, tools that fetch, relay or scan, tunnel clients that
+        # agentic attack frameworks leave behind to pivot, and the dynamic
+        # loader run as a program, which starts a binary without exec() of it.
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /mksh
+                - /csh
+                - /tcsh
+                - /fish
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                # Expose and reverse tunnels.
+                - /frpc
+                - /frps
+                - /npc
+                - /nps
+                - /ngrok
+                - /cloudflared
+                - /chisel
+                - /rathole
+                - /bore
+                - /gost
+                - /wstunnel
+                - /tunnelto
+                - /zrok
+                - /pgrok
+                - /portr
+                - /piko
+                - /tmole
+                - /jprq
+                - /boringproxy
+                - /reverst
+                - /inlets
+                - /inlets-pro
+                - /loclx
+                - /playit
+                - /pktriot
+                - /devtunnel
+                - /loophole
+                - /localtonet
+                - /remoteit
+                - /openport
+                - /wiretap
+                - /gs-netcat
+                - /gs-sftp
+                - /gs-mount
+                - /autossh
+                - /stunnel
+                # Overlay networks and VPN clients, userspace ones run without privileges.
+                - /netbird
+                - /nblink
+                - /tailscale
+                - /tailscaled
+                - /nebula
+                - /zerotier-one
+                - /zerotier-cli
+                - /netclient
+                - /innernet
+                - /tincd
+                - /ziti
+                - /ziti-edge-tunnel
+                - /edgevpn
+                - /yggdrasil
+                - /teleport
+                - /openvpn
+                - /wireguard-go
+                - /boringtun
+                # Tor, DNS and ICMP tunnels.
+                - /tor
+                - /onionpipe
+                - /iodine
+                - /dnscat
+                - /dns2tcpc
+                - /ptunnel
+                - /ptunnel-ng
+                # Cryptocurrency miners.
+                - /xmrig
+                - /xmr-stak
+                - /xmr-stak-rx
+                - /cpuminer
+                - /minerd
+                - /ccminer
+                - /t-rex
+                - /lolMiner
+                - /nbminer
+                - /PhoenixMiner
+                - /teamredminer
+                - /SRBMiner-MULTI
+                - /nanominer
+                - /ethminer
+                - /bfgminer
+                - /cgminer
+                - /kawpowminer
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /mksh
+                - /csh
+                - /tcsh
+                - /fish
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                # Expose and reverse tunnels.
+                - /frpc
+                - /frps
+                - /npc
+                - /nps
+                - /ngrok
+                - /cloudflared
+                - /chisel
+                - /rathole
+                - /bore
+                - /gost
+                - /wstunnel
+                - /tunnelto
+                - /zrok
+                - /pgrok
+                - /portr
+                - /piko
+                - /tmole
+                - /jprq
+                - /boringproxy
+                - /reverst
+                - /inlets
+                - /inlets-pro
+                - /loclx
+                - /playit
+                - /pktriot
+                - /devtunnel
+                - /loophole
+                - /localtonet
+                - /remoteit
+                - /openport
+                - /wiretap
+                - /gs-netcat
+                - /gs-sftp
+                - /gs-mount
+                - /autossh
+                - /stunnel
+                # Overlay networks and VPN clients, userspace ones run without privileges.
+                - /netbird
+                - /nblink
+                - /tailscale
+                - /tailscaled
+                - /nebula
+                - /zerotier-one
+                - /zerotier-cli
+                - /netclient
+                - /innernet
+                - /tincd
+                - /ziti
+                - /ziti-edge-tunnel
+                - /edgevpn
+                - /yggdrasil
+                - /teleport
+                - /openvpn
+                - /wireguard-go
+                - /boringtun
+                # Tor, DNS and ICMP tunnels.
+                - /tor
+                - /onionpipe
+                - /iodine
+                - /dnscat
+                - /dns2tcpc
+                - /ptunnel
+                - /ptunnel-ng
+                # Cryptocurrency miners.
+                - /xmrig
+                - /xmr-stak
+                - /xmr-stak-rx
+                - /cpuminer
+                - /minerd
+                - /ccminer
+                - /t-rex
+                - /lolMiner
+                - /nbminer
+                - /PhoenixMiner
+                - /teamredminer
+                - /SRBMiner-MULTI
+                - /nanominer
+                - /ethminer
+                - /bfgminer
+                - /cgminer
+                - /kawpowminer
+        # Binaries dropped into writable places, and fileless ones run from a
+        # memfd.
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          # Old runc versions start every container and exec from a memfd
+          # named runc_cloned. They do it from the host mount namespace, so
+          # that case is left out.
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          # Old runc versions start every container and exec from a memfd
+          # named runc_cloned. They do it from the host mount namespace, so
+          # that case is left out.
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+
+    # Code loaded into memory without exec(): a file in a writable place or a
+    # memfd mapped executable, as reflective loaders and in-memory droppers do.
+    # A memfd has no path here, so it is matched by its filesystem (tmpfs or
+    # hugetlbfs magic). .NET maps its JIT code from a memfd named doublemapper
+    # thousands of times, so that name is left out.
+    - call: security_mmap_file
+      syscall: false
+      args:
+        - {index: 0, type: file, label: file}
+        - {index: 1, type: uint64, label: prot}
+        - {index: 0, type: uint64, resolve: f_inode.i_sb.s_magic, label: fsmagic}
+        - {index: 0, type: string, resolve: f_path.dentry.d_name.name, label: name}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/tmp/, /var/tmp/, /dev/shm/]}
+            - {index: 1, args: [1], operator: Mask, values: ["4"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/tmp/, /var/tmp/, /dev/shm/]}
+            - {index: 1, args: [1], operator: Mask, values: ["4"]}
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 1, args: [1], operator: Mask, values: ["4"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 1, args: [1], operator: Mask, values: ["4"]}
+
+    # The same, mapped writable first and made executable later. Anonymous
+    # memory (JIT runtimes) has no file and never matches.
+    - call: security_file_mprotect
+      syscall: false
+      args:
+        - {index: 0, type: file, resolve: vm_file, label: file}
+        - {index: 2, type: uint64, label: prot}
+        - {index: 0, type: uint64, resolve: vm_file.f_inode.i_sb.s_magic, label: fsmagic}
+        - {index: 0, type: string, resolve: vm_file.f_path.dentry.d_name.name, label: name}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/tmp/, /var/tmp/, /dev/shm/]}
+            - {index: 2, args: [1], operator: Mask, values: ["4"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/tmp/, /var/tmp/, /dev/shm/]}
+            - {index: 2, args: [1], operator: Mask, values: ["4"]}
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 2, args: [1], operator: Mask, values: ["4"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 2, args: [1], operator: Mask, values: ["4"]}
+
+    # A process opening its own or another's memory for writing, to patch code
+    # in place. Reads are left out. Mask 2 is FMODE_WRITE.
+    - call: security_file_open
+      syscall: false
+      args:
+        - {index: 0, type: file, label: file}
+        - {index: 0, type: int, resolve: f_mode, label: mode}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/proc/]}
+            - {index: 0, args: [0], operator: Postfix, values: [/mem]}
+            - {index: 0, args: [1], operator: Mask, values: ["2"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, args: [0], operator: Prefix, values: [/proc/]}
+            - {index: 0, args: [0], operator: Postfix, values: [/mem]}
+            - {index: 0, args: [1], operator: Mask, values: ["2"]}

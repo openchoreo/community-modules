@@ -1,0 +1,58 @@
+# A service with all six Tetragon guards. They audit in every environment
+# except production, where the ReleaseBinding switches them to enforce.
+# The ComponentType must list the six traits in allowedTraits.
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: orders
+  namespace: default
+spec:
+  owner:
+    projectName: default
+  autoDeploy: true
+  componentType:
+    kind: ClusterComponentType
+    name: deployment/service
+  traits:
+    - kind: ClusterTrait
+      name: tetragon-escape-guard
+      instanceName: escape
+    - kind: ClusterTrait
+      name: tetragon-exec-guard
+      instanceName: exec
+    - kind: ClusterTrait
+      name: tetragon-secrets-guard
+      instanceName: secrets
+    - kind: ClusterTrait
+      name: tetragon-egress-guard
+      instanceName: egress
+    - kind: ClusterTrait
+      name: tetragon-kernel-guard
+      instanceName: kernel
+    - kind: ClusterTrait
+      name: tetragon-tamper-guard
+      instanceName: tamper
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  name: orders-production
+  namespace: default
+spec:
+  owner:
+    projectName: default
+    componentName: orders
+  environment: production
+  traitEnvironmentConfigs:
+    escape:
+      mode: enforce
+    exec:
+      mode: enforce
+    secrets:
+      mode: enforce
+    egress:
+      mode: enforce
+    kernel:
+      mode: enforce
+    tamper:
+      mode: enforce

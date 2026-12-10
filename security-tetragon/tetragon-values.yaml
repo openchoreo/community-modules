@@ -1,0 +1,40 @@
+# Values for the cilium/tetragon chart on an OpenChoreo data plane.
+#
+# Install into its own namespace, not kube-system: the OpenChoreo logs modules
+# skip kube-system when they collect container logs.
+tetragon:
+  # Export only what the guard policies report. The -next names are the
+  # temporary copies used while a guard is updated (see the README).
+  # Exec and exit events of every process stay inside the agent, which still
+  # needs them to build process ancestry. Events of a kubectl exec carry no pod
+  # yet, so the filter is on policy names and not on pod labels.
+  exportAllowList: |-
+    {"event_set":["PROCESS_KPROBE"],"policy_names":["openchoreo-escape-guard","openchoreo-escape-guard-next","openchoreo-exec-guard","openchoreo-exec-guard-next","openchoreo-secrets-guard","openchoreo-secrets-guard-next","openchoreo-egress-guard","openchoreo-egress-guard-next","openchoreo-kernel-guard","openchoreo-kernel-guard-next","openchoreo-tamper-guard","openchoreo-tamper-guard-next"]}
+  exportDenyList: |-
+    {"health_check":true}
+  # Events per minute per node. A loop in a compromised pod must not flood the
+  # logs pipeline. Dropped events show up in
+  # tetragon_export_ratelimit_events_dropped_total.
+  exportRateLimit: 6000
+  # Report the parent chain on policy events, so a block shows which process
+  # spawned the offender (for example java -> sh -> curl).
+  processAncestors:
+    enabled: "base,kprobe"
+  # Capabilities and namespaces of the process on each event.
+  enableProcessCred: true
+  enableProcessNs: true
+  # Mask common secret flags in process arguments before export.
+  redactionFilters: |-
+    {"redact": ["(?:--|-)(?:password|passwd|token|secret|api-key|apikey)(?:\\s+|=)(\\S+)"]}
+    {"redact": ["(?i)authorization:\\s*(?:bearer|basic)\\s+(\\S+)"]}
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      # Turn on with the Prometheus Operator, then apply prometheusrule-tetragon.yaml.
+      enabled: false
+tetragonOperator:
+  enabled: true
+export:
+  # Print exported events on the export-stdout container, where the logs
+  # module collects them like any other container log.
+  mode: stdout

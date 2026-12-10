@@ -1,0 +1,81 @@
+# Tetragon exec guard trait for OpenChoreo
+#
+# Reports, or stops, shells, network tools (curl, wget, nc and similar) and
+# binaries from /tmp, /var/tmp, /dev/shm or a memfd started in the
+# component's pods. Pods whose entrypoint script or exec probes run a shell
+# need audit, or an entrypoint that starts the application directly.
+#
+# The trait adds the label tetragon.openchoreo.dev/exec-guard to the
+# component's pods, set to the environment's mode. The openchoreo-exec-guard
+# TracingPolicy from this module selects pods by that label. One shared policy
+# serves every component, so the kernel cost does not grow with the number of
+# components.
+#
+# Modes, set per environment in the ReleaseBinding's traitEnvironmentConfigs:
+#   audit    report matches (default)
+#   enforce  report and kill the offending process
+#   off      no label, the guard does not apply
+#
+# Changing the mode changes the pod template, so the pods roll and each pod
+# runs under one mode from start to end.
+# A Job's pod template can't change: delete the Job to change its mode.
+#
+# Prerequisites:
+#   - The security-tetragon module installed in the data plane (see README.md)
+#   - Add "tetragon-exec-guard" to the ComponentType's allowedTraits, or embed
+#     it in the ComponentType to make it mandatory
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterTrait
+metadata:
+  name: tetragon-exec-guard
+  annotations:
+    openchoreo.dev/description: >-
+      Reports or stops shells, network tools and binaries from writable paths started in the component's pods.
+spec:
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [audit, enforce, "off"]
+          default: audit
+          description: audit reports, enforce also kills the process, off removes the guard.
+  patches:
+    - target:
+        group: apps
+        version: v1
+        kind: Deployment
+        where: '${environmentConfigs.mode != "off"}'
+      operations:
+        - op: add
+          path: /spec/template/metadata/labels/tetragon.openchoreo.dev~1exec-guard
+          value: ${environmentConfigs.mode}
+    - target:
+        group: apps
+        version: v1
+        kind: StatefulSet
+        where: '${environmentConfigs.mode != "off"}'
+      operations:
+        - op: add
+          path: /spec/template/metadata/labels/tetragon.openchoreo.dev~1exec-guard
+          value: ${environmentConfigs.mode}
+    - target:
+        group: batch
+        version: v1
+        kind: Job
+        where: '${environmentConfigs.mode != "off"}'
+      operations:
+        - op: add
+          path: /spec/template/metadata/labels/tetragon.openchoreo.dev~1exec-guard
+          value: ${environmentConfigs.mode}
+    - target:
+        group: batch
+        version: v1
+        kind: CronJob
+        where: '${environmentConfigs.mode != "off"}'
+      operations:
+        - op: add
+          path: /spec/jobTemplate/spec/template/metadata/labels/tetragon.openchoreo.dev~1exec-guard
+          value: ${environmentConfigs.mode}

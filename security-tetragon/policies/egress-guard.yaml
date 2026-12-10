@@ -1,0 +1,624 @@
+# Egress guard: network connections from shells, network tools and dropped
+# binaries.
+#
+# Applies to pods labeled tetragon.openchoreo.dev/egress-guard by the
+# tetragon-egress-guard trait. "audit" reports, "enforce" kills the process.
+#
+# Reverse shells, second stage downloads and exfiltration with curl or nc
+# connect from a process that is not the application. Loopback is left out.
+# The same binaries listening make a bind shell. Packet, raw and ICMP
+# datagram sockets are matched for any process.
+#
+# The address is the copy the kernel made for connect(), not the caller's
+# buffer. Flows and DNS names come from the network layer. This guard adds
+# which binary opened the connection.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: openchoreo-egress-guard
+  labels:
+    app.kubernetes.io/name: security-tetragon
+    app.kubernetes.io/part-of: openchoreo
+spec:
+  podSelector:
+    matchExpressions:
+      - key: tetragon.openchoreo.dev/egress-guard
+        operator: In
+        values: [audit, enforce]
+  options:
+    # Set to "monitor" to stop every kill of this guard on the cluster at once.
+    - name: policy-mode
+      value: enforce
+  kprobes:
+    - call: security_socket_connect
+      syscall: false
+      args:
+        - index: 1
+          type: sockaddr
+          label: address
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchBinaries:
+            - operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                # Expose and reverse tunnels.
+                - /frpc
+                - /frps
+                - /npc
+                - /nps
+                - /ngrok
+                - /cloudflared
+                - /chisel
+                - /rathole
+                - /bore
+                - /gost
+                - /wstunnel
+                - /tunnelto
+                - /zrok
+                - /pgrok
+                - /portr
+                - /piko
+                - /tmole
+                - /jprq
+                - /boringproxy
+                - /reverst
+                - /inlets
+                - /inlets-pro
+                - /loclx
+                - /playit
+                - /pktriot
+                - /devtunnel
+                - /loophole
+                - /localtonet
+                - /remoteit
+                - /openport
+                - /wiretap
+                - /gs-netcat
+                - /gs-sftp
+                - /gs-mount
+                - /autossh
+                - /stunnel
+                # Overlay networks and VPN clients, userspace ones run without privileges.
+                - /netbird
+                - /nblink
+                - /tailscale
+                - /tailscaled
+                - /nebula
+                - /zerotier-one
+                - /zerotier-cli
+                - /netclient
+                - /innernet
+                - /tincd
+                - /ziti
+                - /ziti-edge-tunnel
+                - /edgevpn
+                - /yggdrasil
+                - /teleport
+                - /openvpn
+                - /wireguard-go
+                - /boringtun
+                # Tor, DNS and ICMP tunnels.
+                - /tor
+                - /onionpipe
+                - /iodine
+                - /dnscat
+                - /dns2tcpc
+                - /ptunnel
+                - /ptunnel-ng
+                # Cryptocurrency miners.
+                - /xmrig
+                - /xmr-stak
+                - /xmr-stak-rx
+                - /cpuminer
+                - /minerd
+                - /ccminer
+                - /t-rex
+                - /lolMiner
+                - /nbminer
+                - /PhoenixMiner
+                - /teamredminer
+                - /SRBMiner-MULTI
+                - /nanominer
+                - /ethminer
+                - /bfgminer
+                - /cgminer
+                - /kawpowminer
+          matchArgs:
+            - index: 1
+              operator: NotSAddr
+              values: ["127.0.0.0/8", "::1/128", "::ffff:127.0.0.0/104"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit
+          matchBinaries:
+            - operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                # Expose and reverse tunnels.
+                - /frpc
+                - /frps
+                - /npc
+                - /nps
+                - /ngrok
+                - /cloudflared
+                - /chisel
+                - /rathole
+                - /bore
+                - /gost
+                - /wstunnel
+                - /tunnelto
+                - /zrok
+                - /pgrok
+                - /portr
+                - /piko
+                - /tmole
+                - /jprq
+                - /boringproxy
+                - /reverst
+                - /inlets
+                - /inlets-pro
+                - /loclx
+                - /playit
+                - /pktriot
+                - /devtunnel
+                - /loophole
+                - /localtonet
+                - /remoteit
+                - /openport
+                - /wiretap
+                - /gs-netcat
+                - /gs-sftp
+                - /gs-mount
+                - /autossh
+                - /stunnel
+                # Overlay networks and VPN clients, userspace ones run without privileges.
+                - /netbird
+                - /nblink
+                - /tailscale
+                - /tailscaled
+                - /nebula
+                - /zerotier-one
+                - /zerotier-cli
+                - /netclient
+                - /innernet
+                - /tincd
+                - /ziti
+                - /ziti-edge-tunnel
+                - /edgevpn
+                - /yggdrasil
+                - /teleport
+                - /openvpn
+                - /wireguard-go
+                - /boringtun
+                # Tor, DNS and ICMP tunnels.
+                - /tor
+                - /onionpipe
+                - /iodine
+                - /dnscat
+                - /dns2tcpc
+                - /ptunnel
+                - /ptunnel-ng
+                # Cryptocurrency miners.
+                - /xmrig
+                - /xmr-stak
+                - /xmr-stak-rx
+                - /cpuminer
+                - /minerd
+                - /ccminer
+                - /t-rex
+                - /lolMiner
+                - /nbminer
+                - /PhoenixMiner
+                - /teamredminer
+                - /SRBMiner-MULTI
+                - /nanominer
+                - /ethminer
+                - /bfgminer
+                - /cgminer
+                - /kawpowminer
+          matchArgs:
+            - index: 1
+              operator: NotSAddr
+              values: ["127.0.0.0/8", "::1/128", "::ffff:127.0.0.0/104"]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchBinaries:
+            - operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+          matchArgs:
+            - index: 1
+              operator: NotSAddr
+              values: ["127.0.0.0/8", "::1/128", "::ffff:127.0.0.0/104"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit
+          matchBinaries:
+            - operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+          matchArgs:
+            - index: 1
+              operator: NotSAddr
+              values: ["127.0.0.0/8", "::1/128", "::ffff:127.0.0.0/104"]
+    # Listening sockets opened by the same binaries: bind shells.
+    - call: security_socket_listen
+      syscall: false
+      args:
+        - {index: 0, type: socket, label: socket}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchBinaries:
+            - operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                # Expose and reverse tunnels.
+                - /frpc
+                - /frps
+                - /npc
+                - /nps
+                - /ngrok
+                - /cloudflared
+                - /chisel
+                - /rathole
+                - /bore
+                - /gost
+                - /wstunnel
+                - /tunnelto
+                - /zrok
+                - /pgrok
+                - /portr
+                - /piko
+                - /tmole
+                - /jprq
+                - /boringproxy
+                - /reverst
+                - /inlets
+                - /inlets-pro
+                - /loclx
+                - /playit
+                - /pktriot
+                - /devtunnel
+                - /loophole
+                - /localtonet
+                - /remoteit
+                - /openport
+                - /wiretap
+                - /gs-netcat
+                - /gs-sftp
+                - /gs-mount
+                - /autossh
+                - /stunnel
+                # Overlay networks and VPN clients, userspace ones run without privileges.
+                - /netbird
+                - /nblink
+                - /tailscale
+                - /tailscaled
+                - /nebula
+                - /zerotier-one
+                - /zerotier-cli
+                - /netclient
+                - /innernet
+                - /tincd
+                - /ziti
+                - /ziti-edge-tunnel
+                - /edgevpn
+                - /yggdrasil
+                - /teleport
+                - /openvpn
+                - /wireguard-go
+                - /boringtun
+                # Tor, DNS and ICMP tunnels.
+                - /tor
+                - /onionpipe
+                - /iodine
+                - /dnscat
+                - /dns2tcpc
+                - /ptunnel
+                - /ptunnel-ng
+                # Cryptocurrency miners.
+                - /xmrig
+                - /xmr-stak
+                - /xmr-stak-rx
+                - /cpuminer
+                - /minerd
+                - /ccminer
+                - /t-rex
+                - /lolMiner
+                - /nbminer
+                - /PhoenixMiner
+                - /teamredminer
+                - /SRBMiner-MULTI
+                - /nanominer
+                - /ethminer
+                - /bfgminer
+                - /cgminer
+                - /kawpowminer
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit
+          matchBinaries:
+            - operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /ksh
+                - /busybox
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /netcat
+                - /socat
+                - /telnet
+                - /nmap
+                - /ssh
+                - /scp
+                - /sftp
+                - /tftp
+                - /ld-linux-x86-64.so.2
+                - /ld-linux-aarch64.so.1
+                - /ld-linux.so.2
+                - /ld-musl-x86_64.so.1
+                - /ld-musl-aarch64.so.1
+                # Expose and reverse tunnels.
+                - /frpc
+                - /frps
+                - /npc
+                - /nps
+                - /ngrok
+                - /cloudflared
+                - /chisel
+                - /rathole
+                - /bore
+                - /gost
+                - /wstunnel
+                - /tunnelto
+                - /zrok
+                - /pgrok
+                - /portr
+                - /piko
+                - /tmole
+                - /jprq
+                - /boringproxy
+                - /reverst
+                - /inlets
+                - /inlets-pro
+                - /loclx
+                - /playit
+                - /pktriot
+                - /devtunnel
+                - /loophole
+                - /localtonet
+                - /remoteit
+                - /openport
+                - /wiretap
+                - /gs-netcat
+                - /gs-sftp
+                - /gs-mount
+                - /autossh
+                - /stunnel
+                # Overlay networks and VPN clients, userspace ones run without privileges.
+                - /netbird
+                - /nblink
+                - /tailscale
+                - /tailscaled
+                - /nebula
+                - /zerotier-one
+                - /zerotier-cli
+                - /netclient
+                - /innernet
+                - /tincd
+                - /ziti
+                - /ziti-edge-tunnel
+                - /edgevpn
+                - /yggdrasil
+                - /teleport
+                - /openvpn
+                - /wireguard-go
+                - /boringtun
+                # Tor, DNS and ICMP tunnels.
+                - /tor
+                - /onionpipe
+                - /iodine
+                - /dnscat
+                - /dns2tcpc
+                - /ptunnel
+                - /ptunnel-ng
+                # Cryptocurrency miners.
+                - /xmrig
+                - /xmr-stak
+                - /xmr-stak-rx
+                - /cpuminer
+                - /minerd
+                - /ccminer
+                - /t-rex
+                - /lolMiner
+                - /nbminer
+                - /PhoenixMiner
+                - /teamredminer
+                - /SRBMiner-MULTI
+                - /nanominer
+                - /ethminer
+                - /bfgminer
+                - /cgminer
+                - /kawpowminer
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchBinaries:
+            - operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit
+          matchBinaries:
+            - operator: Prefix
+              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+    # Packet sockets (sniffing, spoofing) and raw sockets (ICMP tunnels), by any
+    # process. Kernel sockets are left out. ping with ICMP datagram sockets is not
+    # matched, ping with a raw socket is.
+    - call: security_socket_create
+      syscall: false
+      args:
+        - {index: 0, type: int, label: family}
+        - {index: 1, type: int, label: type}
+        - {index: 3, type: int, label: kern}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: ["17"]
+            - index: 3
+              operator: Equal
+              values: ["0"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: ["17"]
+            - index: 3
+              operator: Equal
+              values: ["0"]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchArgs:
+            - index: 1
+              operator: Equal
+              values: ["3"]
+            - index: 3
+              operator: Equal
+              values: ["0"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit
+          matchArgs:
+            - index: 1
+              operator: Equal
+              values: ["3"]
+            - index: 3
+              operator: Equal
+              values: ["0"]
+
+    # ICMP datagram sockets: any pod can open them (ping_group_range covers
+    # every group), and echo payloads make a tunnel past TCP and UDP rules.
+    # Called for IPv4 and IPv6 alike.
+    - call: ping_init_sock
+      syscall: false
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/egress-guard: audit

@@ -1,0 +1,146 @@
+# Kernel guard: kernel interfaces that exploits rely on and applications rarely use.
+#
+# Applies to pods labeled tetragon.openchoreo.dev/kernel-guard by the
+# tetragon-kernel-guard trait. "audit" reports, "enforce" kills the process.
+#
+# Most kernel exploits that end in a container escape start from one of these:
+# io_uring, userfaultfd to win a race, keyrings or perf events for heap
+# grooming. Some databases and network runtimes use io_uring on purpose and
+# profilers use perf events: keep the guard in audit for those components, or off.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: openchoreo-kernel-guard
+  labels:
+    app.kubernetes.io/name: security-tetragon
+    app.kubernetes.io/part-of: openchoreo
+spec:
+  podSelector:
+    matchExpressions:
+      - key: tetragon.openchoreo.dev/kernel-guard
+        operator: In
+        values: [audit, enforce]
+  options:
+    # Set to "monitor" to stop every kill of this guard on the cluster at once.
+    - name: policy-mode
+      value: enforce
+  kprobes:
+    # io_uring instances.
+    - call: sys_io_uring_setup
+      syscall: true
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: audit
+    # userfaultfd through the syscall.
+    - call: sys_userfaultfd
+      syscall: true
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: audit
+    # Kernel keyrings. runc joins a new session keyring
+    # (KEYCTL_JOIN_SESSION_KEYRING) for every kubectl exec and exec probe, so
+    # that operation is left out.
+    - call: sys_keyctl
+      syscall: true
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: NotEqual
+              values: ["1"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: audit
+          matchArgs:
+            - index: 0
+              operator: NotEqual
+              values: ["1"]
+    - call: sys_add_key
+      syscall: true
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: audit
+    - call: sys_request_key
+      syscall: true
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: audit
+    # Perf events.
+    - call: sys_perf_event_open
+      syscall: true
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: enforce
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: audit
+    # userfaultfd through its device.
+    - call: security_file_open
+      syscall: false
+      args:
+        - {index: 0, type: file, label: file}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: [/dev/userfaultfd]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/kernel-guard: audit
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: [/dev/userfaultfd]

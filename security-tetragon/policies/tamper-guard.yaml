@@ -1,0 +1,93 @@
+# Tamper guard: writes to files that give persistence or control logins.
+#
+# Applies to pods labeled tetragon.openchoreo.dev/tamper-guard by the
+# tetragon-tamper-guard trait. "audit" reports, "enforce" kills the process.
+#
+# Matches opens for writing, by any process: /etc/ld.so.preload (a library
+# loaded into every process), accounts and sudo, PAM, cron, root's SSH keys
+# and shell profiles. Images that add the running user to /etc/passwd at start
+# (the arbitrary UID pattern) are matched too: keep those in audit.
+#
+# The path is the one the kernel resolved for the open, and the mode is the
+# file's open mode, so a write through a symlink or an O_RDWR open matches.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: openchoreo-tamper-guard
+  labels:
+    app.kubernetes.io/name: security-tetragon
+    app.kubernetes.io/part-of: openchoreo
+spec:
+  podSelector:
+    matchExpressions:
+      - key: tetragon.openchoreo.dev/tamper-guard
+        operator: In
+        values: [audit, enforce]
+  options:
+    # Set to "monitor" to stop every kill of this guard on the cluster at once.
+    - name: policy-mode
+      value: enforce
+  kprobes:
+    # The file and its open mode. Mask 2 is FMODE_WRITE.
+    - call: security_file_open
+      syscall: false
+      args:
+        - {index: 0, type: file, label: file}
+        - {index: 0, type: int, resolve: f_mode, label: mode}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 0
+              args: [0]
+              operator: Prefix
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/shadow, /etc/group, /etc/gshadow, /etc/sudoers, /etc/pam.d/]
+            - index: 0
+              args: [1]
+              operator: Mask
+              values: ["2"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 0
+              args: [0]
+              operator: Prefix
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/shadow, /etc/group, /etc/gshadow, /etc/sudoers, /etc/pam.d/]
+            - index: 0
+              args: [1]
+              operator: Mask
+              values: ["2"]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 0
+              args: [0]
+              operator: Prefix
+              values: [/etc/cron, /var/spool/cron/, /etc/security/, /root/.ssh/, /root/.bashrc, /root/.profile, /etc/profile, /etc/bash.bashrc]
+            - index: 0
+              args: [1]
+              operator: Mask
+              values: ["2"]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 0
+              args: [0]
+              operator: Prefix
+              values: [/etc/cron, /var/spool/cron/, /etc/security/, /root/.ssh/, /root/.bashrc, /root/.profile, /etc/profile, /etc/bash.bashrc]
+            - index: 0
+              args: [1]
+              operator: Mask
+              values: ["2"]

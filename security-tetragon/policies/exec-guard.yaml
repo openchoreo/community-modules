@@ -278,40 +278,26 @@ spec:
                 - /bfgminer
                 - /cgminer
                 - /kawpowminer
-        # Binaries dropped into writable places, and fileless ones run from a
-        # memfd.
+        # Binaries dropped into writable places. A memfd has no path here: a
+        # binary run from one is matched below, when the kernel maps it.
         - matchWorkloads:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/exec-guard: enforce
-          # Old runc versions start every container and exec from a memfd
-          # named runc_cloned. They do it from the host mount namespace, so
-          # that case is left out.
-          matchNamespaces:
-            - namespace: Mnt
-              operator: NotIn
-              values: [host_ns]
           matchArgs:
             - index: 0
               operator: Prefix
-              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+              values: [/tmp/, /var/tmp/, /dev/shm/]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/exec-guard: audit
-          # Old runc versions start every container and exec from a memfd
-          # named runc_cloned. They do it from the host mount namespace, so
-          # that case is left out.
-          matchNamespaces:
-            - namespace: Mnt
-              operator: NotIn
-              values: [host_ns]
           matchArgs:
             - index: 0
               operator: Prefix
-              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+              values: [/tmp/, /var/tmp/, /dev/shm/]
 
     # Code loaded into memory without exec(): a file in a writable place or a
     # memfd mapped executable, as reflective loaders and in-memory droppers do.
@@ -348,6 +334,13 @@ spec:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/exec-guard: enforce
+          # Old runc versions start every container and exec from a memfd
+          # named runc_cloned, from the host mount namespace, so that case is
+          # left out.
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
           matchArgs:
             - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
             - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
@@ -359,6 +352,10 @@ spec:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/exec-guard: audit
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
           matchArgs:
             - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
             - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
@@ -395,6 +392,10 @@ spec:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/exec-guard: enforce
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
           matchArgs:
             - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
             - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
@@ -406,6 +407,10 @@ spec:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/exec-guard: audit
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
           matchArgs:
             - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
             - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}

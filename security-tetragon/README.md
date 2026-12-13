@@ -39,7 +39,7 @@ Tetragon is a privileged DaemonSet that loads eBPF programs into each node's ker
 | --- | --- | --- | --- |
 | `tetragon-escape-guard` | `openchoreo-escape-guard` | new user namespaces, `setns`, mounts, ptrace attach, `bpf()`, module loads and autoloads, writes under `/proc/sys` and `/sys`, `su`, `sudo`, `pkexec` and `doas`, connections to container runtime, kubelet, CNI and node agent sockets, file capabilities set on a file | `create_user_ns`, `sys_setns`, `security_sb_mount`, `security_move_mount`, `security_ptrace_access_check`, `security_bpf`, `security_kernel_module_request`, `sys_init_module`, `sys_finit_module`, `proc_sys_write`, `kernfs_fop_write_iter`, `security_bprm_check`, `security_socket_connect`, `security_inode_setxattr` |
 | `tetragon-kernel-guard` | `openchoreo-kernel-guard` | io_uring, userfaultfd, keyrings and perf events, which kernel exploits start from and applications rarely use | `sys_io_uring_setup`, `sys_userfaultfd`, `sys_keyctl`, `sys_add_key`, `sys_request_key`, `sys_perf_event_open`, `security_file_open` |
-| `tetragon-exec-guard` | `openchoreo-exec-guard` | shells, network tools (curl, wget, nc, socat and similar), tunnel and overlay clients (61 names, from frpc, chisel and cloudflared to userspace VPN clients, gsocket and DNS or ICMP tunnels), cryptocurrency miners, the dynamic loader run as a program, binaries run from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd, the same files mapped executable without exec (in-memory loaders), and writes to `/proc/<pid>/mem` | `security_bprm_check`, `security_mmap_file`, `security_file_mprotect`, `security_file_open` |
+| `tetragon-exec-guard` | `openchoreo-exec-guard` | shells, network tools (curl, wget, nc, socat and similar), tunnel and overlay clients (61 names, from frpc, chisel and cloudflared to userspace VPN clients, gsocket and DNS or ICMP tunnels), cryptocurrency miners, the dynamic loader run as a program, binaries run from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd, the same files mapped executable without exec (in-memory loaders), writes to `/proc/<pid>/mem` and, in [strict mode](#strict-mode), any program a process in the container starts | `security_bprm_check`, `security_mmap_file`, `security_file_mprotect`, `security_file_open` |
 | `tetragon-secrets-guard` | `openchoreo-secrets-guard` | `/var/run/secrets` (service account and workload identity tokens), `/etc/shadow`, cloud or SSH credentials under `/root` and any process's `/proc/<pid>/environ`, opened by shells, file tools (cat, cp, base64 and similar) or binaries from writable paths | `security_file_open` |
 | `tetragon-egress-guard` | `openchoreo-egress-guard` | connections to anything but loopback, and listening sockets (bind shells), from shells, network tools, tunnel clients, miners or binaries from writable paths. Packet, raw and ICMP datagram sockets from any process | `security_socket_connect`, `security_socket_listen`, `security_socket_create`, `ping_init_sock` |
 | `tetragon-tamper-guard` | `openchoreo-tamper-guard` | opens for writing, by any process, of `/etc/ld.so.preload`, accounts and sudo, PAM, cron, SSH authorized keys and shell profiles, and renames, hard links and symlinks that put a file there | `security_file_open`, `security_inode_rename`, `security_inode_link`, `security_inode_symlink` |
@@ -157,6 +157,25 @@ Run a guard in audit long enough to see the component's normal behavior before y
 
 A mode change edits the pod template, so the pods roll and each pod runs under one mode for its whole life. A Job's pod template can't change: delete the Job to change its mode. To turn off every kill of one guard on the whole cluster at once, for example during an incident, set its policy's `policy-mode` option to `monitor`, and the `-next` copy's too if an update is under way. Matches are still reported.
 
+### Strict mode
+
+The exec guard's lists match programs by name, which can never cover every renamed copy or every distribution's name for a tool. For a component that starts no other programs, which is most compiled services, set the trait's `strict` parameter instead:
+
+```yaml
+traits:
+  - kind: ClusterTrait
+    name: tetragon-exec-guard
+    instanceName: exec
+    parameters:
+      strict: true
+```
+
+In strict mode the guard also matches any program that a process in the container starts, whatever it is called. Only the container runtime may start one: the entrypoint, `kubectl exec` and exec probes. So the first program an attacker runs is matched, whether it is a shell, a renamed copy or a dropped binary. It follows the trait's mode, audit or enforce, per environment.
+
+The runtime is recognized by the OCI runtime binary that starts the process: `runc`, `crun`, `youki` or `sysbox-runc`. CRI-O, containerd, Docker and Podman all start containers through one of these. Add another one to the strict entries of `policies/exec-guard.yaml`. A runtime that is missing there shows up in audit as a match on every probe and `kubectl exec`.
+
+Strict mode kills, in enforce, entrypoint scripts that start the application, applications that start helper programs (Node.js `child_process`, Python's `forkserver` and `spawn`, CGI) and commands run from a `kubectl exec` shell. It applies to every container of the pod, so a sidecar that starts programs (a service mesh agent starting its proxy) needs a `containerSelector`, see [Injected sidecars](#injected-sidecars). Run it in audit first.
+
 ### Injected sidecars
 
 A guard applies to every container of a labeled pod. If an injected sidecar needs what a guard matches, for example a VPN client that runs privileged and loads kernel modules, leave it out by container name with a `containerSelector` in each policy:
@@ -257,7 +276,7 @@ One shared policy per guard is a deliberate choice. A policy per component would
 
 ## Limitations
 
-- The tool lists match on the binary's path suffix, so a renamed copy (`/app/x` copied from `/bin/sh`) is not matched by the tool lists. The exec guard still catches it when it runs from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd.
+- The tool lists match on the binary's path suffix, after symlinks are resolved. They catch common tools, not every name a distribution or an attacker gives them. Strict mode does not depend on names. A renamed copy (`/app/x` copied from `/bin/sh`) is not matched by the tool lists. The exec guard still catches it when it runs from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd.
 - Interpreters (python, node, perl, ruby, php) are not in the lists, since they are often the application itself. A `python -c` started from a shell is caught at the shell, but an interpreter reading its own environment or opening a connection is not.
 - Credentials under other users' home directories and secrets mounted at custom paths are not in the secrets guard's list. Add prefixes to `policies/secrets-guard.yaml`.
 - Tunnel clients are matched by name, from the projects in [awesome-tunneling](https://github.com/anderspitman/awesome-tunneling) plus DNS and ICMP tunnels. Names too generic to match on are left out (ligolo-ng's `agent` and `proxy`, n2n's `edge`, localtunnel's `lt`), as are tunnels that run as a script under an interpreter. A renamed copy outside the writable paths is not matched either.

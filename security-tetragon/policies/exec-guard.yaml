@@ -29,6 +29,11 @@ spec:
     # Set to "monitor" to stop every kill of this guard on the cluster at once.
     - name: policy-mode
       value: enforce
+    # security_bprm_check is hooked twice, for the lists and for strict mode.
+    # With kprobe_multi, Tetragon refuses a second hook on the same function
+    # and the whole guard fails to load.
+    - name: disable-kprobe-multi
+      value: "true"
   kprobes:
     - call: security_bprm_check
       syscall: false
@@ -304,6 +309,37 @@ spec:
             - index: 0
               operator: Prefix
               values: [/tmp/, /var/tmp/, /dev/shm/]
+
+    # Strict mode, for pods labeled tetragon.openchoreo.dev/exec-guard-strict
+    # (the trait's strict parameter): any exec started by a process in the
+    # container, whatever the binary is called. The container runtime starts
+    # the entrypoint, kubectl exec and exec probes, so execs by the OCI
+    # runtime are left out. CRI-O, containerd, Docker and Podman all start
+    # containers through one of these. Add yours if it is not listed: a
+    # missing one shows up in audit as a match on every probe and exec.
+    - call: security_bprm_check
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+          label: binary
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard-strict: enforce
+          matchBinaries:
+            - operator: NotPostfix
+              values: [/runc, /crun, /youki, /sysbox-runc]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard-strict: audit
+          matchBinaries:
+            - operator: NotPostfix
+              values: [/runc, /crun, /youki, /sysbox-runc]
 
     # Code loaded into memory without exec(): a file in a writable place or a
     # memfd mapped executable, as reflective loaders and in-memory droppers do.

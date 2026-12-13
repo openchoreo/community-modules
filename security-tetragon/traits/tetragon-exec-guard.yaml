@@ -14,6 +14,12 @@
 # serves every component, so the kernel cost does not grow with the number of
 # components.
 #
+# Strict mode, set per component with the strict parameter, also reports or
+# kills any program the component's processes start, whatever its name. Only
+# the container runtime may start processes: the entrypoint, kubectl exec and
+# exec probes. Use it for components that start no other programs (most
+# compiled services), after a period in audit.
+#
 # Modes, set per environment in the ReleaseBinding's traitEnvironmentConfigs:
 #   audit    report matches (default)
 #   enforce  report and kill the offending process
@@ -36,6 +42,16 @@ metadata:
     openchoreo.dev/description: >-
       Reports or stops shells, network tools, tunnel clients, miners and binaries from writable paths or memory started in the component's pods.
 spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      properties:
+        strict:
+          type: boolean
+          default: false
+          description: >-
+            Also report, or stop, every program the component starts, whatever
+            it is called. For components that start no other programs.
   environmentConfigs:
     openAPIV3Schema:
       type: object
@@ -81,4 +97,40 @@ spec:
       operations:
         - op: add
           path: /spec/jobTemplate/spec/template/metadata/labels/tetragon.openchoreo.dev~1exec-guard
+          value: ${environmentConfigs.mode}
+    - target:
+        group: apps
+        version: v1
+        kind: Deployment
+        where: '${environmentConfigs.mode != "off" && parameters.strict}'
+      operations:
+        - op: add
+          path: /spec/template/metadata/labels/tetragon.openchoreo.dev~1exec-guard-strict
+          value: ${environmentConfigs.mode}
+    - target:
+        group: apps
+        version: v1
+        kind: StatefulSet
+        where: '${environmentConfigs.mode != "off" && parameters.strict}'
+      operations:
+        - op: add
+          path: /spec/template/metadata/labels/tetragon.openchoreo.dev~1exec-guard-strict
+          value: ${environmentConfigs.mode}
+    - target:
+        group: batch
+        version: v1
+        kind: Job
+        where: '${environmentConfigs.mode != "off" && parameters.strict}'
+      operations:
+        - op: add
+          path: /spec/template/metadata/labels/tetragon.openchoreo.dev~1exec-guard-strict
+          value: ${environmentConfigs.mode}
+    - target:
+        group: batch
+        version: v1
+        kind: CronJob
+        where: '${environmentConfigs.mode != "off" && parameters.strict}'
+      operations:
+        - op: add
+          path: /spec/jobTemplate/spec/template/metadata/labels/tetragon.openchoreo.dev~1exec-guard-strict
           value: ${environmentConfigs.mode}

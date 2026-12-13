@@ -14,7 +14,7 @@ This module collects logs using [Fluent Bit](https://fluentbit.io) and stores th
 
 1. OpenSearch setup scripts in this helm chart need admin credentials to connect to OpenSearch and configure it. OpenChoreo uses the External Secrets Operator to manage secrets. Add your OpenSearch credentials (username and password) to a secret store and use an `ExternalSecret` resource to generate a Kubernetes secret from it.
    Refer to the [secret management guide](https://openchoreo.dev/docs/platform-engineer-guide/secret-management/) for more details.
-   The bundled OpenSearch also sets its admin password from this Secret, so the password must meet OpenSearch's password rules. It reads it only on first boot: changing the Secret later doesn't change the admin password.
+   The bundled OpenSearch also sets its admin password from this Secret on first boot, so the password must meet OpenSearch's password rules. Keep the Secret in place afterwards, since the OpenSearch pod won't start without it; changing it doesn't change the admin password.
 
 For example, the command below pulls values from the `ClusterSecretStore` created earlier in the [OpenChoreo installation guide](https://openchoreo.dev/docs).
 

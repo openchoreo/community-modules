@@ -220,7 +220,7 @@ openSearch:
   enabled: true
 
   # The first admin password comes from the Secret every client here signs in with.
-  # OpenSearch reads it only on its first boot.
+  # The pod needs the Secret on every start; changing it later doesn't change the password.
   extraEnvs:
     - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
       valueFrom:

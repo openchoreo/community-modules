@@ -41,6 +41,8 @@ spec:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/egress-guard: enforce
+          # Names are matched after symlinks are resolved. On Debian and Ubuntu nc
+          # resolves to nc.openbsd or nc.traditional, so those are listed too.
           matchBinaries:
             - operator: Postfix
               values:
@@ -54,6 +56,8 @@ spec:
                 - /curl
                 - /wget
                 - /nc
+                - /nc.openbsd
+                - /nc.traditional
                 - /ncat
                 - /netcat
                 - /socat
@@ -173,6 +177,8 @@ spec:
                 - /curl
                 - /wget
                 - /nc
+                - /nc.openbsd
+                - /nc.traditional
                 - /ncat
                 - /netcat
                 - /socat
@@ -322,6 +328,8 @@ spec:
                 - /curl
                 - /wget
                 - /nc
+                - /nc.openbsd
+                - /nc.traditional
                 - /ncat
                 - /netcat
                 - /socat
@@ -437,6 +445,8 @@ spec:
                 - /curl
                 - /wget
                 - /nc
+                - /nc.openbsd
+                - /nc.traditional
                 - /ncat
                 - /netcat
                 - /socat

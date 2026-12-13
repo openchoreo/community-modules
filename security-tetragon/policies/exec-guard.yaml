@@ -40,6 +40,8 @@ spec:
         # Shells, tools that fetch, relay or scan, tunnel clients that
         # agentic attack frameworks leave behind to pivot, and the dynamic
         # loader run as a program, which starts a binary without exec() of it.
+        # Names are matched after symlinks are resolved. On Debian and Ubuntu nc
+        # resolves to nc.openbsd or nc.traditional, so those are listed too.
         - matchWorkloads:
             podSelector:
               matchLabels:
@@ -62,6 +64,8 @@ spec:
                 - /curl
                 - /wget
                 - /nc
+                - /nc.openbsd
+                - /nc.traditional
                 - /ncat
                 - /netcat
                 - /socat
@@ -182,6 +186,8 @@ spec:
                 - /curl
                 - /wget
                 - /nc
+                - /nc.openbsd
+                - /nc.traditional
                 - /ncat
                 - /netcat
                 - /socat

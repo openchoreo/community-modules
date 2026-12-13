@@ -172,7 +172,7 @@ traits:
 
 In strict mode the guard also matches any program that a process in the container starts, whatever it is called. Only the container runtime may start one: the entrypoint, `kubectl exec` and exec probes. So the first program an attacker runs is matched, whether it is a shell, a renamed copy or a dropped binary. It follows the trait's mode, audit or enforce, per environment.
 
-The runtime is recognized by the OCI runtime binary that starts the process: `runc`, `crun`, `youki` or `sysbox-runc`. CRI-O, containerd, Docker and Podman all start containers through one of these. Add another one to the strict entries of `policies/exec-guard.yaml`. A runtime that is missing there shows up in audit as a match on every probe and `kubectl exec`.
+The runtime is recognized by the OCI runtime binary that starts the process: `runc`, `crun`, `youki` or `sysbox-runc`. CRI-O, containerd, Docker and Podman all start containers through one of these. Add another one to the strict entries of `policies/exec-guard.yaml`. A runtime that is missing there shows up in audit as a match on every probe and `kubectl exec`. Strict mode has been run with runc, crun and youki under containerd.
 
 Strict mode kills, in enforce, entrypoint scripts that start the application, applications that start helper programs (Node.js `child_process`, Python's `forkserver` and `spawn`, CGI) and commands run from a `kubectl exec` shell. It applies to every container of the pod, so a sidecar that starts programs (a service mesh agent starting its proxy) needs a `containerSelector`, see [Injected sidecars](#injected-sidecars). Run it in audit first.
 
@@ -284,6 +284,7 @@ One shared policy per guard is a deliberate choice. A policy per component would
 - Runtime sockets are matched on the path the caller passed to `connect()`, which the kernel has not resolved: a relative path, a symlink or a socket mounted at another path is not matched. Forbid hostPath mounts of these sockets at admission, with an admission policy or Pod Security `restricted`.
 - Setting a file capability is reported twice on overlayfs, once for the overlay file and once for the layer below.
 - `setns` into a cgroup namespace and `keyctl` joining a session keyring are not reported, since runc does both for every `kubectl exec` and exec probe.
+- With crun and the systemd cgroup driver, the container's processes run in a `container` cgroup below the container's own, and Tetragon reports their events without the pod name. The guards still apply.
 - Policies apply once Tetragon has mapped the container to its pod through the Kubernetes API, about a second after the container starts. What a container runs before that is not matched.
 - The secrets and egress guards do not match a binary run from a memfd: it has no path, and Tetragon never matches a binary without one. The exec guard matches a binary run from a memfd, so enforce it together with them.
 - Renames and links into the tamper guard's paths are matched on the path inside the file's own filesystem. A credential directory mounted as a volume (`/root/.ssh`) is covered for writes, but not for files moved or linked into it.

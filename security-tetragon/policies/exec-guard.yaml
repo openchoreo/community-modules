@@ -317,6 +317,10 @@ spec:
     # runtime are left out. CRI-O, containerd, Docker and Podman all start
     # containers through one of these. Add yours if it is not listed: a
     # missing one shows up in audit as a match on every probe and exec.
+    # Execs in the host's mount namespace are left out too: the runtime
+    # starts its helper there, already in the container's cgroup. Tetragon
+    # takes a process it has not seen exec for its nearest known ancestor,
+    # which is not always the runtime.
     #
     # Also a binary run from a memfd, whatever its name. It has no path here,
     # so it is matched by its filesystem and name, like the mapping below.
@@ -333,6 +337,10 @@ spec:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/exec-guard-strict: enforce
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
           matchBinaries:
             - operator: NotPostfix
               values: [/runc, /crun, /youki, /sysbox-runc]
@@ -342,6 +350,10 @@ spec:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/exec-guard-strict: audit
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: [host_ns]
           matchBinaries:
             - operator: NotPostfix
               values: [/runc, /crun, /youki, /sysbox-runc]

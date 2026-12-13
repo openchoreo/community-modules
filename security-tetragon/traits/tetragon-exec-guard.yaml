@@ -1,9 +1,12 @@
 # Tetragon exec guard trait for OpenChoreo
 #
-# Reports, or stops, shells, network tools (curl, wget, nc and similar) and
-# binaries from /tmp, /var/tmp, /dev/shm or a memfd started in the
-# component's pods. Pods whose entrypoint script or exec probes run a shell
-# need audit, or an entrypoint that starts the application directly.
+# Reports, or stops, shells, network tools (curl, wget, nc and similar),
+# tunnel and overlay clients, cryptocurrency miners, the dynamic loader run as
+# a program and binaries from /tmp, /var/tmp, /dev/shm or a memfd started in
+# the component's pods. Also the same files or a memfd mapped executable
+# without exec, and writes to /proc/<pid>/mem. Pods whose entrypoint script or
+# exec probes run a shell need audit, or an entrypoint that starts the
+# application directly.
 #
 # The trait adds the label tetragon.openchoreo.dev/exec-guard to the
 # component's pods, set to the environment's mode. The openchoreo-exec-guard
@@ -31,7 +34,7 @@ metadata:
   name: tetragon-exec-guard
   annotations:
     openchoreo.dev/description: >-
-      Reports or stops shells, network tools and binaries from writable paths started in the component's pods.
+      Reports or stops shells, network tools, tunnel clients, miners and binaries from writable paths or memory started in the component's pods.
 spec:
   environmentConfigs:
     openAPIV3Schema:

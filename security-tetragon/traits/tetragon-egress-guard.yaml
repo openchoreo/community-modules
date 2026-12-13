@@ -1,9 +1,11 @@
 # Tetragon egress guard trait for OpenChoreo
 #
-# Reports, or stops, network connections opened by shells, network tools and
-# binaries from writable paths in the component's pods: reverse shells, second
-# stage downloads and exfiltration with curl or nc. Loopback is left out. The
-# application's own connections are not matched.
+# Reports, or stops, network connections and listening sockets opened by
+# shells, network tools and binaries from writable paths in the component's
+# pods: reverse shells, bind shells, second stage downloads and exfiltration
+# with curl or nc. Loopback is left out. The application's own connections are
+# not matched, but packet, raw and ICMP datagram sockets are, by any process,
+# ping included.
 #
 # The trait adds the label tetragon.openchoreo.dev/egress-guard to the
 # component's pods, set to the environment's mode. The openchoreo-egress-guard
@@ -31,7 +33,7 @@ metadata:
   name: tetragon-egress-guard
   annotations:
     openchoreo.dev/description: >-
-      Reports or stops network connections opened by shells, network tools or dropped binaries in the component's pods.
+      Reports or stops connections and listening sockets opened by shells, network tools or dropped binaries, and packet, raw and ICMP sockets, in the component's pods.
 spec:
   environmentConfigs:
     openAPIV3Schema:

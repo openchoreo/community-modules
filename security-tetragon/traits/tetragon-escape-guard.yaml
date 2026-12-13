@@ -2,8 +2,9 @@
 #
 # Reports, or stops, container escape and privilege escalation attempts in the
 # component's pods: new user namespaces, setns, mounts, ptrace attach, bpf(),
-# kernel module loads, writes under /proc/sys and /sys, and su, sudo, pkexec
-# or doas.
+# kernel module loads, writes under /proc/sys and /sys, su, sudo, pkexec or
+# doas, connections to container runtime, kubelet, CNI and node agent sockets,
+# and file capabilities set on a file.
 #
 # The trait adds the label tetragon.openchoreo.dev/escape-guard to the
 # component's pods, set to the environment's mode. The openchoreo-escape-guard
@@ -31,7 +32,7 @@ metadata:
   name: tetragon-escape-guard
   annotations:
     openchoreo.dev/description: >-
-      Reports or stops container escape and privilege escalation attempts in the component's pods: new user namespaces, setns, mounts, ptrace, bpf, module loads, kernel tunable writes and su or sudo.
+      Reports or stops container escape and privilege escalation attempts in the component's pods: new user namespaces, setns, mounts, ptrace, bpf, module loads, kernel tunable writes, su or sudo, host sockets and file capabilities.
 spec:
   environmentConfigs:
     openAPIV3Schema:

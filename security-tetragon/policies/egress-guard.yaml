@@ -548,8 +548,8 @@ spec:
             - operator: Prefix
               values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
     # Packet sockets (sniffing, spoofing) and raw sockets (ICMP tunnels), by any
-    # process. Kernel sockets are left out. ping with ICMP datagram sockets is not
-    # matched, ping with a raw socket is.
+    # process. Kernel sockets are left out. ICMP datagram sockets are matched by
+    # ping_init_sock below.
     - call: security_socket_create
       syscall: false
       args:

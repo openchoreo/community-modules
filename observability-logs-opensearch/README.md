@@ -14,6 +14,7 @@ This module collects logs using [Fluent Bit](https://fluentbit.io) and stores th
 
 1. OpenSearch setup scripts in this helm chart need admin credentials to connect to OpenSearch and configure it. OpenChoreo uses the External Secrets Operator to manage secrets. Add your OpenSearch credentials (username and password) to a secret store and use an `ExternalSecret` resource to generate a Kubernetes secret from it.
    Refer to the [secret management guide](https://openchoreo.dev/docs/platform-engineer-guide/secret-management/) for more details.
+   The bundled OpenSearch also sets its admin password from this Secret, so the password must meet OpenSearch's password rules. It reads it only on first boot: changing the Secret later doesn't change the admin password.
 
 For example, the command below pulls values from the `ClusterSecretStore` created earlier in the [OpenChoreo installation guide](https://openchoreo.dev/docs).
 
@@ -451,7 +452,7 @@ If it keeps printing `Waiting for OpenSearch index template ...`, check, in orde
 
 - the `opensearch-setup-logs-<revision>` job on the observability plane completed;
 - `fluent-bit.openSearchHost`/`Port`/`VHost` are reachable from the node;
-- `fluent-bit.waitForIndexTemplate.credentialsSecretName` (default `opensearch-admin-credentials`) holds valid credentials;
+- `fluent-bit.waitForIndexTemplate.credentialsSecretName` (default `opensearch-admin-credentials`) holds valid credentials. A 401 from the setup job means OpenSearch first booted with another password (older chart versions always used `ThisIsTheOpenSearchPassword1`);
 - the host actually carries every name in `fluent-bit.waitForIndexTemplate.templateNames`. An OpenSearch provisioned outside this chart may have no `audit-logs` template, in which case drop that name from the list.
 
 If the templates are managed elsewhere and their ordering is guaranteed by something else, set `fluent-bit.waitForIndexTemplate.enabled=false` — but see [Waiting for the index templates](#waiting-for-the-index-templates) for what that gives up.

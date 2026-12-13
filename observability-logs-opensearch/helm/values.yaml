@@ -219,9 +219,14 @@ auditLogs:
 openSearch:
   enabled: true
 
+  # The first admin password comes from the Secret every client here signs in with.
+  # OpenSearch reads it only on its first boot.
   extraEnvs:
     - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
-      value: ThisIsTheOpenSearchPassword1
+      valueFrom:
+        secretKeyRef:
+          name: opensearch-admin-credentials
+          key: password
 
   nameOverride: "opensearch"
 

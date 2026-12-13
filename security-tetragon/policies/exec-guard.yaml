@@ -316,8 +316,10 @@ spec:
     # Code loaded into memory without exec(): a file in a writable place or a
     # memfd mapped executable, as reflective loaders and in-memory droppers do.
     # A memfd has no path here, so it is matched by its filesystem (tmpfs or
-    # hugetlbfs magic). .NET maps its JIT code from a memfd named doublemapper
-    # thousands of times, so that name is left out.
+    # hugetlbfs magic) and its name, which starts with "memfd:". The name keeps
+    # out files in a memory-backed emptyDir, which is tmpfs too. .NET maps its
+    # JIT code from a memfd named doublemapper thousands of times, so that name
+    # is left out.
     - call: security_mmap_file
       syscall: false
       args:
@@ -348,6 +350,7 @@ spec:
                 tetragon.openchoreo.dev/exec-guard: enforce
           matchArgs:
             - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
             - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
             - {index: 1, args: [1], operator: Mask, values: ["4"]}
           matchActions:
@@ -358,6 +361,7 @@ spec:
                 tetragon.openchoreo.dev/exec-guard: audit
           matchArgs:
             - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
             - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
             - {index: 1, args: [1], operator: Mask, values: ["4"]}
 
@@ -393,6 +397,7 @@ spec:
                 tetragon.openchoreo.dev/exec-guard: enforce
           matchArgs:
             - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
             - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
             - {index: 2, args: [1], operator: Mask, values: ["4"]}
           matchActions:
@@ -403,6 +408,7 @@ spec:
                 tetragon.openchoreo.dev/exec-guard: audit
           matchArgs:
             - {index: 0, args: [2], operator: Equal, values: ["16914836", "2508478710"]}
+            - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
             - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
             - {index: 2, args: [1], operator: Mask, values: ["4"]}
 

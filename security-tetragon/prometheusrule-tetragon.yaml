@@ -61,17 +61,32 @@ spec:
             description: >-
               Run kubectl exec -n tetragon {{ $labels.tetragon_pod }} -c tetragon -- tetra tracingpolicy list
               to see which policy and why. Pods on that node are not guarded.
+        # Each guard must be loaded on each agent that is up, as its own policy
+        # or as its -next copy during an update. A policy's kernel memory is
+        # the size of its loaded BPF maps, so it is 0 when the policy failed
+        # to load or is disabled, and the series is missing when the policy
+        # is not applied. Namespaced policies of the same name don't count.
         - alert: TetragonGuardsMissing
           expr: >-
-            sum by (node, tetragon_pod) (tetragon_tracingpolicy_loaded{state="enabled"}) < 6
+            (
+            label_replace(up{job="tetragon"} == 1, "guard", "escape", "", "")
+            or label_replace(up{job="tetragon"} == 1, "guard", "exec", "", "")
+            or label_replace(up{job="tetragon"} == 1, "guard", "secrets", "", "")
+            or label_replace(up{job="tetragon"} == 1, "guard", "egress", "", "")
+            or label_replace(up{job="tetragon"} == 1, "guard", "kernel", "", "")
+            or label_replace(up{job="tetragon"} == 1, "guard", "tamper", "", "")
+            )
+            unless on (instance, guard)
+            label_replace(tetragon_tracingpolicy_kernel_memory_bytes{policy_namespace="", policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"} > 0, "guard", "$1", "policy", "openchoreo-([a-z]+)-guard(-next)?")
           for: 10m
           labels:
             severity: warning
           annotations:
-            summary: "Fewer than the six guard policies are enabled on node {{ $labels.node }}"
+            summary: "The {{ $labels.guard }} guard is not loaded on node {{ $labels.node }}"
             description: >-
-              Apply the policies/ directory of the security-tetragon module, or
-              check tetra tracingpolicy list on that agent.
+              Pods on that node are not checked by openchoreo-{{ $labels.guard }}-guard.
+              Apply policies/{{ $labels.guard }}-guard.yaml of the security-tetragon
+              module, or check tetra tracingpolicy list on that agent.
         - alert: TetragonAgentDown
           expr: up{job="tetragon"} == 0
           for: 5m

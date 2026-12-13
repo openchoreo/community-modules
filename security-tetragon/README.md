@@ -215,7 +215,7 @@ The first process of a `kubectl exec` is reported as `runc` with no pod, because
 If you run the Prometheus Operator, set `tetragon.prometheus.serviceMonitor.enabled=true` and apply `prometheusrule-tetragon.yaml` with `-n <namespace>` where your rules are evaluated (the observability plane). You get an alert when:
 
 - a guard matches, with the namespace, pod and binary,
-- a policy fails to load on a node, or fewer than six guards are enabled there,
+- a policy fails to load on a node, or one of the six guards is not loaded there,
 - an agent is down or a node has none,
 - events are lost between the kernel and the agent, or dropped by the export rate limit.
 

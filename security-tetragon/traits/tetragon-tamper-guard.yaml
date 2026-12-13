@@ -1,7 +1,7 @@
 # Tetragon tamper guard trait for OpenChoreo
 #
 # Reports, or stops, writes to files that give persistence or control logins:
-# /etc/ld.so.preload, accounts and sudo, PAM, cron, root's SSH keys and shell
+# /etc/ld.so.preload, accounts and sudo, PAM, cron, SSH authorized keys, shell
 # profiles, and renames, hard links and symlinks that put a file there. Images
 # that add the running user to /etc/passwd at start keep it in audit.
 #

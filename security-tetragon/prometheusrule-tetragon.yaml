@@ -3,8 +3,9 @@
 # Prometheus agent that only forwards). Needs the Tetragon ServiceMonitor
 # (tetragon.prometheus.serviceMonitor.enabled in tetragon-values.yaml). It
 # labels agent series with node and tetragon_pod, and keeps pod and namespace
-# for the workload a guard matched. Remote-written metrics usually carry a cluster or plane label: add it to the
-# "by" clauses to tell data planes apart. No namespace is set: apply it with
+# for the workload a guard matched. Remote-written metrics usually carry a
+# cluster or plane label: add it to the "by" and "on" clauses to tell data
+# planes apart. No namespace is set: apply it with
 # kubectl apply -n <namespace>.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -18,14 +19,21 @@ spec:
         # tried to escape or connected from a tool. Tetragon's export-stdout log
         # has the full event, including whether the process was killed.
         # A new series starts at its first count, which increase() doesn't see.
-        # The second half catches series that appeared in the last 5 minutes.
-        # It looks back an hour, so a scrape gap shorter than that does not
-        # look like a new match.
+        # Tetragon also deletes a pod's series when the pod goes, so a pod
+        # recreated under the same name starts the same series again. The
+        # second half catches series that started in the last 10 minutes: they
+        # have fewer samples than their agent had successful scrapes. Both come
+        # from the same scrapes, so a failed scrape or a gap in the data lowers
+        # both counts alike and is not taken for a new match.
         - alert: TetragonGuardMatched
           expr: >-
             (sum by (node, namespace, pod, policy, binary) (increase(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}[5m])) > 0)
             or
-            sum by (node, namespace, pod, policy, binary) (tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"} unless max_over_time(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}[1h] offset 5m))
+            sum by (node, namespace, pod, policy, binary) (
+              tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}
+              and
+              (count_over_time(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}[10m]) < on (instance) group_left sum_over_time(up{job="tetragon"}[10m]))
+            )
           labels:
             severity: critical
           annotations:

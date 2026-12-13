@@ -2,8 +2,8 @@
 #
 # Reports, or stops, writes to files that give persistence or control logins:
 # /etc/ld.so.preload, accounts and sudo, PAM, cron, root's SSH keys and shell
-# profiles. Images that add the running user to /etc/passwd at start keep it
-# in audit.
+# profiles, and renames, hard links and symlinks that put a file there. Images
+# that add the running user to /etc/passwd at start keep it in audit.
 #
 # The trait adds the label tetragon.openchoreo.dev/tamper-guard to the
 # component's pods, set to the environment's mode. The openchoreo-tamper-guard

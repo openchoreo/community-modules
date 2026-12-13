@@ -8,8 +8,14 @@
 # and shell profiles. Images that add the running user to /etc/passwd at start
 # (the arbitrary UID pattern) are matched too: keep those in audit.
 #
+# Also matches renames, hard links and symlinks that put a file at one of
+# these paths without opening it for writing.
+#
 # The path is the one the kernel resolved for the open, and the mode is the
 # file's open mode, so a write through a symlink or an O_RDWR open matches.
+# For renames and links the path runs from the root of the file's own
+# filesystem, which in a container is its root. A path on a volume mounted
+# elsewhere (a volume at /root/.ssh) does not start with these names there.
 # Files are matched exactly and directories by prefix, so a path that only
 # starts with a file's name (/etc/profile-old) is not matched. The + and .tmp
 # names are the temporary copies that useradd, passwd and visudo write and
@@ -32,6 +38,11 @@ spec:
     # Set to "monitor" to stop every kill of this guard on the cluster at once.
     - name: policy-mode
       value: enforce
+    # Renames and links are hooked twice each, once per side. With
+    # kprobe_multi, Tetragon refuses a second hook on the same function and the
+    # whole guard fails to load.
+    - name: disable-kprobe-multi
+      value: "true"
   kprobes:
     # The file and its open mode. Mask 2 is FMODE_WRITE.
     - call: security_file_open
@@ -96,3 +107,223 @@ spec:
               args: [1]
               operator: Mask
               values: ["2"]
+    # A file moved over one of these, or into one of the directories. The
+    # rename itself writes nothing, so the open above does not see it.
+    - call: security_inode_rename
+      syscall: false
+      args:
+        - {index: 1, type: dentry, label: source}
+        - {index: 3, type: dentry, label: target}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 3
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 3
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 3
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 3
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+    # One of these files moved away, which with RENAME_EXCHANGE puts another
+    # file in its place.
+    - call: security_inode_rename
+      syscall: false
+      args:
+        - {index: 1, type: dentry, label: source}
+        - {index: 3, type: dentry, label: target}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 1
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 1
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 1
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 1
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+    # A hard link created at one of these paths.
+    - call: security_inode_link
+      syscall: false
+      args:
+        - {index: 0, type: dentry, label: source}
+        - {index: 2, type: dentry, label: target}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 2
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 2
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 2
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 2
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+    # A hard link to one of these files from another path. A write through
+    # that path opens the link, not the file, so the open above misses it.
+    - call: security_inode_link
+      syscall: false
+      args:
+        - {index: 0, type: dentry, label: source}
+        - {index: 2, type: dentry, label: target}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+    # A symlink created at one of these paths, for example /etc/ld.so.preload
+    # pointing at a file the attacker controls. Opens through a symlink that
+    # already exists are resolved, and the open above matches them.
+    - call: security_inode_symlink
+      syscall: false
+      args:
+        - {index: 1, type: dentry, label: target}
+        - {index: 2, type: string, label: points_to}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 1
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 1
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 1
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 1
+              operator: Prefix
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]

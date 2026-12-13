@@ -24,7 +24,10 @@ spec:
         # second half catches series that started in the last 10 minutes: they
         # have fewer samples than their agent had successful scrapes. Both come
         # from the same scrapes, so a failed scrape or a gap in the data lowers
-        # both counts alike and is not taken for a new match.
+        # both counts alike and is not taken for a new match. Remote write can
+        # deliver the agent's up sample before the counter's from the same
+        # scrape, so the counts are only compared when both latest samples
+        # carry the same scrape time.
         - alert: TetragonGuardMatched
           expr: >-
             (sum by (node, namespace, pod, policy, binary) (increase(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}[5m])) > 0)
@@ -33,6 +36,8 @@ spec:
               tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}
               and
               (count_over_time(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}[10m]) < on (instance) group_left sum_over_time(up{job="tetragon"}[10m]))
+              and
+              (timestamp(tetragon_policy_events_total{policy=~"openchoreo-(escape|exec|secrets|egress|kernel|tamper)-guard(-next)?"}) == on (instance) group_left timestamp(up{job="tetragon"}))
             )
           labels:
             severity: critical

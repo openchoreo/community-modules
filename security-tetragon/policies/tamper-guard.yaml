@@ -10,6 +10,11 @@
 #
 # The path is the one the kernel resolved for the open, and the mode is the
 # file's open mode, so a write through a symlink or an O_RDWR open matches.
+# Files are matched exactly and directories by prefix, so a path that only
+# starts with a file's name (/etc/profile-old) is not matched. The + and .tmp
+# names are the temporary copies that useradd, passwd and visudo write and
+# then rename over the file. /etc/cron. covers cron.d, the cron.daily to
+# cron.monthly directories and cron.allow and cron.deny.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -42,8 +47,8 @@ spec:
           matchArgs:
             - index: 0
               args: [0]
-              operator: Prefix
-              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/shadow, /etc/group, /etc/gshadow, /etc/sudoers, /etc/pam.d/]
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
             - index: 0
               args: [1]
               operator: Mask
@@ -57,8 +62,8 @@ spec:
           matchArgs:
             - index: 0
               args: [0]
-              operator: Prefix
-              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/shadow, /etc/group, /etc/gshadow, /etc/sudoers, /etc/pam.d/]
+              operator: Equal
+              values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
             - index: 0
               args: [1]
               operator: Mask
@@ -71,7 +76,7 @@ spec:
             - index: 0
               args: [0]
               operator: Prefix
-              values: [/etc/cron, /var/spool/cron/, /etc/security/, /root/.ssh/, /root/.bashrc, /root/.profile, /etc/profile, /etc/bash.bashrc]
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
             - index: 0
               args: [1]
               operator: Mask
@@ -86,7 +91,7 @@ spec:
             - index: 0
               args: [0]
               operator: Prefix
-              values: [/etc/cron, /var/spool/cron/, /etc/security/, /root/.ssh/, /root/.bashrc, /root/.profile, /etc/profile, /etc/bash.bashrc]
+              values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
             - index: 0
               args: [1]
               operator: Mask

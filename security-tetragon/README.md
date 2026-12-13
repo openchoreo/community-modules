@@ -259,7 +259,7 @@ One shared policy per guard is a deliberate choice. A policy per component would
 
 - The tool lists match on the binary's path suffix, so a renamed copy (`/app/x` copied from `/bin/sh`) is not matched by the tool lists. The exec guard still catches it when it runs from `/tmp`, `/var/tmp`, `/dev/shm` or a memfd.
 - Interpreters (python, node, perl, ruby, php) are not in the lists, since they are often the application itself. A `python -c` started from a shell is caught at the shell, but an interpreter reading its own environment or opening a connection is not.
-- Credentials under other users' home directories and secrets mounted at custom paths are not in the secrets guard's list. Add prefixes to `policies/secrets-guard.yaml` (up to 8).
+- Credentials under other users' home directories and secrets mounted at custom paths are not in the secrets guard's list. Add prefixes to `policies/secrets-guard.yaml`.
 - Tunnel clients are matched by name, from the projects in [awesome-tunneling](https://github.com/anderspitman/awesome-tunneling) plus DNS and ICMP tunnels. Names too generic to match on are left out (ligolo-ng's `agent` and `proxy`, n2n's `edge`, localtunnel's `lt`), as are tunnels that run as a script under an interpreter. A renamed copy outside the writable paths is not matched either.
 - The egress guard covers `connect()` and `listen()`. UDP sent with `sendto` on an unconnected socket is not covered.
 - Runtime sockets are matched on the path the caller passed to `connect()`, which the kernel has not resolved: a relative path, a symlink or a socket mounted at another path is not matched. Forbid hostPath mounts of these sockets at admission, with an admission policy or Pod Security `restricted`.

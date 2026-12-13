@@ -277,9 +277,11 @@ spec:
             podSelector:
               matchLabels:
                 tetragon.openchoreo.dev/egress-guard: enforce
+          # Binaries from writable paths. A binary run from a memfd has no path,
+          # which matchBinaries never matches. The exec guard matches the memfd.
           matchBinaries:
             - operator: Prefix
-              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+              values: [/tmp/, /var/tmp/, /dev/shm/]
           matchArgs:
             - index: 1
               operator: NotSAddr
@@ -292,7 +294,7 @@ spec:
                 tetragon.openchoreo.dev/egress-guard: audit
           matchBinaries:
             - operator: Prefix
-              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+              values: [/tmp/, /var/tmp/, /dev/shm/]
           matchArgs:
             - index: 1
               operator: NotSAddr
@@ -537,7 +539,7 @@ spec:
                 tetragon.openchoreo.dev/egress-guard: enforce
           matchBinaries:
             - operator: Prefix
-              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+              values: [/tmp/, /var/tmp/, /dev/shm/]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -546,7 +548,7 @@ spec:
                 tetragon.openchoreo.dev/egress-guard: audit
           matchBinaries:
             - operator: Prefix
-              values: [/tmp/, /var/tmp/, /dev/shm/, "/memfd:"]
+              values: [/tmp/, /var/tmp/, /dev/shm/]
     # Packet sockets (sniffing, spoofing) and raw sockets (ICMP tunnels), by any
     # process. Kernel sockets are left out. ICMP datagram sockets are matched by
     # ping_init_sock below.

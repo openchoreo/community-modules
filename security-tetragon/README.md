@@ -266,6 +266,7 @@ One shared policy per guard is a deliberate choice. A policy per component would
 - Setting a file capability is reported twice on overlayfs, once for the overlay file and once for the layer below.
 - `setns` into a cgroup namespace and `keyctl` joining a session keyring are not reported, since runc does both for every `kubectl exec` and exec probe.
 - Policies apply once Tetragon has mapped the container to its pod through the Kubernetes API, about a second after the container starts. What a container runs before that is not matched.
+- The secrets and egress guards do not match a binary run from a memfd: it has no path, and Tetragon never matches a binary without one. The exec guard matches the memfd itself when the kernel maps it, so enforce it together with them.
 - Renames and links into the tamper guard's paths are matched on the path inside the file's own filesystem. A credential directory mounted as a volume (`/root/.ssh`) is covered for writes, but not for files moved or linked into it.
 - A memfd named `doublemapper` mapped executable is not matched: .NET maps its JIT code from a memfd with that name. Anonymous memory made executable is not matched either, since every JIT runtime does it.
 - CPU and cache timing side channels (Spectre-type reads, Rowhammer) run without system calls, so Tetragon cannot see them. Kernel mitigations and separate node pools for sensitive workloads are the controls there.

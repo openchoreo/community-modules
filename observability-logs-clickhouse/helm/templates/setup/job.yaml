@@ -1,0 +1,40 @@
+# Copyright 2026 The OpenChoreo Authors
+# SPDX-License-Identifier: Apache-2.0
+
+{{- if .Values.setup.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: clickhouse-setup-logs
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # Before the rest of the release, so the tables exist when the collector first writes to them.
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+  labels:
+    app: clickhouse-setup-logs
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: clickhouse-setup-logs
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "observability-logs-clickhouse.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: clickhouse-setup-logs
+          image: {{ include "observability-logs-clickhouse.image" . | quote }}
+          imagePullPolicy: {{ .Values.adapter.image.pullPolicy }}
+          command: ["./main", "setup"]
+          env:
+            {{- include "observability-logs-clickhouse.clickhouseEnv" . | nindent 12 }}
+            - name: LOGS_RETENTION_DAYS
+              value: {{ .Values.setup.logsRetentionDays | quote }}
+          securityContext:
+            {{- include "observability-logs-clickhouse.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.setup.resources | nindent 12 }}
+{{- end }}

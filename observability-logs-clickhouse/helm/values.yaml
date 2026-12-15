@@ -1,0 +1,152 @@
+# Copyright 2026 The OpenChoreo Authors
+# SPDX-License-Identifier: Apache-2.0
+
+clickhouse:
+  # URL of the ClickHouse service. REQUIRED. For ClickHouse Cloud, the HTTPS endpoint from the
+  # service's Connect dialog, such as https://<service>.<region>.<provider>.clickhouse.cloud:8443.
+  # The native protocol works too: clickhouse://<host>:9440?secure=true
+  endpoint: ""
+  database: "openchoreo"
+  logsTable: "otel_logs"
+  alertRulesTable: "log_alert_rules"
+
+  # Secret with the ClickHouse user, used by the setup job and the adapter. To use another Secret,
+  # change opentelemetry-collector.extraEnvs as well.
+  credentialsSecret:
+    name: "clickhouse-credentials"
+    usernameKey: "username"
+    passwordKey: "password"
+
+collectorCustomizations:
+  # Name of the cluster these records are collected from. REQUIRED when
+  # opentelemetry-collector.enabled is true; it cannot be defaulted.
+  clusterInstance: ""
+  # Kubernetes namespaces whose pod logs are not collected.
+  excludeNamespaces:
+    - kube-system
+
+# Creates the database and tables in ClickHouse before each install and upgrade.
+setup:
+  enabled: true
+  # Days to keep logs, from 1 to 3650. Changing it applies to the logs stored already.
+  logsRetentionDays: 30
+  resources:
+    limits:
+      cpu: 200m
+      memory: 128Mi
+    requests:
+      cpu: 10m
+      memory: 32Mi
+
+adapter:
+  enabled: true
+  observerUrl: "http://observer-internal.openchoreo-observability-plane:8081"
+  logLevel: "INFO"
+  # Also used by the setup job.
+  image:
+    repository: "cr.openchoreo.dev/openchoreo/observability-logs-clickhouse-adapter"
+    tag: "" # Defaults to Chart.AppVersion via the template
+    pullPolicy: IfNotPresent
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
+    requests:
+      cpu: 50m
+      memory: 64Mi
+
+opentelemetry-collector:
+  enabled: true
+
+  # Distinct from the tracing modules' opentelemetry-collector, which can share the namespace.
+  fullnameOverride: "logs-collector-clickhouse"
+
+  mode: daemonset
+
+  image:
+    repository: otel/opentelemetry-collector-contrib
+
+  configMap:
+    create: false
+    existingName: "logs-collector-clickhouse-config"
+
+  clusterRole:
+    create: true
+    rules:
+      - apiGroups: [""]
+        resources: ["pods"]
+        verbs: ["get", "list", "watch"]
+
+  extraEnvs:
+    - name: CLICKHOUSE_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: clickhouse-credentials
+          key: username
+    - name: CLICKHOUSE_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: clickhouse-credentials
+          key: password
+
+  # Collect from control plane nodes as well.
+  tolerations:
+    - operator: Exists
+
+  # The kubelet's log files are only readable by root.
+  securityContext:
+    runAsUser: 0
+    runAsGroup: 0
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+  extraVolumes:
+    - name: varlogpods
+      hostPath:
+        path: /var/log/pods
+    # Container runtimes that keep the files elsewhere link to them from /var/log/pods.
+    - name: varlibdockercontainers
+      hostPath:
+        path: /var/lib/docker/containers
+    # Read positions and the records waiting to be sent, so neither is lost in a restart.
+    - name: storage
+      hostPath:
+        path: /var/lib/openchoreo-logs-collector-clickhouse
+        type: DirectoryOrCreate
+  extraVolumeMounts:
+    - name: varlogpods
+      mountPath: /var/log/pods
+      readOnly: true
+    - name: varlibdockercontainers
+      mountPath: /var/lib/docker/containers
+      readOnly: true
+    - name: storage
+      mountPath: /var/lib/otelcol
+
+  # The collector only reads files, so it listens for nothing.
+  ports:
+    otlp:
+      enabled: false
+    otlp-http:
+      enabled: false
+    jaeger-compact:
+      enabled: false
+    jaeger-thrift:
+      enabled: false
+    jaeger-grpc:
+      enabled: false
+    zipkin:
+      enabled: false
+  service:
+    enabled: false
+
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 50m
+      memory: 128Mi

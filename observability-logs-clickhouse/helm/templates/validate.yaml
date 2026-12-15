@@ -1,0 +1,10 @@
+{{- /*
+Copyright 2026 The OpenChoreo Authors
+SPDX-License-Identifier: Apache-2.0
+*/ -}}
+{{- if not .Values.clickhouse.endpoint }}
+{{- fail "clickhouse.endpoint is required, for example https://<service>.<region>.<provider>.clickhouse.cloud:8443" }}
+{{- end }}
+{{- if and (index .Values "opentelemetry-collector" "enabled") (not .Values.collectorCustomizations.clusterInstance) }}
+{{- fail "collectorCustomizations.clusterInstance is required. It names the cluster these records came from and cannot be defaulted." }}
+{{- end }}

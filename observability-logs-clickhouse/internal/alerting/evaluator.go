@@ -17,6 +17,9 @@ const (
 	ingestionDelay = 15 * time.Second
 	ruleTimeout    = 30 * time.Second
 	maxConcurrent  = 8
+	// maxRetry is how far behind the current window a failed one is still tried again. The window before
+	// the current one always is, however long the interval.
+	maxRetry = time.Hour
 )
 
 // Store reads rules and counts the records they match.
@@ -32,30 +35,32 @@ type Notifier interface {
 
 type ruleKey struct{ namespace, name string }
 
-// evaluation is the last window a rule was evaluated for, and the version of the rule.
-type evaluation struct {
-	end     time.Time
+// progress is the end of the next window to evaluate a rule for, and the version of the rule.
+type progress struct {
+	next    time.Time
 	version time.Time
 }
 
 // Evaluator evaluates the enabled rules, each at its interval, and notifies while the condition is met.
 //
-// Windows end on multiples of the interval rather than when the evaluator gets to a rule. A window
-// whose count or notification fails is tried again on the next tick. After a restart the current
-// window is evaluated again, so an alert can be delivered twice, with the same timestamp, but a
-// restart does not lose one. Only one evaluator may run at a time.
+// Windows end on multiples of the interval rather than when the evaluator gets to a rule. They are
+// evaluated in order: one whose count or notification fails is tried again on the next ticks, for up
+// to maxRetry, and the windows after it wait. A rule that is new or has changed starts at the current
+// window. So does every rule after a restart, which can deliver an alert twice, with the same
+// timestamp, and forgets older windows that were still to be tried again. Only one evaluator may run
+// at a time.
 type Evaluator struct {
 	store    Store
 	notifier Notifier
 	logger   *slog.Logger
 
-	mu   sync.Mutex
-	last map[ruleKey]evaluation
+	mu    sync.Mutex
+	rules map[ruleKey]progress
 }
 
 // NewEvaluator returns an evaluator.
 func NewEvaluator(store Store, notifier Notifier, logger *slog.Logger) *Evaluator {
-	return &Evaluator{store: store, notifier: notifier, logger: logger, last: map[ruleKey]evaluation{}}
+	return &Evaluator{store: store, notifier: notifier, logger: logger, rules: map[ruleKey]progress{}}
 }
 
 // Run evaluates rules until ctx ends.
@@ -112,35 +117,56 @@ func (e *Evaluator) evaluate(ctx context.Context, rule Rule, now time.Time) erro
 	}
 
 	key := ruleKey{rule.Namespace, rule.Name}
-	end := now.UTC().Add(-ingestionDelay).Truncate(interval)
+	current := now.UTC().Add(-ingestionDelay).Truncate(interval)
 	e.mu.Lock()
-	last, seen := e.last[key]
+	state, seen := e.rules[key]
 	e.mu.Unlock()
-	if seen && last.version.Equal(rule.UpdatedAt) && !end.After(last.end) {
-		return nil
+	if !seen || !state.version.Equal(rule.UpdatedAt) {
+		state = progress{next: current, version: rule.UpdatedAt}
+	}
+	if oldest := current.Add(-max(maxRetry, interval)); state.next.Before(oldest) {
+		from := state.next
+		for state.next.Before(oldest) {
+			state.next = state.next.Add(interval)
+		}
+		e.logger.Warn("Gave up on alert rule windows that kept failing", slog.String("namespace", rule.Namespace),
+			slog.String("ruleName", rule.Name), slog.Time("from", from), slog.Time("until", state.next))
 	}
 
+	e.save(key, state)
+	for !state.next.After(current) {
+		if err := e.evaluateWindow(ctx, rule, state.next.Add(-window), state.next); err != nil {
+			return err
+		}
+		state.next = state.next.Add(interval)
+		e.save(key, state)
+	}
+	return nil
+}
+
+func (e *Evaluator) save(key ruleKey, state progress) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.rules[key] = state
+}
+
+// evaluateWindow counts the records of one window, and notifies if the condition is met.
+func (e *Evaluator) evaluateWindow(ctx context.Context, rule Rule, start, end time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, ruleTimeout)
 	defer cancel()
-	count, err := e.store.CountAlertMatches(ctx, rule, end.Add(-window), end)
+	count, err := e.store.CountAlertMatches(ctx, rule, start, end)
 	if err != nil {
 		return err
 	}
 	met, err := rule.met(count)
-	if err != nil {
+	if err != nil || !met {
 		return err
 	}
-	if met {
-		if err := e.notifier.ForwardAlert(ctx, rule.Name, rule.Namespace, float64(count), end); err != nil {
-			return err
-		}
-		e.logger.Info("Alert triggered", slog.String("namespace", rule.Namespace),
-			slog.String("ruleName", rule.Name), slog.Uint64("count", count), slog.Time("windowEnd", end))
+	if err := e.notifier.ForwardAlert(ctx, rule.Name, rule.Namespace, float64(count), end); err != nil {
+		return err
 	}
-
-	e.mu.Lock()
-	e.last[key] = evaluation{end: end, version: rule.UpdatedAt}
-	e.mu.Unlock()
+	e.logger.Info("Alert triggered", slog.String("namespace", rule.Namespace),
+		slog.String("ruleName", rule.Name), slog.Uint64("count", count), slog.Time("windowEnd", end))
 	return nil
 }
 
@@ -152,9 +178,9 @@ func (e *Evaluator) forgetMissing(rules []Rule) {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	for key := range e.last {
+	for key := range e.rules {
 		if !current[key] {
-			delete(e.last, key)
+			delete(e.rules, key)
 		}
 	}
 }

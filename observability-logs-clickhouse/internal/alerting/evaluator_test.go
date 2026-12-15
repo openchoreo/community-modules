@@ -109,6 +109,46 @@ func TestEvaluatorRetriesFailures(t *testing.T) {
 	}
 }
 
+// failing evaluates the rule once while the store or the observer is down.
+func failing(t *testing.T, e *Evaluator, err *error, at time.Time) {
+	t.Helper()
+	*err = errors.New("down")
+	e.evaluateDue(t.Context(), at)
+	*err = nil
+}
+
+func TestEvaluatorKeepsAFailedWindowWhenTheNextOneIsDue(t *testing.T) {
+	for name, down := range map[string]func(*fakeStore, *fakeNotifier) *error{
+		"count":        func(s *fakeStore, _ *fakeNotifier) *error { return &s.err },
+		"notification": func(_ *fakeStore, n *fakeNotifier) *error { return &n.err },
+	} {
+		for _, interval := range []time.Duration{time.Minute, 2 * time.Hour} {
+			e, store, notifier := newTestEvaluator(3)
+			store.rules[0].Interval, store.rules[0].Window = interval.String(), interval.String()
+			// The window that ends one interval before noon is current until noon plus the delay.
+			noon := time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC)
+			due := noon.Add(ingestionDelay)
+			failing(t, e, down(store, notifier), due.Add(-time.Second))
+			e.evaluateDue(t.Context(), due)
+
+			if len(notifier.sent) != 2 || !notifier.sent[0].Equal(noon.Add(-interval)) || !notifier.sent[1].Equal(noon) {
+				t.Errorf("%s, every %s: alerts = %v, want the failed window and then the current one", name, interval, notifier.sent)
+			}
+		}
+	}
+}
+
+func TestEvaluatorGivesUpOnOldWindows(t *testing.T) {
+	e, store, notifier := newTestEvaluator(3)
+	failing(t, e, &store.err, now)
+	e.evaluateDue(t.Context(), now.Add(5*time.Hour))
+
+	current := time.Date(2026, 1, 15, 15, 5, 0, 0, time.UTC)
+	if n := len(notifier.sent); n != 13 || !notifier.sent[0].Equal(current.Add(-maxRetry)) || !notifier.sent[n-1].Equal(current) {
+		t.Errorf("alerts = %v, want the windows of the last hour", notifier.sent)
+	}
+}
+
 func TestEvaluatorReevaluatesAChangedRule(t *testing.T) {
 	e, store, _ := newTestEvaluator(0)
 	e.evaluateDue(t.Context(), now)
@@ -119,8 +159,8 @@ func TestEvaluatorReevaluatesAChangedRule(t *testing.T) {
 	}
 	store.rules = nil
 	e.evaluateDue(t.Context(), now.Add(2*tickInterval))
-	if len(e.last) != 0 {
-		t.Errorf("state of a deleted rule was kept: %v", e.last)
+	if len(e.rules) != 0 {
+		t.Errorf("state of a deleted rule was kept: %v", e.rules)
 	}
 }
 

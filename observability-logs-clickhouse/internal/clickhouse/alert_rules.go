@@ -28,6 +28,8 @@ const alertRuleColumns = "Namespace, Name, ID, ProjectUid, EnvironmentUid, Compo
 
 // CreateAlertRule stores a new rule and returns its ID.
 func (c *Client) CreateAlertRule(ctx context.Context, rule alerting.Rule) (string, error) {
+	c.ruleWrites.Lock()
+	defer c.ruleWrites.Unlock()
 	_, err := c.GetAlertRule(ctx, rule.Namespace, rule.Name)
 	if err == nil {
 		return "", ErrRuleExists
@@ -41,6 +43,8 @@ func (c *Client) CreateAlertRule(ctx context.Context, rule alerting.Rule) (strin
 
 // UpdateAlertRule replaces a rule and returns its ID. The stored rule keeps its name and namespace.
 func (c *Client) UpdateAlertRule(ctx context.Context, namespace, name string, rule alerting.Rule) (string, error) {
+	c.ruleWrites.Lock()
+	defer c.ruleWrites.Unlock()
 	existing, err := c.GetAlertRule(ctx, namespace, name)
 	if err != nil {
 		return "", err
@@ -51,6 +55,8 @@ func (c *Client) UpdateAlertRule(ctx context.Context, namespace, name string, ru
 
 // DeleteAlertRule deletes a rule and returns the ID it had.
 func (c *Client) DeleteAlertRule(ctx context.Context, namespace, name string) (string, error) {
+	c.ruleWrites.Lock()
+	defer c.ruleWrites.Unlock()
 	existing, err := c.GetAlertRule(ctx, namespace, name)
 	if err != nil {
 		return "", err
@@ -121,13 +127,37 @@ func (c *Client) queryAlertRules(ctx context.Context, conds conditions) ([]alert
 	return rules, nil
 }
 
+// nextRuleVersion returns the UpdatedAt for a new version of a rule. ClickHouse keeps the version with
+// the latest one, so it has to be after every stored version, deletions included, even if the clock
+// that wrote them was ahead of this one.
+func (c *Client) nextRuleVersion(ctx context.Context, namespace, name string) (time.Time, error) {
+	var conds conditions
+	conds.equal("Namespace", namespace)
+	conds.equal("Name", name)
+	var latest time.Time // 1970 for a rule that was never stored
+	if err := c.conn.QueryRow(ctx, "SELECT max(UpdatedAt) FROM "+c.alertRulesTableRef()+conds.where()+
+		" SETTINGS select_sequential_consistency = 1", conds.args...).Scan(&latest); err != nil {
+		return time.Time{}, fmt.Errorf("failed to read the latest version of the alert rule: %w", err)
+	}
+	now := time.Now().UTC()
+	if !now.After(latest) {
+		return latest.UTC().Add(time.Nanosecond), nil
+	}
+	return now, nil
+}
+
+// writeAlertRule stores a new version of a rule. The caller holds ruleWrites.
 func (c *Client) writeAlertRule(ctx context.Context, r alerting.Rule, deleted bool) error {
+	version, err := c.nextRuleVersion(ctx, r.Namespace, r.Name)
+	if err != nil {
+		return err
+	}
 	batch, err := c.conn.PrepareBatch(ctx, "INSERT INTO "+c.alertRulesTableRef()+" ("+alertRuleColumns+", Deleted)")
 	if err != nil {
 		return fmt.Errorf("failed to write the alert rule: %w", err)
 	}
 	if err := batch.Append(r.Namespace, r.Name, r.ID, r.ProjectUID, r.EnvironmentUID, r.ComponentUID,
-		r.ReleaseLineUID, r.Query, r.Operator, r.Threshold, r.Window, r.Interval, r.Enabled, time.Now().UTC(), deleted); err != nil {
+		r.ReleaseLineUID, r.Query, r.Operator, r.Threshold, r.Window, r.Interval, r.Enabled, version, deleted); err != nil {
 		_ = batch.Abort()
 		return fmt.Errorf("failed to write the alert rule: %w", err)
 	}

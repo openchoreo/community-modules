@@ -363,6 +363,41 @@ func TestIntegrationAlertRules(t *testing.T) {
 	}
 }
 
+// A rule must be changed even if an adapter whose clock was ahead wrote it.
+func TestIntegrationAlertRuleClockGoesBack(t *testing.T) {
+	c := newTestClient(t)
+	ctx := t.Context()
+	rule := alerting.Rule{Namespace: "acme", Name: "errors", Query: "old", Operator: "gt", Window: "5m", Interval: "1m", Enabled: true}
+	if _, err := c.CreateAlertRule(ctx, rule); err != nil {
+		t.Fatal(err)
+	}
+	ahead := time.Now().UTC().Add(24 * time.Hour)
+	if err := c.conn.Exec(ctx, "INSERT INTO "+c.alertRulesTableRef()+" SELECT * REPLACE (now64(9) + INTERVAL 1 DAY AS UpdatedAt) FROM "+
+		c.alertRulesTableRef()); err != nil {
+		t.Fatal(err)
+	}
+
+	rule.Query = "new"
+	if _, err := c.UpdateAlertRule(ctx, "acme", "errors", rule); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err := c.GetAlertRule(ctx, "acme", "errors"); err != nil || stored.Query != "new" || stored.UpdatedAt.Before(ahead) {
+		t.Errorf("after the update: %+v, error %v", stored, err)
+	}
+	if _, err := c.DeleteAlertRule(ctx, "acme", "errors"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.GetAlertRule(ctx, "acme", "errors"); !errors.Is(err, ErrRuleNotFound) {
+		t.Errorf("after the delete: %v, want ErrRuleNotFound", err)
+	}
+	if _, err := c.CreateAlertRule(ctx, rule); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.GetAlertRule(ctx, "acme", "errors"); err != nil {
+		t.Errorf("after creating it again: %v", err)
+	}
+}
+
 func TestIntegrationSetupCanRunAgain(t *testing.T) {
 	c := newTestClient(t)
 	if err := c.Setup(t.Context(), MaxRetentionDays); err != nil {

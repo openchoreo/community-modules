@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	ch "github.com/ClickHouse/clickhouse-go/v2"
@@ -36,6 +37,10 @@ type Client struct {
 	logsTable       string
 	alertRulesTable string
 	logger          *slog.Logger
+
+	// ruleWrites is held from reading an alert rule until its new version is written. ClickHouse has
+	// no transactions for this, and there is only one adapter.
+	ruleWrites sync.Mutex
 }
 
 // NewClient returns a client. It does not connect until the first query.

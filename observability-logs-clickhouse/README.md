@@ -143,12 +143,18 @@ The collector reads its configuration at startup only, and a `helm upgrade` that
 kubectl rollout restart daemonset/logs-collector-clickhouse-agent -n openchoreo-observability-plane
 ```
 
+The adapter also reads the Secret at startup only. After changing the user or the password, wait until the Secret has the new values, then restart the adapter too, on the cluster that runs it:
+
+```bash
+kubectl rollout restart deployment/logs-adapter-clickhouse -n openchoreo-observability-plane
+```
+
 ## Things to know
 
 - **An idle ClickHouse Cloud service stays awake.** The collector writes whenever pods log, and the adapter reads the alert rules every 10 seconds, so a service used by this module does not scale to zero.
 - **Log levels are derived from the message text** when a record is stored, using the first of `error`, `fatal`, `severe`, `warn`, `info` and `debug` that it contains, in that order. Other messages are `INFO`.
 - **Search is case-sensitive** and matches the text exactly as given, without wildcards. The same goes for the query of an alert rule.
-- **Alerts repeat** at each interval while the condition is met. After the adapter restarts, the last alert can be sent once more with the same timestamp. Windows and intervals must be at least one minute.
+- **Alerts repeat** at each interval while the condition is met. After the adapter restarts, the last alert can be sent once more with the same timestamp. If ClickHouse or the observer is unreachable, missed alerts are sent once it is back, for about the last hour. Windows and intervals must be at least one minute.
 - **Logs wait on the node** while ClickHouse is unreachable, and reading pauses once the queue is full. Logs that the kubelet rotates away during a long outage are lost.
 - **A server you run yourself has to be a single server.** The setup job creates `MergeTree` tables on the server it connects to. On a ClickHouse cluster with several replicas or shards, the tables and the logs would not be copied to the other servers. ClickHouse Cloud replicates them itself.
 - **Use a table of its own.** The setup job does not change a table that exists already, and the adapter needs columns that a table created by the OpenTelemetry Collector or ClickStack does not have.

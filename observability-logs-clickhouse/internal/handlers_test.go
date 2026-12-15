@@ -316,8 +316,8 @@ func TestQueryResourceLogs(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Total != maxResourceTotal {
-		t.Errorf("total = %d, want it capped at %d", body.Total, maxResourceTotal)
+	if body.Total != maxTotal {
+		t.Errorf("total = %d, want it capped at %d", body.Total, maxTotal)
 	}
 	if len(body.Logs) != 1 || body.Logs[0].Log != "ready" {
 		t.Fatalf("unexpected body: %s", res.Body)
@@ -383,5 +383,17 @@ func TestServerStartAndShutdown(t *testing.T) {
 	}
 	if err := NewServer("not-a-port", NewLogsHandler(&fakeStore{}, logger), logger).Start(); err == nil {
 		t.Error("expected an error for a port that cannot be listened on")
+	}
+}
+
+func TestQueryLogsTotalIsCapped(t *testing.T) {
+	for _, scope := range []string{`{"namespace":"acme"}`, `{"namespace":"acme","workflowRunName":"run-1"}`} {
+		for total, want := range map[int]string{999: `"total":999}`, 1000: `"total":1000}`, 1500: `"total":1000}`} {
+			store := &fakeStore{logs: clickhouse.LogsResult{Total: total}}
+			res := request(t, store, http.MethodPost, "/api/v1/logs/query", `{`+timeRange+`,"searchScope":`+scope+`}`)
+			if got := strings.TrimSpace(res.Body.String()); !strings.HasSuffix(got, want) {
+				t.Errorf("scope %s, %d matches: body %s, want %s", scope, total, got, want)
+			}
+		}
 	}
 }

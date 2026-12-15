@@ -23,8 +23,8 @@ const (
 	queryTimeout = 30 * time.Second
 	pingTimeout  = 5 * time.Second
 
-	// maxResourceTotal caps the total of a resource logs query, as the contract asks.
-	maxResourceTotal = 1000
+	// maxTotal caps the total of a component, workflow or resource logs query, as the contract asks.
+	maxTotal = 1000
 )
 
 // Store is what the handlers need from ClickHouse.
@@ -177,7 +177,7 @@ func componentLogsResponse(result *clickhouse.LogsResult) gen.LogsQueryResponse 
 	}
 	logs := &gen.LogsQueryResponse_Logs{}
 	_ = logs.FromLogsQueryResponseLogs0(entries)
-	return gen.LogsQueryResponse{Logs: logs, Total: &result.Total, TookMs: tookMs(result.Took)}
+	return gen.LogsQueryResponse{Logs: logs, Total: ptr(min(result.Total, maxTotal)), TookMs: tookMs(result.Took)}
 }
 
 func workflowLogsResponse(result *clickhouse.LogsResult) gen.LogsQueryResponse {
@@ -188,7 +188,7 @@ func workflowLogsResponse(result *clickhouse.LogsResult) gen.LogsQueryResponse {
 	}
 	logs := &gen.LogsQueryResponse_Logs{}
 	_ = logs.FromLogsQueryResponseLogs1(entries)
-	return gen.LogsQueryResponse{Logs: logs, Total: &result.Total, TookMs: tookMs(result.Took)}
+	return gen.LogsQueryResponse{Logs: logs, Total: ptr(min(result.Total, maxTotal)), TookMs: tookMs(result.Took)}
 }
 
 func componentLogEntry(r *clickhouse.LogRecord) gen.ComponentLogEntry {
@@ -262,7 +262,7 @@ func resourceLogsResponse(result *clickhouse.LogsResult) gen.ResourceLogsQueryRe
 		}
 	}
 	return gen.ResourceLogsQueryResponse{
-		Logs: &entries, Total: ptr(min(result.Total, maxResourceTotal)), TookMs: tookMs(result.Took),
+		Logs: &entries, Total: ptr(min(result.Total, maxTotal)), TookMs: tookMs(result.Took),
 	}
 }
 

@@ -7,9 +7,12 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
 	"github.com/openchoreo/community-modules/observability-logs-clickhouse/internal/alerting"
 )
@@ -187,6 +190,9 @@ func stored(namespaces ...string) fakeResult {
 	return result
 }
 
+// latest is the answer to the query for the latest version of a rule.
+func latest(version time.Time) fakeResult { return fakeResult{rows: [][]any{{version}}} }
+
 func TestGetAlertRule(t *testing.T) {
 	client, conn := newFakeClient(stored("acme"), stored(), stored("acme", "other"), fakeResult{err: errFake})
 	rule, err := client.GetAlertRule(t.Context(), "acme", "errors")
@@ -240,7 +246,7 @@ func written(t *testing.T, conn *fakeConn) map[string]any {
 
 func TestCreateAlertRule(t *testing.T) {
 	rule := alerting.Rule{Namespace: "acme", Name: "errors", Query: "boom", ReleaseLineUID: "l", Operator: "gt", Threshold: 3, Enabled: true}
-	client, conn := newFakeClient(stored())
+	client, conn := newFakeClient(stored(), latest(time.Unix(0, 0)))
 	id, err := client.CreateAlertRule(t.Context(), rule)
 	if err != nil || id == "" {
 		t.Fatalf("id = %q, error = %v", id, err)
@@ -259,7 +265,7 @@ func TestCreateAlertRule(t *testing.T) {
 }
 
 func TestUpdateAlertRuleKeepsItsIdentity(t *testing.T) {
-	client, conn := newFakeClient(stored("acme"), stored())
+	client, conn := newFakeClient(stored("acme"), latest(base), stored())
 	id, err := client.UpdateAlertRule(t.Context(), "acme", "errors", alerting.Rule{Namespace: "other", Name: "renamed", Query: "new"})
 	if err != nil || id != "id-1" {
 		t.Fatalf("id = %q, error = %v", id, err)
@@ -278,7 +284,7 @@ func TestUpdateAlertRuleKeepsItsIdentity(t *testing.T) {
 }
 
 func TestDeleteAlertRuleWritesATombstone(t *testing.T) {
-	client, conn := newFakeClient(stored("acme"), stored())
+	client, conn := newFakeClient(stored("acme"), latest(base), stored())
 	id, err := client.DeleteAlertRule(t.Context(), "", "errors")
 	if err != nil || id != "id-1" {
 		t.Fatalf("id = %q, error = %v", id, err)
@@ -291,13 +297,130 @@ func TestDeleteAlertRuleWritesATombstone(t *testing.T) {
 	}
 }
 
+func TestAlertRuleVersionsIncreaseWhenTheClockIsBehind(t *testing.T) {
+	ahead := time.Now().UTC().Add(time.Hour)
+	rule := alerting.Rule{Namespace: "acme", Name: "errors"}
+	for name, tt := range map[string]struct {
+		existing fakeResult
+		write    func(*Client) (string, error)
+	}{
+		"create": {stored(), func(c *Client) (string, error) { return c.CreateAlertRule(t.Context(), rule) }},
+		"update": {stored("acme"), func(c *Client) (string, error) { return c.UpdateAlertRule(t.Context(), "acme", "errors", rule) }},
+		"delete": {stored("acme"), func(c *Client) (string, error) { return c.DeleteAlertRule(t.Context(), "", "errors") }},
+	} {
+		client, conn := newFakeClient(tt.existing, latest(ahead))
+		if _, err := tt.write(client); err != nil {
+			t.Fatal(err)
+		}
+		if got := written(t, conn)["UpdatedAt"].(time.Time); !got.After(ahead) {
+			t.Errorf("%s: UpdatedAt = %s, want it after the stored %s", name, got, ahead)
+		}
+		// Deleted versions count too, so the query must not leave them out.
+		want := "SELECT max(UpdatedAt) FROM `openchoreo`.`log_alert_rules` WHERE Namespace = <acme> AND Name = <errors> SETTINGS select_sequential_consistency = 1"
+		if conn.statements[1] != want {
+			t.Errorf("%s: statement = %q\nwant %q", name, conn.statements[1], want)
+		}
+
+		client, conn = newFakeClient(tt.existing, fakeResult{err: errFake})
+		if _, err := tt.write(client); !errors.Is(err, errFake) || conn.batch.sent {
+			t.Errorf("%s: error = %v, written = %v, want %v and nothing written", name, err, conn.batch.sent, errFake)
+		}
+	}
+}
+
+// slowRules holds one alert rule, and takes a while to answer whether it exists.
+type slowRules struct {
+	fakeConn
+	reading chan struct{} // closed by the first read
+	once    sync.Once
+
+	mu     sync.Mutex
+	exists bool
+	writes int
+}
+
+func (s *slowRules) Query(context.Context, string, ...any) (driver.Rows, error) {
+	s.mu.Lock()
+	exists := s.exists
+	s.mu.Unlock()
+	s.once.Do(func() { close(s.reading) })
+	time.Sleep(20 * time.Millisecond)
+	if exists {
+		return &fakeRows{fakeResult: stored("acme")}, nil
+	}
+	return &fakeRows{}, nil
+}
+
+func (s *slowRules) QueryRow(context.Context, string, ...any) driver.Row {
+	return fakeRow{rows: &fakeRows{fakeResult: latest(base), read: 1}}
+}
+
+func (s *slowRules) PrepareBatch(context.Context, string, ...driver.PrepareBatchOption) (driver.Batch, error) {
+	return &slowBatch{rules: s}, nil
+}
+
+type slowBatch struct {
+	driver.Batch
+	rules   *slowRules
+	deleted bool
+}
+
+func (b *slowBatch) Append(values ...any) error {
+	b.deleted = values[len(values)-1].(bool)
+	return nil
+}
+
+func (b *slowBatch) Send() error {
+	b.rules.mu.Lock()
+	defer b.rules.mu.Unlock()
+	b.rules.exists = !b.deleted
+	b.rules.writes++
+	return nil
+}
+
+func TestAlertRuleChangesDoNotInterleave(t *testing.T) {
+	rule := alerting.Rule{Namespace: "acme", Name: "errors"}
+	create := func(c *Client) error { _, err := c.CreateAlertRule(t.Context(), rule); return err }
+	update := func(c *Client) error { _, err := c.UpdateAlertRule(t.Context(), "acme", "errors", rule); return err }
+	remove := func(c *Client) error { _, err := c.DeleteAlertRule(t.Context(), "acme", "errors"); return err }
+
+	for name, tt := range map[string]struct {
+		exists        bool
+		first, second func(*Client) error
+		want          error // of the second, which starts while the first is reading
+	}{
+		"two creates":         {false, create, create, ErrRuleExists},
+		"update after delete": {true, remove, update, ErrRuleNotFound},
+		"two deletes":         {true, remove, remove, ErrRuleNotFound},
+		"delete after update": {true, update, remove, nil},
+	} {
+		client, _ := newFakeClient()
+		rules := &slowRules{exists: tt.exists, reading: make(chan struct{})}
+		client.conn = rules
+		var firstErr, secondErr error
+		var wg sync.WaitGroup
+		wg.Go(func() { firstErr = tt.first(client) })
+		wg.Go(func() {
+			<-rules.reading
+			secondErr = tt.second(client)
+		})
+		wg.Wait()
+		if firstErr != nil || !errors.Is(secondErr, tt.want) {
+			t.Errorf("%s: errors = %v and %v, want none and %v", name, firstErr, secondErr, tt.want)
+		}
+		if want := map[bool]int{true: 2, false: 1}[tt.want == nil]; rules.writes != want {
+			t.Errorf("%s: %d writes, want %d", name, rules.writes, want)
+		}
+	}
+}
+
 func TestAlertRuleWriteFailures(t *testing.T) {
 	for name, fail := range map[string]func(*fakeConn){
 		"prepare": func(f *fakeConn) { f.batchErr = errFake },
 		"append":  func(f *fakeConn) { f.batch.appendErr = errFake },
 		"send":    func(f *fakeConn) { f.batch.sendErr = errFake },
 	} {
-		client, conn := newFakeClient(stored())
+		client, conn := newFakeClient(stored(), latest(base))
 		fail(conn)
 		if _, err := client.CreateAlertRule(t.Context(), alerting.Rule{Namespace: "acme", Name: "errors"}); !errors.Is(err, errFake) {
 			t.Errorf("%s: error = %v, want %v", name, err, errFake)

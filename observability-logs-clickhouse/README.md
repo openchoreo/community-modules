@@ -92,6 +92,14 @@ helm upgrade --install observability-logs-clickhouse \
   --set collectorCustomizations.clusterInstance=<cluster-name>
 ```
 
+`clickhouse.endpoint` is the address of your ClickHouse service:
+
+| ClickHouse                        | Example                                                        |
+| --------------------------------- | -------------------------------------------------------------- |
+| ClickHouse Cloud                  | `https://<service>.<region>.<provider>.clickhouse.cloud:8443`  |
+| Your own server, in the cluster   | `http://<service>.<namespace>.svc.cluster.local:8123`          |
+| Your own server, native protocol  | `clickhouse://<host>:9000`, or `clickhouse://<host>:9440?secure=true` with TLS |
+
 > **Note:** `collectorCustomizations.clusterInstance` names the cluster the records were collected from, and is stored with every record. Pick a value that is unique across the clusters reporting to this observability plane.
 
 ### Multi-cluster topology
@@ -142,6 +150,7 @@ kubectl rollout restart daemonset/logs-collector-clickhouse-agent -n openchoreo-
 - **Search is case-sensitive** and matches the text exactly as given, without wildcards. The same goes for the query of an alert rule.
 - **Alerts repeat** at each interval while the condition is met. After the adapter restarts, the last alert can be sent once more with the same timestamp. Windows and intervals must be at least one minute.
 - **Logs wait on the node** while ClickHouse is unreachable, and reading pauses once the queue is full. Logs that the kubelet rotates away during a long outage are lost.
+- **A server you run yourself has to be a single server.** The setup job creates `MergeTree` tables on the server it connects to. On a ClickHouse cluster with several replicas or shards, the tables and the logs would not be copied to the other servers. ClickHouse Cloud replicates them itself.
 - **Use a table of its own.** The setup job does not change a table that exists already, and the adapter needs columns that a table created by the OpenTelemetry Collector or ClickStack does not have.
 
 ## Querying the logs yourself

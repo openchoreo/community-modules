@@ -41,6 +41,8 @@ type Client struct {
 	// ruleWrites is held from reading an alert rule until its new version is written. ClickHouse has
 	// no transactions for this, and there is only one adapter.
 	ruleWrites sync.Mutex
+	// lastVersion is the latest rule version given to a write, whether or not the write succeeded.
+	lastVersion time.Time
 }
 
 // NewClient returns a client. It does not connect until the first query.

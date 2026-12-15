@@ -328,51 +328,73 @@ func TestAlertRuleVersionsIncreaseWhenTheClockIsBehind(t *testing.T) {
 	}
 }
 
-// slowRules holds one alert rule, and takes a while to answer whether it exists.
-type slowRules struct {
-	fakeConn
-	reading chan struct{} // closed by the first read
-	once    sync.Once
-
-	mu     sync.Mutex
-	exists bool
-	writes int
+// ClickHouse can store a write after it failed here, so the next one needs a later version even though
+// the stored version it reads has not changed.
+func TestAlertRuleVersionsIncreaseAfterAFailedWrite(t *testing.T) {
+	ahead := time.Now().UTC().Add(time.Hour)
+	client, conn := newFakeClient(stored("acme"), latest(ahead), stored("acme"), latest(ahead))
+	conn.batch.sendErr = errFake
+	if _, err := client.UpdateAlertRule(t.Context(), "acme", "errors", alerting.Rule{}); !errors.Is(err, errFake) {
+		t.Fatalf("error = %v, want %v", err, errFake)
+	}
+	failed := written(t, conn)["UpdatedAt"].(time.Time)
+	conn.batch.sendErr = nil
+	if _, err := client.DeleteAlertRule(t.Context(), "acme", "errors"); err != nil {
+		t.Fatal(err)
+	}
+	if got := written(t, conn)["UpdatedAt"].(time.Time); !got.After(failed) {
+		t.Errorf("UpdatedAt = %s, want it after the failed write's %s", got, failed)
+	}
 }
 
-func (s *slowRules) Query(context.Context, string, ...any) (driver.Rows, error) {
-	s.mu.Lock()
-	exists := s.exists
-	s.mu.Unlock()
+// lockedRules holds one alert rule, and checks that ruleWrites is held from the read to the write.
+type lockedRules struct {
+	fakeConn
+	t       *testing.T
+	client  *Client
+	reading chan struct{} // closed by the first read
+	once    sync.Once
+	exists  bool
+	writes  int
+}
+
+func (s *lockedRules) checkLocked(when string) {
+	if s.client.ruleWrites.TryLock() {
+		s.client.ruleWrites.Unlock()
+		s.t.Errorf("ruleWrites is not held %s", when)
+	}
+}
+
+func (s *lockedRules) Query(context.Context, string, ...any) (driver.Rows, error) {
+	s.checkLocked("when the rule is read")
 	s.once.Do(func() { close(s.reading) })
-	time.Sleep(20 * time.Millisecond)
-	if exists {
+	if s.exists {
 		return &fakeRows{fakeResult: stored("acme")}, nil
 	}
 	return &fakeRows{}, nil
 }
 
-func (s *slowRules) QueryRow(context.Context, string, ...any) driver.Row {
+func (s *lockedRules) QueryRow(context.Context, string, ...any) driver.Row {
 	return fakeRow{rows: &fakeRows{fakeResult: latest(base), read: 1}}
 }
 
-func (s *slowRules) PrepareBatch(context.Context, string, ...driver.PrepareBatchOption) (driver.Batch, error) {
-	return &slowBatch{rules: s}, nil
+func (s *lockedRules) PrepareBatch(context.Context, string, ...driver.PrepareBatchOption) (driver.Batch, error) {
+	return &lockedBatch{rules: s}, nil
 }
 
-type slowBatch struct {
+type lockedBatch struct {
 	driver.Batch
-	rules   *slowRules
+	rules   *lockedRules
 	deleted bool
 }
 
-func (b *slowBatch) Append(values ...any) error {
+func (b *lockedBatch) Append(values ...any) error {
 	b.deleted = values[len(values)-1].(bool)
 	return nil
 }
 
-func (b *slowBatch) Send() error {
-	b.rules.mu.Lock()
-	defer b.rules.mu.Unlock()
+func (b *lockedBatch) Send() error {
+	b.rules.checkLocked("when the rule is written")
 	b.rules.exists = !b.deleted
 	b.rules.writes++
 	return nil
@@ -395,7 +417,7 @@ func TestAlertRuleChangesDoNotInterleave(t *testing.T) {
 		"delete after update": {true, update, remove, nil},
 	} {
 		client, _ := newFakeClient()
-		rules := &slowRules{exists: tt.exists, reading: make(chan struct{})}
+		rules := &lockedRules{t: t, client: client, exists: tt.exists, reading: make(chan struct{})}
 		client.conn = rules
 		var firstErr, secondErr error
 		var wg sync.WaitGroup

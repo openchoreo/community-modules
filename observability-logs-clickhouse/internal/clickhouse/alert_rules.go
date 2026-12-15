@@ -129,7 +129,9 @@ func (c *Client) queryAlertRules(ctx context.Context, conds conditions) ([]alert
 
 // nextRuleVersion returns the UpdatedAt for a new version of a rule. ClickHouse keeps the version with
 // the latest one, so it has to be after every stored version, deletions included, even if the clock
-// that wrote them was ahead of this one.
+// that wrote them was ahead of this one. It is also after every version this client tried to write:
+// ClickHouse can still store a write that failed here, and that must not undo a later change. The
+// caller holds ruleWrites.
 func (c *Client) nextRuleVersion(ctx context.Context, namespace, name string) (time.Time, error) {
 	var conds conditions
 	conds.equal("Namespace", namespace)
@@ -139,11 +141,15 @@ func (c *Client) nextRuleVersion(ctx context.Context, namespace, name string) (t
 		" SETTINGS select_sequential_consistency = 1", conds.args...).Scan(&latest); err != nil {
 		return time.Time{}, fmt.Errorf("failed to read the latest version of the alert rule: %w", err)
 	}
-	now := time.Now().UTC()
-	if !now.After(latest) {
-		return latest.UTC().Add(time.Nanosecond), nil
+	if latest.Before(c.lastVersion) {
+		latest = c.lastVersion
 	}
-	return now, nil
+	version := time.Now().UTC()
+	if !version.After(latest) {
+		version = latest.UTC().Add(time.Nanosecond)
+	}
+	c.lastVersion = version
+	return version, nil
 }
 
 // writeAlertRule stores a new version of a rule. The caller holds ruleWrites.

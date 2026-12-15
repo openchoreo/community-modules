@@ -15,6 +15,9 @@ import (
 	"testing"
 	"time"
 
+	ch "github.com/ClickHouse/clickhouse-go/v2"
+	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+
 	"github.com/openchoreo/community-modules/observability-logs-clickhouse/internal/alerting"
 )
 
@@ -372,8 +375,8 @@ func TestIntegrationAlertRuleClockGoesBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	ahead := time.Now().UTC().Add(24 * time.Hour)
-	if err := c.conn.Exec(ctx, "INSERT INTO "+c.alertRulesTableRef()+" SELECT * REPLACE (now64(9) + INTERVAL 1 DAY AS UpdatedAt) FROM "+
-		c.alertRulesTableRef()); err != nil {
+	if err := c.conn.Exec(ctx, "INSERT INTO "+c.alertRulesTableRef()+" SELECT * REPLACE ({ahead:DateTime64(9)} AS UpdatedAt) FROM "+
+		c.alertRulesTableRef(), ch.DateNamed("ahead", ahead, ch.NanoSeconds)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -381,7 +384,7 @@ func TestIntegrationAlertRuleClockGoesBack(t *testing.T) {
 	if _, err := c.UpdateAlertRule(ctx, "acme", "errors", rule); err != nil {
 		t.Fatal(err)
 	}
-	if stored, err := c.GetAlertRule(ctx, "acme", "errors"); err != nil || stored.Query != "new" || stored.UpdatedAt.Before(ahead) {
+	if stored, err := c.GetAlertRule(ctx, "acme", "errors"); err != nil || stored.Query != "new" || !stored.UpdatedAt.After(ahead) {
 		t.Errorf("after the update: %+v, error %v", stored, err)
 	}
 	if _, err := c.DeleteAlertRule(ctx, "acme", "errors"); err != nil {
@@ -395,6 +398,52 @@ func TestIntegrationAlertRuleClockGoesBack(t *testing.T) {
 	}
 	if _, err := c.GetAlertRule(ctx, "acme", "errors"); err != nil {
 		t.Errorf("after creating it again: %v", err)
+	}
+}
+
+// lateConn fails the first write to the caller, and keeps it so that it can reach the server later.
+type lateConn struct {
+	driver.Conn
+	late driver.Batch
+}
+
+type lateBatch struct{ driver.Batch }
+
+func (lateBatch) Send() error { return errFake }
+
+func (l *lateConn) PrepareBatch(ctx context.Context, sql string, opts ...driver.PrepareBatchOption) (driver.Batch, error) {
+	batch, err := l.Conn.PrepareBatch(ctx, sql, opts...)
+	if err != nil || l.late != nil {
+		return batch, err
+	}
+	l.late = batch
+	return lateBatch{batch}, nil
+}
+
+// An update that failed for the caller but is stored after a delete must not bring the rule back.
+func TestIntegrationAlertRuleLateUpdate(t *testing.T) {
+	c := newTestClient(t)
+	ctx := t.Context()
+	rule := alerting.Rule{Namespace: "acme", Name: "errors", Query: "old", Operator: "gt", Window: "5m", Interval: "1m", Enabled: true}
+	// The stored version is ahead of the clock, or the update and the delete could not get the same one.
+	c.lastVersion = time.Now().UTC().Add(24 * time.Hour)
+	if _, err := c.CreateAlertRule(ctx, rule); err != nil {
+		t.Fatal(err)
+	}
+
+	conn := &lateConn{Conn: c.conn}
+	c.conn = conn
+	if _, err := c.UpdateAlertRule(ctx, "acme", "errors", rule); !errors.Is(err, errFake) {
+		t.Fatalf("update: %v, want %v", err, errFake)
+	}
+	if _, err := c.DeleteAlertRule(ctx, "acme", "errors"); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.late.Send(); err != nil {
+		t.Fatal(err)
+	}
+	if rule, err := c.GetAlertRule(ctx, "acme", "errors"); !errors.Is(err, ErrRuleNotFound) {
+		t.Errorf("after the late update: %+v, error %v, want ErrRuleNotFound", rule, err)
 	}
 }
 

@@ -20,6 +20,8 @@ const (
 	// maxRetry is how far behind the current window a failed one is still tried again. The window before
 	// the current one always is, however long the interval.
 	maxRetry = time.Hour
+	// maxWindowsPerTick keeps a rule that is catching up from holding up the others.
+	maxWindowsPerTick = 5
 )
 
 // Store reads rules and counts the records they match.
@@ -45,10 +47,11 @@ type progress struct {
 //
 // Windows end on multiples of the interval rather than when the evaluator gets to a rule. They are
 // evaluated in order: one whose count or notification fails is tried again on the next ticks, for up
-// to maxRetry, and the windows after it wait. A rule that is new or has changed starts at the current
-// window. So does every rule after a restart, which can deliver an alert twice, with the same
-// timestamp, and forgets older windows that were still to be tried again. Only one evaluator may run
-// at a time.
+// to maxRetry, and the windows after it wait. A rule that is behind catches up over several ticks.
+//
+// A rule that is new or has changed starts at the current window. So does every rule after a restart,
+// which can deliver an alert twice, with the same timestamp, and forgets older windows that were
+// still to be tried again. Only one evaluator may run at a time.
 type Evaluator struct {
 	store    Store
 	notifier Notifier
@@ -134,7 +137,10 @@ func (e *Evaluator) evaluate(ctx context.Context, rule Rule, now time.Time) erro
 	}
 
 	e.save(key, state)
-	for !state.next.After(current) {
+	for range maxWindowsPerTick {
+		if state.next.After(current) {
+			break
+		}
 		if err := e.evaluateWindow(ctx, rule, state.next.Add(-window), state.next); err != nil {
 			return err
 		}

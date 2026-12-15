@@ -141,11 +141,21 @@ func TestEvaluatorKeepsAFailedWindowWhenTheNextOneIsDue(t *testing.T) {
 func TestEvaluatorGivesUpOnOldWindows(t *testing.T) {
 	e, store, notifier := newTestEvaluator(3)
 	failing(t, e, &store.err, now)
-	e.evaluateDue(t.Context(), now.Add(5*time.Hour))
+	for tick := range 3 {
+		e.evaluateDue(t.Context(), now.Add(5*time.Hour+time.Duration(tick)*tickInterval))
+		if got, want := len(notifier.sent), min(13, (tick+1)*maxWindowsPerTick); got != want {
+			t.Errorf("%d alerts after %d ticks, want %d", got, tick+1, want)
+		}
+	}
 
 	current := time.Date(2026, 1, 15, 15, 5, 0, 0, time.UTC)
 	if n := len(notifier.sent); n != 13 || !notifier.sent[0].Equal(current.Add(-maxRetry)) || !notifier.sent[n-1].Equal(current) {
-		t.Errorf("alerts = %v, want the windows of the last hour", notifier.sent)
+		t.Fatalf("alerts = %v, want the windows of the last hour", notifier.sent)
+	}
+	for i, at := range notifier.sent[1:] {
+		if !at.Equal(notifier.sent[i].Add(5 * time.Minute)) {
+			t.Errorf("alerts = %v, want every window once and in order", notifier.sent)
+		}
 	}
 }
 

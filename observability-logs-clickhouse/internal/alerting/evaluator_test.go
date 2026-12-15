@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -17,12 +18,15 @@ type window struct{ start, end time.Time }
 
 type fakeStore struct {
 	rules   []Rule
+	listErr error
 	count   uint64
 	err     error
 	windows []window
 }
 
-func (f *fakeStore) ListEnabledAlertRules(context.Context) ([]Rule, error) { return f.rules, nil }
+func (f *fakeStore) ListEnabledAlertRules(context.Context) ([]Rule, error) {
+	return f.rules, f.listErr
+}
 
 func (f *fakeStore) CountAlertMatches(_ context.Context, _ Rule, start, end time.Time) (uint64, error) {
 	f.windows = append(f.windows, window{start, end})
@@ -148,4 +152,53 @@ func TestRuleValidate(t *testing.T) {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
+}
+
+func TestEvaluatorKeepsItsStateWhenRulesCannotBeListed(t *testing.T) {
+	e, store, notifier := newTestEvaluator(3)
+	e.evaluateDue(t.Context(), now)
+	rules := store.rules
+	store.rules, store.listErr = nil, errors.New("clickhouse is down")
+	e.evaluateDue(t.Context(), now.Add(tickInterval))
+	store.rules, store.listErr = rules, nil
+	e.evaluateDue(t.Context(), now.Add(2*tickInterval))
+	if len(notifier.sent) != 1 {
+		t.Errorf("alerts = %v, want the window alerted once", notifier.sent)
+	}
+}
+
+func TestEvaluatorSkipsOnlyTheRulesItCannotEvaluate(t *testing.T) {
+	e, store, notifier := newTestEvaluator(3)
+	for name, change := range map[string]func(*Rule){
+		"window":   func(r *Rule) { r.Window = "soon" },
+		"interval": func(r *Rule) { r.Interval = "soon" },
+	} {
+		rule := testRule()
+		rule.Name = name
+		change(&rule)
+		store.rules = append(store.rules, rule)
+	}
+	e.evaluateDue(t.Context(), now)
+	if len(notifier.sent) != 1 {
+		t.Errorf("alerts = %v, want one for the valid rule", notifier.sent)
+	}
+}
+
+func TestEvaluatorRun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, store, notifier := newTestEvaluator(3)
+		store.rules[0].Interval = "1m"
+		ctx, cancel := context.WithCancel(t.Context())
+		stopped := make(chan struct{})
+		go func() { e.Run(ctx); close(stopped) }()
+
+		time.Sleep(5*time.Minute + tickInterval/2)
+		synctest.Wait()
+		cancel()
+		<-stopped
+		// One for the window that is current at the start, and one for each minute.
+		if len(notifier.sent) != 6 {
+			t.Errorf("%d alerts in five minutes, want 6: %v", len(notifier.sent), notifier.sent)
+		}
+	})
 }

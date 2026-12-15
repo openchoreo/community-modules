@@ -260,3 +260,128 @@ func TestAlertRules(t *testing.T) {
 		})
 	}
 }
+
+func TestQueryLogsWorkflowResponse(t *testing.T) {
+	store := &fakeStore{logs: clickhouse.LogsResult{Total: 1, Took: 3 * time.Millisecond, Records: []clickhouse.LogRecord{{
+		Timestamp: time.Date(2026, 1, 15, 10, 30, 0, 5, time.UTC), Body: "cloning", Level: "INFO", PodName: "run-1-clone",
+	}}}}
+	res := request(t, store, http.MethodPost, "/api/v1/logs/query",
+		`{`+timeRange+`,"searchScope":{"namespace":"acme","workflowRunName":"run-1"}}`)
+	const want = `{"logs":[{"log":"cloning","timestamp":"2026-01-15T10:30:00.000000005Z"}],"tookMs":3,"total":1}`
+	if got := strings.TrimSpace(res.Body.String()); res.Code != http.StatusOK || got != want {
+		t.Errorf("status %d, body %s\nwant %s", res.Code, got, want)
+	}
+	if got := res.Header().Get("OpenChoreo-Release-Line-Applied"); got != "" {
+		t.Errorf("release line header = %q, want none for a workflow scope", got)
+	}
+}
+
+func TestQueryLogsMainLine(t *testing.T) {
+	store := &fakeStore{logs: clickhouse.LogsResult{Total: 1, Records: []clickhouse.LogRecord{{
+		Attributes: map[string]string{"k8s.pod.label.openchoreo.dev/component-uid": componentUID1},
+	}}}}
+	res := request(t, store, http.MethodPost, "/api/v1/logs/query", `{`+timeRange+`,"searchScope":{"namespace":"acme"}}`)
+	if !strings.Contains(res.Body.String(), `"componentUid":"`+componentUID1+`"`) {
+		t.Errorf("body has no component UID: %s", res.Body)
+	}
+	if got := res.Header().Get("OpenChoreo-Release-Line-Applied"); got != "" {
+		t.Errorf("release line header = %q, want none without a component", got)
+	}
+}
+
+func TestQueryResourceLogs(t *testing.T) {
+	store := &fakeStore{logs: clickhouse.LogsResult{Total: 5000, Records: []clickhouse.LogRecord{{
+		Timestamp: time.Date(2026, 1, 15, 10, 30, 0, 0, time.UTC), Body: "ready", Level: "INFO", PodName: "db-0",
+		Attributes: map[string]string{
+			"k8s.pod.label.openchoreo.dev/resource":     "orders-db",
+			"k8s.pod.label.openchoreo.dev/resource-uid": "r",
+			"k8s.pod.label.openchoreo.dev/project-uid":  componentUID1,
+		},
+	}}}}
+	res := request(t, store, http.MethodPost, "/api/v1alpha1/resources/logs/query", `{`+timeRange+`,"sortOrder":"desc",
+		"searchScope":{"namespace":"acme","projectUid":"p","resourceUid":"r","environmentUid":"e"}}`)
+	if res.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", res.Code, res.Body)
+	}
+	if want := (clickhouse.ResourceScope{Namespace: "acme", ProjectUID: "p", EnvironmentUID: "e", ResourceUID: "r"}); store.scope != want {
+		t.Errorf("scope = %+v, want %+v", store.scope, want)
+	}
+	var body struct {
+		Total int
+		Logs  []struct {
+			Log, Level string
+			Metadata   map[string]string
+		}
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Total != maxResourceTotal {
+		t.Errorf("total = %d, want it capped at %d", body.Total, maxResourceTotal)
+	}
+	if len(body.Logs) != 1 || body.Logs[0].Log != "ready" {
+		t.Fatalf("unexpected body: %s", res.Body)
+	}
+	meta := body.Logs[0].Metadata
+	if meta["resourceName"] != "orders-db" || meta["resourceUid"] != "r" || meta["projectUid"] != componentUID1 || meta["podName"] != "db-0" {
+		t.Errorf("metadata = %v", meta)
+	}
+}
+
+func TestPlatformLogFilterValues(t *testing.T) {
+	store := &fakeStore{values: clickhouse.FilterValuesResult{Total: 12, Values: []clickhouse.FilterValue{{Value: "api-0", Count: 7}}}}
+	res := request(t, store, http.MethodPost, "/api/v1alpha1/platform-logs/filter-values",
+		`{"filter":"podName","query":{`+timeRange+`,"namespace":["dp-acme"]}}`)
+	const want = `{"filter":"podName","tookMs":0,"totalValues":12,"values":[{"count":7,"value":"api-0"}]}`
+	if got := strings.TrimSpace(res.Body.String()); res.Code != http.StatusOK || got != want {
+		t.Errorf("status %d, body %s\nwant %s", res.Code, got, want)
+	}
+	if scope := store.scope.(clickhouse.PlatformScope); len(scope.Namespaces) != 1 || scope.Namespaces[0] != "dp-acme" {
+		t.Errorf("scope = %+v", scope)
+	}
+}
+
+func TestHealthy(t *testing.T) {
+	res := request(t, &fakeStore{}, http.MethodGet, "/health", "")
+	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"healthy"`) {
+		t.Errorf("status %d, body %s", res.Code, res.Body)
+	}
+}
+
+func TestAlertRuleFailures(t *testing.T) {
+	const rule = "/api/v1alpha1/alerts/rules/errors"
+	for _, tt := range []struct {
+		name, method, body string
+		err                error
+		want               int
+	}{
+		{"get", http.MethodGet, "", errors.New("secret detail"), 500},
+		{"update", http.MethodPut, ruleBody("gt"), errors.New("secret detail"), 500},
+		{"update invalid", http.MethodPut, ruleBody("approximately"), nil, 400},
+		{"delete", http.MethodDelete, "", errors.New("secret detail"), 500},
+		{"delete ambiguous", http.MethodDelete, "", clickhouse.ErrRuleAmbiguous, 400},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			res := request(t, &fakeStore{err: tt.err}, tt.method, rule, tt.body)
+			if res.Code != tt.want || strings.Contains(res.Body.String(), "secret") {
+				t.Errorf("status %d, want %d: %s", res.Code, tt.want, res.Body)
+			}
+		})
+	}
+}
+
+func TestServerStartAndShutdown(t *testing.T) {
+	logger := slog.New(slog.DiscardHandler)
+	server := NewServer("0", NewLogsHandler(&fakeStore{}, logger), logger)
+	stopped := make(chan error, 1)
+	go func() { stopped <- server.Start() }()
+	if err := server.Shutdown(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-stopped; err != nil {
+		t.Errorf("a shutdown is not a failure, got %v", err)
+	}
+	if err := NewServer("not-a-port", NewLogsHandler(&fakeStore{}, logger), logger).Start(); err == nil {
+		t.Error("expected an error for a port that cannot be listened on")
+	}
+}

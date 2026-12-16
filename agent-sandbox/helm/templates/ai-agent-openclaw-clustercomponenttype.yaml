@@ -61,7 +61,7 @@ spec:
     # ── SandboxTemplate ──────────────────────────────────────────────────
     - id: sandbox-template
       template:
-        apiVersion: extensions.agents.x-k8s.io/v1alpha1
+        apiVersion: extensions.agents.x-k8s.io/v1beta1
         kind: SandboxTemplate
         metadata:
           name: ${metadata.name}
@@ -106,7 +106,7 @@ spec:
     # ── SandboxClaim ─────────────────────────────────────────────────────
     - id: sandbox-claim
       template:
-        apiVersion: extensions.agents.x-k8s.io/v1alpha1
+        apiVersion: extensions.agents.x-k8s.io/v1beta1
         kind: SandboxClaim
         metadata:
           name: ${metadata.name}
@@ -115,6 +115,20 @@ spec:
           annotations:
             openchoreo.dev/sandbox-policy: development
         spec:
+          warmPoolRef:
+            name: ${metadata.name}
+
+    # ── SandboxWarmPool: zero-replica pool for cold starts ────────
+    - id: sandbox-warmpool
+      template:
+        apiVersion: extensions.agents.x-k8s.io/v1beta1
+        kind: SandboxWarmPool
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          replicas: 0
           sandboxTemplateRef:
             name: ${metadata.name}
 

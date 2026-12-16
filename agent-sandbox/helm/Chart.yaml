@@ -22,4 +22,4 @@ sources:
 annotations:
   openchoreo.dev/module-category: AI
   openchoreo.dev/upstream-controller: "kubernetes-sigs/agent-sandbox"
-  openchoreo.dev/upstream-version: "v0.4.6"
+  openchoreo.dev/upstream-version: "v1.0.14"

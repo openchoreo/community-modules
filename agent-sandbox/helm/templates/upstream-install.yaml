@@ -5,7 +5,7 @@
 # SandboxWarmPool CRDs + controller).
 {{- $manifestURL := .Values.upstream.manifestURL }}
 {{- if eq $manifestURL "" }}
-  {{- $manifestURL = printf "https://github.com/kubernetes-sigs/agent-sandbox/releases/download/%s/manifest.yaml" .Values.upstream.version }}
+  {{- $manifestURL = printf "https://github.com/kubernetes-sigs/agent-sandbox/releases/download/%s/sandbox.yaml" .Values.upstream.version }}
 {{- end }}
 {{- $extensionsURL := .Values.upstream.extensionsManifestURL }}
 {{- if eq $extensionsURL "" }}

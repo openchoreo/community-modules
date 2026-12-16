@@ -43,7 +43,7 @@ HTTP via the annotation URL.
 |---|---|---|
 | `Sandbox` | `agents.x-k8s.io` | Stateful pod with stable identity |
 | `SandboxTemplate` | `extensions.agents.x-k8s.io` | Pod spec + isolation config |
-| `SandboxClaim` | `extensions.agents.x-k8s.io` | Claims a sandbox from a template/pool |
+| `SandboxClaim` | `extensions.agents.x-k8s.io` | Claims a sandbox from a warm pool |
 | `SandboxWarmPool` | `extensions.agents.x-k8s.io` | Pre-warmed sandbox pool |
 
 ## Prerequisites
@@ -177,19 +177,19 @@ openchoreoApi:
   config:
     resourceTree:
       rules:
-        - root: {group: extensions.agents.x-k8s.io, version: v1alpha1, kind: SandboxClaim, resource: sandboxclaims}
+        - root: {group: extensions.agents.x-k8s.io, version: v1beta1, kind: SandboxClaim, resource: sandboxclaims}
           children:
-            - kind: {group: agents.x-k8s.io, version: v1alpha1, kind: Sandbox, resource: sandboxes}
+            - kind: {group: agents.x-k8s.io, version: v1beta1, kind: Sandbox, resource: sandboxes}
               children:
                 - kind: {version: v1, kind: Pod, resource: pods}
-        - root: {group: extensions.agents.x-k8s.io, version: v1alpha1, kind: SandboxWarmPool, resource: sandboxwarmpools}
+        - root: {group: extensions.agents.x-k8s.io, version: v1beta1, kind: SandboxWarmPool, resource: sandboxwarmpools}
           children:
-            - kind: {group: agents.x-k8s.io, version: v1alpha1, kind: Sandbox, resource: sandboxes}
+            - kind: {group: agents.x-k8s.io, version: v1beta1, kind: Sandbox, resource: sandboxes}
               children:
                 - kind: {version: v1, kind: Pod, resource: pods}
 ```
 
-The tree shows a `Sandbox` and its Pod under the `SandboxClaim`, and one pair per unclaimed replica under the `SandboxWarmPool`. Only the generic `ai-agent` type renders a warm pool, and only with `warmPoolSize > 0`. When a claim adopts a sandbox from the pool, the sandbox moves under the claim.
+The tree shows a `Sandbox` and its Pod under the `SandboxClaim`, and one pair per unclaimed replica under the `SandboxWarmPool`. Every component type renders a warm pool, because a claim finds its template through one. The bundled agent types keep it at zero replicas, and the generic `ai-agent` type sizes it with `warmPoolSize`. When a claim adopts a sandbox from the pool, the sandbox moves under the claim.
 
 No extra RBAC is needed. The module's `openchoreo-agent-sandbox-access` ClusterRole already grants the data-plane cluster-agent `get` and `list` on `sandboxclaims`, `sandboxwarmpools` and `sandboxes`, and the data plane chart covers Pods.
 
@@ -204,9 +204,19 @@ See [Release Resource Tree Rules](https://openchoreo.dev/docs/next/platform-engi
 | `componentTypes.enabled` | `true` | Register the `ClusterComponentType`s (control plane). Set to `false` on data-plane-only installs |
 | `rbac.create` | `true` | Create the `openchoreo-agent-sandbox-access` RBAC (data plane). Set to `false` on control-plane-only installs |
 | `upstream.install` | `true` | Install upstream controller via pre-install Job |
-| `upstream.version` | `v0.4.6` | Upstream release version |
+| `upstream.version` | `v1.0.14` | Upstream release version |
 | `upstream.manifestURL` | `""` | Override core manifest URL (auto-built from version if empty) |
 | `upstream.extensionsManifestURL` | `""` | Override extensions manifest URL (auto-built from version if empty) |
+
+## Upgrading from upstream v0.4.x
+
+Earlier versions of this module installed upstream `v0.4.6`. Upstream removed the `v1alpha1` API in `v1.0.0`, so a cluster on `v0.4.x` can't move straight to `v1.0.14`. It has to pass through `v0.5.6` first, and some of the migration steps can't run from Helm. The component types in this chart render `v1beta1`, which `v0.5.6` also serves, so they keep working on both hops.
+
+1. **Back up** your sandbox resources, as the [v0.5.6 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v0.5.6/docs/api-migration-guide.md#before-you-start-back-up-your-data) describes.
+2. **Move to `v0.5.6`.** Follow the guide's "Flow A". Run its `bootstrap` phase **before** upgrading. Then upgrade this chart with `--set upstream.version=v0.5.6`, which takes the place of the guide's `kubectl apply` step. Then run the `migrate` phase.
+3. **Move to `v1.0.14`.** Follow the [v1.0.14 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.14/docs/api-migration-guide.md). While `v0.5.6` is still running, rewrite the `v1alpha1` owner references, check that every CRD's `storedVersions` is only `v1beta1`, and replace the CRDs with `kubectl replace`. Then upgrade this chart with the default `upstream.version`. Finish with the guide's last steps: restart kube-controller-manager and delete the leftover webhook objects.
+
+Update the [release resource tree rules](#release-resource-tree) to `v1beta1` as well.
 
 ## Uninstall
 

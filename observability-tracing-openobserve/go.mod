@@ -3,7 +3,7 @@ module github.com/openchoreo/community-modules/observability-tracing-openobserve
 go 1.27.3
 
 require (
-	github.com/getkin/kin-openapi v0.153.0
+	github.com/getkin/kin-openapi v0.154.0
 	github.com/oapi-codegen/runtime v1.8.0
 )
 

@@ -4,7 +4,7 @@ go 1.26.5
 
 require (
 	cloud.google.com/go/monitoring v1.32.1
-	github.com/getkin/kin-openapi v0.153.0
+	github.com/getkin/kin-openapi v0.154.0
 	github.com/google/uuid v1.6.0
 	github.com/oapi-codegen/runtime v1.8.0
 	google.golang.org/api v0.318.0

@@ -4,7 +4,7 @@ go 1.26.1
 
 require (
 	cloud.google.com/go/trace v1.18.1
-	github.com/getkin/kin-openapi v0.153.0
+	github.com/getkin/kin-openapi v0.154.0
 	github.com/oapi-codegen/runtime v1.8.0
 	google.golang.org/api v0.317.0
 	google.golang.org/grpc v1.85.0

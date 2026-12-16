@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -26,30 +26,30 @@ const (
 	// EvObjectName is the name of the Kubernetes object the event involves.
 	EvObjectName = "resource.k8s.object.name"
 
-	// evLabelPrefix is the prefix for OpenChoreo labels copied onto the event's
+	// evLabelPrefix is the prefix for OpenRiti labels copied onto the event's
 	// involved object by the k8seventenrich processor.
 	evLabelPrefix = "resource.k8s.object.label."
 
-	// EvComponentName is the OpenChoreo component name label field path.
+	// EvComponentName is the OpenRiti component name label field path.
 	EvComponentName = evLabelPrefix + ComponentName
-	// EvComponentID is the OpenChoreo component UID label field path.
+	// EvComponentID is the OpenRiti component UID label field path.
 	EvComponentID = evLabelPrefix + ComponentID
-	// EvProjectName is the OpenChoreo project name label field path.
+	// EvProjectName is the OpenRiti project name label field path.
 	EvProjectName = evLabelPrefix + ProjectName
-	// EvProjectID is the OpenChoreo project UID label field path.
+	// EvProjectID is the OpenRiti project UID label field path.
 	EvProjectID = evLabelPrefix + ProjectID
-	// EvResourceName is the OpenChoreo Resource name label field path.
+	// EvResourceName is the OpenRiti Resource name label field path.
 	EvResourceName = evLabelPrefix + ResourceName
-	// EvResourceID is the OpenChoreo Resource UID label field path.
+	// EvResourceID is the OpenRiti Resource UID label field path.
 	EvResourceID = evLabelPrefix + ResourceID
-	// EvEnvironmentName is the OpenChoreo environment name label field path.
+	// EvEnvironmentName is the OpenRiti environment name label field path.
 	EvEnvironmentName = evLabelPrefix + EnvironmentName
-	// EvEnvironmentID is the OpenChoreo environment UID label field path.
+	// EvEnvironmentID is the OpenRiti environment UID label field path.
 	EvEnvironmentID = evLabelPrefix + EnvironmentID
-	// EvReleaseLineID is the OpenChoreo release line UID label field path.
+	// EvReleaseLineID is the OpenRiti release line UID label field path.
 	EvReleaseLineID = evLabelPrefix + ReleaseLineID
 	// EvReleaseLineComponentID is the component UID label field path on a release line's pods.
 	EvReleaseLineComponentID = evLabelPrefix + ReleaseLineComponentID
-	// EvNamespaceName is the OpenChoreo namespace name label field path.
+	// EvNamespaceName is the OpenRiti namespace name label field path.
 	EvNamespaceName = evLabelPrefix + NamespaceName
 )

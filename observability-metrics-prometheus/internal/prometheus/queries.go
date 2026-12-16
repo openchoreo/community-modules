@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package prometheus
@@ -10,22 +10,22 @@ import (
 
 // Kubernetes label constants used for Prometheus metric label filtering.
 const (
-	LabelComponentUID   = "openchoreo.dev/component-uid"
-	LabelProjectUID     = "openchoreo.dev/project-uid"
-	LabelEnvironmentUID = "openchoreo.dev/environment-uid"
-	LabelReleaseLineUID = "openchoreo.dev/release-line-uid"
+	LabelComponentUID   = "openriti.dev/component-uid"
+	LabelProjectUID     = "openriti.dev/project-uid"
+	LabelEnvironmentUID = "openriti.dev/environment-uid"
+	LabelReleaseLineUID = "openriti.dev/release-line-uid"
 	// LabelReleaseLineComponentUID is the component UID on a release line's pods, which don't
 	// carry LabelComponentUID.
-	LabelReleaseLineComponentUID = "openchoreo.dev/release-line-component-uid"
-	LabelResourceUID             = "openchoreo.dev/resource-uid"
-	LabelNamespace               = "openchoreo.dev/namespace"
-	LabelComponent               = "openchoreo.dev/component"
-	LabelProject                 = "openchoreo.dev/project"
-	LabelEnvironment             = "openchoreo.dev/environment"
+	LabelReleaseLineComponentUID = "openriti.dev/release-line-component-uid"
+	LabelResourceUID             = "openriti.dev/resource-uid"
+	LabelNamespace               = "openriti.dev/namespace"
+	LabelComponent               = "openriti.dev/component"
+	LabelProject                 = "openriti.dev/project"
+	LabelEnvironment             = "openriti.dev/environment"
 )
 
 // prometheusLabelName converts a Kubernetes label name to a Prometheus metric label name.
-// e.g., "openchoreo.dev/component-uid" becomes "label_openchoreo_dev_component_uid"
+// e.g., "openriti.dev/component-uid" becomes "label_openriti_dev_component_uid"
 func prometheusLabelName(kubernetesLabel string) string {
 	label := strings.ReplaceAll(kubernetesLabel, "-", "_")
 	label = strings.ReplaceAll(label, ".", "_")
@@ -322,7 +322,7 @@ func Build99thPercentileHTTPRequestLatencyQuery(podLabels, sumByClause, groupLef
 // ----------------------------
 
 // Output label names used by runtime topology queries to carry the resolved
-// OpenChoreo component names and UIDs after the kube_pod_labels join.
+// OpenRiti component names and UIDs after the kube_pod_labels join.
 const (
 	RuntimeTopologySrcComponentNameLabel = "src_component"
 	RuntimeTopologyDstComponentNameLabel = "dst_component"
@@ -355,7 +355,7 @@ func BuildRuntimeTopologyLabelFilter(namespace, componentUID, projectUID, enviro
 // kube_pod_labels (filtered by labelFilter) onto Hubble's per-side keys.
 // `side` is either "source" or "destination". The resulting series carries
 // both a name label (`outputNameLabel`) and a UID label (`outputUIDLabel`)
-// for the OpenChoreo component.
+// for the OpenRiti component.
 func buildHubblePodMappingExprWithSide(side, outputNameLabel, outputUIDLabel, labelFilter string) string {
 	nsLabel := side + "_namespace"
 	podLabel := side + "_pod"

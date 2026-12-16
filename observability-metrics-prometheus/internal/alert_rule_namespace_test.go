@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/k8s"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/k8s"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 const sharedRuleName = "api-development-1a2b3c4d-cpu-high"

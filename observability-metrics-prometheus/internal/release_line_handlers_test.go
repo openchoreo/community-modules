@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 func TestQueryMetrics_ReleaseLineHeader(t *testing.T) {
@@ -24,9 +24,9 @@ func TestQueryMetrics_ReleaseLineHeader(t *testing.T) {
 		allLines *bool
 		want     string
 	}{
-		"one line":   {line: strPtr(lineUID), want: `label_openchoreo_dev_release_line_uid="` + lineUID + `"`},
-		"every line": {allLines: &allLines, want: `label_openchoreo_dev_release_line_component_uid="comp-uid"`},
-		"main line":  {want: `label_openchoreo_dev_component_uid="comp-uid",label_openchoreo_dev_release_line_uid=""`},
+		"one line":   {line: strPtr(lineUID), want: `label_openriti_dev_release_line_uid="` + lineUID + `"`},
+		"every line": {allLines: &allLines, want: `label_openriti_dev_release_line_component_uid="comp-uid"`},
+		"main line":  {want: `label_openriti_dev_component_uid="comp-uid",label_openriti_dev_release_line_uid=""`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var mu sync.Mutex
@@ -69,7 +69,7 @@ func TestQueryMetrics_ReleaseLineHeader(t *testing.T) {
 				}
 			}
 			if got := w.Header().Get(releaseLineAppliedHeader); got != "true" {
-				t.Errorf("OpenChoreo-Release-Line-Applied = %q, want true", got)
+				t.Errorf("OpenRiti-Release-Line-Applied = %q, want true", got)
 			}
 		})
 	}

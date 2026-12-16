@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -13,21 +13,21 @@ func ReplaceDots(s string) string {
 
 // Kubernetes label keys used for log filtering and identification.
 const (
-	ComponentID   = "openchoreo.dev/component-uid"
-	EnvironmentID = "openchoreo.dev/environment-uid"
-	ProjectID     = "openchoreo.dev/project-uid"
-	ReleaseLineID = "openchoreo.dev/release-line-uid"
+	ComponentID   = "openriti.dev/component-uid"
+	EnvironmentID = "openriti.dev/environment-uid"
+	ProjectID     = "openriti.dev/project-uid"
+	ReleaseLineID = "openriti.dev/release-line-uid"
 	// ReleaseLineComponentID is the component UID on a release line's pods, which don't carry ComponentID.
-	ReleaseLineComponentID = "openchoreo.dev/release-line-component-uid"
-	ResourceID             = "openchoreo.dev/resource-uid"
-	ResourceName           = "openchoreo.dev/resource"
-	ReleaseLineName        = "openchoreo.dev/release-line"
-	ComponentName          = "openchoreo.dev/component"
-	EnvironmentName        = "openchoreo.dev/environment"
-	ProjectName            = "openchoreo.dev/project"
+	ReleaseLineComponentID = "openriti.dev/release-line-component-uid"
+	ResourceID             = "openriti.dev/resource-uid"
+	ResourceName           = "openriti.dev/resource"
+	ReleaseLineName        = "openriti.dev/release-line"
+	ComponentName          = "openriti.dev/component"
+	EnvironmentName        = "openriti.dev/environment"
+	ProjectName            = "openriti.dev/project"
 	Version                = "version"
 	VersionID              = "version_id"
-	NamespaceName          = "openchoreo.dev/namespace"
+	NamespaceName          = "openriti.dev/namespace"
 	BuildID                = "build-name"
 	BuildUUID              = "uuid"
 	Target                 = "target"

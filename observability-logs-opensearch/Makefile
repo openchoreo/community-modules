@@ -1,9 +1,9 @@
 CFG_DIR := internal/api
 OAPI_CODEGEN_VERSION ?= v2.5.1
-# The adapter contract is owned by openchoreo/openchoreo. Override SPEC to generate
+# The adapter contract is owned by openriti-platform/openriti. Override SPEC to generate
 # against a local checkout or a branch while a contract change is still in review, e.g.
-#   make openapi-codegen SPEC=../../openchoreo/openapi/observability-logs-adapter-api.yaml
-SPEC ?= https://raw.githubusercontent.com/openchoreo/openchoreo/main/openapi/observability-logs-adapter-api.yaml
+#   make openapi-codegen SPEC=../../openriti/openapi/observability-logs-adapter-api.yaml
+SPEC ?= https://raw.githubusercontent.com/openriti-platform/openriti/main/openapi/observability-logs-adapter-api.yaml
 
 .PHONY: oapi-codegen-install openapi-codegen unit-test
 

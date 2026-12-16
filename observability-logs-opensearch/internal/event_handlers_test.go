@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/api/gen"
-	osearch "github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
+	osearch "github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 // eventsSearchServer returns a test server that responds with a single enriched event hit.
@@ -43,11 +43,11 @@ func eventsSearchServer(t *testing.T) *httptest.Server {
 								"k8s.namespace.name": "dp-default-default-development-f8e58905",
 							},
 							"resource": map[string]interface{}{
-								"k8s.object.kind": "Job",
-								"k8s.object.name": "github-issue-reporter-development-5e31cab9-29677704",
-								"k8s.object.label.openchoreo.dev/component":     "github-issue-reporter",
-								"k8s.object.label.openchoreo.dev/component-uid": "a022c8af-78c8-4fa2-a9fd-51eb8579ecb2",
-								"k8s.object.label.openchoreo.dev/namespace":     "default",
+								"k8s.object.kind":                             "Job",
+								"k8s.object.name":                             "github-issue-reporter-development-5e31cab9-29677704",
+								"k8s.object.label.openriti.dev/component":     "github-issue-reporter",
+								"k8s.object.label.openriti.dev/component-uid": "a022c8af-78c8-4fa2-a9fd-51eb8579ecb2",
+								"k8s.object.label.openriti.dev/namespace":     "default",
 							},
 						},
 					},

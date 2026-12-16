@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -14,10 +14,10 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openchoreo/community-modules/finops-opencost/internal/api/gen"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/observer"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/opencost"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/recommend"
+	"github.com/openriti-platform/community-modules/finops-opencost/internal/api/gen"
+	"github.com/openriti-platform/community-modules/finops-opencost/internal/observer"
+	"github.com/openriti-platform/community-modules/finops-opencost/internal/opencost"
+	"github.com/openriti-platform/community-modules/finops-opencost/internal/recommend"
 )
 
 const componentUID = "14e6fe2a-820a-481e-9a96-018e86a241fa"
@@ -42,18 +42,18 @@ func TestGetComponentCostsAggregatesPods(t *testing.T) {
 	// Two pods of the same component should be summed with cost-weighted efficiency.
 	body := `{"code":200,"data":[{
 	  "pod-a": {"properties":{"labels":{
-	      "openchoreo_dev_component_uid":"` + componentUID + `",
-	      "openchoreo_dev_component":"checkout",
-	      "openchoreo_dev_project_uid":"` + projectUID + `",
-	      "openchoreo_dev_project":"gcp",
-	      "openchoreo_dev_environment":"development"}},
+	      "openriti_dev_component_uid":"` + componentUID + `",
+	      "openriti_dev_component":"checkout",
+	      "openriti_dev_project_uid":"` + projectUID + `",
+	      "openriti_dev_project":"gcp",
+	      "openriti_dev_environment":"development"}},
 	    "cpuCost":2.0,"ramCost":1.0,"cpuEfficiency":0.5,"ramEfficiency":0.8},
 	  "pod-b": {"properties":{"labels":{
-	      "openchoreo_dev_component_uid":"` + componentUID + `",
-	      "openchoreo_dev_component":"checkout",
-	      "openchoreo_dev_project_uid":"` + projectUID + `",
-	      "openchoreo_dev_project":"gcp",
-	      "openchoreo_dev_environment":"development"}},
+	      "openriti_dev_component_uid":"` + componentUID + `",
+	      "openriti_dev_component":"checkout",
+	      "openriti_dev_project_uid":"` + projectUID + `",
+	      "openriti_dev_project":"gcp",
+	      "openriti_dev_environment":"development"}},
 	    "cpuCost":2.0,"ramCost":1.0,"cpuEfficiency":0.5,"ramEfficiency":0.8}
 	}]}`
 
@@ -138,10 +138,10 @@ func TestGetRecommendationsHappyPath(t *testing.T) {
 	openCostSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"code":200,"data":[{
 		  "pod-a": {"properties":{"labels":{
-		      "openchoreo_dev_component_uid":"`+componentUID+`",
-		      "openchoreo_dev_component":"checkout",
-		      "openchoreo_dev_project_uid":"`+projectUID+`",
-		      "openchoreo_dev_project":"gcp"}},
+		      "openriti_dev_component_uid":"`+componentUID+`",
+		      "openriti_dev_component":"checkout",
+		      "openriti_dev_project_uid":"`+projectUID+`",
+		      "openriti_dev_project":"gcp"}},
 		    "cpuCost":24.0,"cpuCoreHours":24.0,"ramCost":24.0,"ramByteHours":24.0}
 		}]}`)
 	}))
@@ -201,10 +201,10 @@ func TestGetRecommendationsScalesCostByRequestRatio(t *testing.T) {
 	openCostSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"code":200,"data":[{
 		  "pod-a": {"properties":{"labels":{
-		      "openchoreo_dev_component_uid":"`+componentUID+`",
-		      "openchoreo_dev_component":"checkout",
-		      "openchoreo_dev_project_uid":"`+projectUID+`",
-		      "openchoreo_dev_project":"gcp"}},
+		      "openriti_dev_component_uid":"`+componentUID+`",
+		      "openriti_dev_component":"checkout",
+		      "openriti_dev_project_uid":"`+projectUID+`",
+		      "openriti_dev_project":"gcp"}},
 		    "cpuCost":10.0,"ramCost":10.0}
 		}]}`)
 	}))
@@ -321,8 +321,8 @@ func TestGetComponentCostsWithGranularityAndSkipsUnlabeled(t *testing.T) {
 	body := `{"code":200,"data":[{
 	  "unlabeled": {"properties":{"labels":{}},"cpuCost":1.0,"ramCost":1.0},
 	  "pod-a": {"properties":{"labels":{
-	      "openchoreo_dev_component_uid":"` + componentUID + `",
-	      "openchoreo_dev_component":"checkout"}},
+	      "openriti_dev_component_uid":"` + componentUID + `",
+	      "openriti_dev_component":"checkout"}},
 	    "cpuCost":0.0,"ramCost":0.0,"totalEfficiency":0.7}
 	}]}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -436,8 +436,8 @@ func TestGetRecommendationsSkipsComponentOnMetricsError(t *testing.T) {
 	openCostSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"code":200,"data":[{
 		  "pod-a": {"properties":{"labels":{
-		      "openchoreo_dev_component_uid":"`+componentUID+`",
-		      "openchoreo_dev_component":"checkout"}},
+		      "openriti_dev_component_uid":"`+componentUID+`",
+		      "openriti_dev_component":"checkout"}},
 		    "cpuCost":1.0,"cpuCoreHours":1.0}
 		}]}`)
 	}))

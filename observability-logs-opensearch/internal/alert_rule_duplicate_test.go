@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/api/gen"
-	osearch "github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
+	osearch "github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 // addDuplicateMonitor adds a second monitor of the namespace's rule under its current name, the way

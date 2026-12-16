@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opencost
@@ -23,8 +23,8 @@ func TestQueryAllocations(t *testing.T) {
 	        "properties": {
 	          "namespace": "dp-default",
 	          "labels": {
-	            "openchoreo_dev_component_uid": "14e6fe2a-820a-481e-9a96-018e86a241fa",
-	            "openchoreo_dev_component": "checkout"
+	            "openriti_dev_component_uid": "14e6fe2a-820a-481e-9a96-018e86a241fa",
+	            "openriti_dev_component": "checkout"
 	          }
 	        },
 	        "cpuCost": 1.5,

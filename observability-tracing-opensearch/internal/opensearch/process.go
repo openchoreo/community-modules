@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -62,13 +62,13 @@ func ParseSpanEntry(hit Hit) Span {
 	var componentUID, projectUID string
 	if resource, ok := source["resource"].(map[string]interface{}); ok {
 		// A release line's pods carry the component UID under their own label.
-		for _, key := range []string{"openchoreo.dev/component-uid", "openchoreo.dev/release-line-component-uid"} {
+		for _, key := range []string{"openriti.dev/component-uid", "openriti.dev/release-line-component-uid"} {
 			if str, ok := resource[key].(string); ok && str != "" {
 				componentUID = str
 				break
 			}
 		}
-		if val, ok := resource["openchoreo.dev/project-uid"]; ok {
+		if val, ok := resource["openriti.dev/project-uid"]; ok {
 			if str, ok := val.(string); ok {
 				projectUID = str
 			}
@@ -88,19 +88,19 @@ func ParseSpanEntry(hit Hit) Span {
 	}
 
 	entry := Span{
-		DurationNanoseconds:    durationNanoseconds,
-		EndTime:                endTime,
-		Name:                   getString("name"),
-		OpenChoreoComponentUID: componentUID,
-		OpenChoreoProjectUID:   projectUID,
-		ParentSpanID:           getString("parentSpanId"),
-		StartTime:              startTime,
-		SpanID:                 getString("spanId"),
-		SpanKind:               getString("kind"),
-		Status:                 DetermineSpanStatus(source),
-		StatusMessage:          DetermineSpanStatusMessage(source),
-		Attributes:             attributes,
-		ResourceAttributes:     resourceAttributes,
+		DurationNanoseconds:  durationNanoseconds,
+		EndTime:              endTime,
+		Name:                 getString("name"),
+		OpenRitiComponentUID: componentUID,
+		OpenRitiProjectUID:   projectUID,
+		ParentSpanID:         getString("parentSpanId"),
+		StartTime:            startTime,
+		SpanID:               getString("spanId"),
+		SpanKind:             getString("kind"),
+		Status:               DetermineSpanStatus(source),
+		StatusMessage:        DetermineSpanStatusMessage(source),
+		Attributes:           attributes,
+		ResourceAttributes:   resourceAttributes,
 	}
 
 	return entry

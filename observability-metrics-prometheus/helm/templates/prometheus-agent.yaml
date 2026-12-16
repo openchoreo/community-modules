@@ -1,14 +1,14 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 {{- if eq .Values.global.installationMode "multiClusterExporter" }}
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: PrometheusAgent
 metadata:
-  name: openchoreo-prometheus-agent
+  name: openriti-prometheus-agent
   namespace: {{ .Release.Namespace }}
 spec:
-  serviceAccountName: openchoreo-prometheus-agent
+  serviceAccountName: openriti-prometheus-agent
   {{- with .Values.prometheusCustomizations.agent.image }}
   image: {{ . | quote }}
   {{- end }}

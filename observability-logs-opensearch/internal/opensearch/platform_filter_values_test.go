@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -30,7 +30,7 @@ func termsAgg(t *testing.T, query map[string]interface{}) map[string]interface{}
 
 func TestPlatformFilterField(t *testing.T) {
 	for filter, want := range map[string]string{
-		"clusterInstance": "openchoreo_cluster_instance",
+		"clusterInstance": "openriti_cluster_instance",
 		"namespace":       "kubernetes.namespace_name",
 		"podName":         "kubernetes.pod_name",
 		"containerName":   "kubernetes.container_name",
@@ -92,7 +92,7 @@ func TestBuildPlatformLogFilterValuesQuery_AppliesOtherFilters(t *testing.T) {
 		EndTime:        "2026-09-02T00:00:00Z",
 		Namespaces:     []string{"ns1"},
 		ContainerNames: []string{"ct1"},
-		Labels:         map[string]string{"openchoreo.dev/plane": "dataplane"},
+		Labels:         map[string]string{"openriti.dev/plane": "dataplane"},
 	}
 	query := qb.BuildPlatformLogFilterValuesQuery(params, KubernetesPodName, "", 100)
 
@@ -103,7 +103,7 @@ func TestBuildPlatformLogFilterValuesQuery_AppliesOtherFilters(t *testing.T) {
 	if findClause(conds, "terms", KubernetesContainerName) == nil {
 		t.Error("containerName filter did not reach the query")
 	}
-	if findClause(conds, "term", "kubernetes.labels.openchoreo_dev/plane") == nil {
+	if findClause(conds, "term", "kubernetes.labels.openriti_dev/plane") == nil {
 		t.Error("label filter did not reach the query")
 	}
 	if findClause(conds, "range", "@timestamp") == nil {

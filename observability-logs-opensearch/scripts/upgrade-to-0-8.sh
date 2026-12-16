@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-NS="${NS:-openchoreo-observability-plane}"
+NS="${NS:-openriti-observability-plane}"
 OS_SECRET="${OS_SECRET:-opensearch-admin-credentials}"
 OS_SERVICE="${OS_SERVICE:-svc/opensearch}"
 LOCAL_PORT="${LOCAL_PORT:-9200}"
@@ -81,7 +81,7 @@ expect_ack "adding the release line labels" "$(OS -XPUT "$BASE/k8s-events-*/_map
               "properties": {
                 "label": {
                   "properties": {
-                    "openchoreo": {
+                    "openriti": {
                       "properties": {
                         "dev/release-line": {
                           "type": "keyword"

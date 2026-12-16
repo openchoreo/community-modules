@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 // createMockPrometheusServer creates a test HTTP server that mocks Prometheus API

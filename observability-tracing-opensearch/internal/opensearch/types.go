@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -69,19 +69,19 @@ type Hit struct {
 
 // Span represents a parsed span entry from OpenSearch.
 type Span struct {
-	DurationNanoseconds    int64                  `json:"durationNanoseconds"`
-	EndTime                time.Time              `json:"endTime"`
-	Name                   string                 `json:"name"`
-	OpenChoreoComponentUID string                 `json:"openChoreoComponentUid"`
-	OpenChoreoProjectUID   string                 `json:"openChoreoProjectUid"`
-	ParentSpanID           string                 `json:"parentSpanId"`
-	SpanID                 string                 `json:"spanId"`
-	SpanKind               string                 `json:"spanKind"`
-	StartTime              time.Time              `json:"startTime"`
-	Status                 string                 `json:"status,omitempty"`
-	StatusMessage          string                 `json:"statusMessage,omitempty"`
-	Attributes             map[string]interface{} `json:"attributes,omitempty"`
-	ResourceAttributes     map[string]interface{} `json:"resourceAttributes,omitempty"`
+	DurationNanoseconds  int64                  `json:"durationNanoseconds"`
+	EndTime              time.Time              `json:"endTime"`
+	Name                 string                 `json:"name"`
+	OpenRitiComponentUID string                 `json:"openRitiComponentUid"`
+	OpenRitiProjectUID   string                 `json:"openRitiProjectUid"`
+	ParentSpanID         string                 `json:"parentSpanId"`
+	SpanID               string                 `json:"spanId"`
+	SpanKind             string                 `json:"spanKind"`
+	StartTime            time.Time              `json:"startTime"`
+	Status               string                 `json:"status,omitempty"`
+	StatusMessage        string                 `json:"statusMessage,omitempty"`
+	Attributes           map[string]interface{} `json:"attributes,omitempty"`
+	ResourceAttributes   map[string]interface{} `json:"resourceAttributes,omitempty"`
 }
 
 // TracesRequestParams holds request body parameters for traces.

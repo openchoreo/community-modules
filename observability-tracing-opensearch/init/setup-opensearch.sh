@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 ## NOTE
@@ -87,25 +87,25 @@ otelTracesIndexTemplate='
             "k8s.pod.uid": {
               "type": "keyword"
             },
-            "openchoreo.dev/component-uid": {
+            "openriti.dev/component-uid": {
               "type": "keyword"
             },
-            "openchoreo.dev/environment-uid": {
+            "openriti.dev/environment-uid": {
               "type": "keyword"
             },
-            "openchoreo.dev/namespace": {
+            "openriti.dev/namespace": {
               "type": "keyword"
             },
-            "openchoreo.dev/project-uid": {
+            "openriti.dev/project-uid": {
               "type": "keyword"
             },
-            "openchoreo.dev/release-line": {
+            "openriti.dev/release-line": {
               "type": "keyword"
             },
-            "openchoreo.dev/release-line-uid": {
+            "openriti.dev/release-line-uid": {
               "type": "keyword"
             },
-            "openchoreo.dev/release-line-component-uid": {
+            "openriti.dev/release-line-component-uid": {
               "type": "keyword"
             },
             "service.name": {
@@ -130,7 +130,7 @@ otelTracesIndexTemplate='
   }
 }'
 
-# TODO: "openchoreo.dev/organization-uid": should be removed or refactored
+# TODO: "openriti.dev/organization-uid": should be removed or refactored
 
 # Extra field mappings for the trace index template, from the chart's openSearchSetup.traceIndexMappings.
 # The template maps only the fields the adapter queries; span attributes are stored but not searchable, so
@@ -382,7 +382,7 @@ elif [ -z "$rawQueryUsername" ] || [ -z "$rawQueryPassword" ]; then
         "rawQueryUsername and rawQueryPassword keys"
 else
     echo -e "\nCreating the read-only user for raw trace queries..."
-    rawQueryRole="openchoreo_traces_reader"
+    rawQueryRole="openriti_traces_reader"
     rawQueryIndexPattern="${RAW_QUERY_INDEX_PATTERN:-otel-traces-*}"
 
     # Format: (path1 payload1 path2 payload2 ...)

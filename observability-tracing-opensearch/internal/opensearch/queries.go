@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -53,7 +53,7 @@ func BuildTracesQuery(params TracesRequestParams) map[string]interface{} {
 	if params.EnvironmentUID != "" {
 		filterConditions = append(filterConditions, map[string]interface{}{
 			"term": map[string]interface{}{
-				"resource.openchoreo.dev/environment-uid": params.EnvironmentUID,
+				"resource.openriti.dev/environment-uid": params.EnvironmentUID,
 			},
 		})
 	}
@@ -61,7 +61,7 @@ func BuildTracesQuery(params TracesRequestParams) map[string]interface{} {
 	if params.ProjectUID != "" {
 		filterConditions = append(filterConditions, map[string]interface{}{
 			"term": map[string]interface{}{
-				"resource.openchoreo.dev/project-uid": params.ProjectUID,
+				"resource.openriti.dev/project-uid": params.ProjectUID,
 			},
 		})
 	}
@@ -69,7 +69,7 @@ func BuildTracesQuery(params TracesRequestParams) map[string]interface{} {
 	if params.Namespace != "" {
 		filterConditions = append(filterConditions, map[string]interface{}{
 			"term": map[string]interface{}{
-				"resource.openchoreo.dev/namespace": params.Namespace,
+				"resource.openriti.dev/namespace": params.Namespace,
 			},
 		})
 	}
@@ -121,7 +121,7 @@ func BuildTracesAggregationQuery(params TracesRequestParams) map[string]interfac
 	if params.EnvironmentUID != "" {
 		filterConditions = append(filterConditions, map[string]interface{}{
 			"term": map[string]interface{}{
-				"resource.openchoreo.dev/environment-uid": params.EnvironmentUID,
+				"resource.openriti.dev/environment-uid": params.EnvironmentUID,
 			},
 		})
 	}
@@ -129,7 +129,7 @@ func BuildTracesAggregationQuery(params TracesRequestParams) map[string]interfac
 	if params.ProjectUID != "" {
 		filterConditions = append(filterConditions, map[string]interface{}{
 			"term": map[string]interface{}{
-				"resource.openchoreo.dev/project-uid": params.ProjectUID,
+				"resource.openriti.dev/project-uid": params.ProjectUID,
 			},
 		})
 	}
@@ -137,7 +137,7 @@ func BuildTracesAggregationQuery(params TracesRequestParams) map[string]interfac
 	if params.Namespace != "" {
 		filterConditions = append(filterConditions, map[string]interface{}{
 			"term": map[string]interface{}{
-				"resource.openchoreo.dev/namespace": params.Namespace,
+				"resource.openriti.dev/namespace": params.Namespace,
 			},
 		})
 	}
@@ -271,9 +271,9 @@ func BuildSpanDetailsQuery(traceID string, spanID string) map[string]interface{}
 }
 
 const (
-	componentUIDAttribute            = "resource.openchoreo.dev/component-uid"
-	releaseLineUIDAttribute          = "resource.openchoreo.dev/release-line-uid"
-	releaseLineComponentUIDAttribute = "resource.openchoreo.dev/release-line-component-uid"
+	componentUIDAttribute            = "resource.openriti.dev/component-uid"
+	releaseLineUIDAttribute          = "resource.openriti.dev/release-line-uid"
+	releaseLineComponentUIDAttribute = "resource.openriti.dev/release-line-component-uid"
 )
 
 // componentScopeFilter matches spans of components by release line. The component UIDs alone keep

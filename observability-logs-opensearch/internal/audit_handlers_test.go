@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/api/gen"
-	osearch "github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
+	osearch "github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 var (
@@ -82,14 +82,14 @@ func auditHit(id, eventTime string) map[string]interface{} {
 			"action":   "create_project",
 			"category": "management",
 			"result":   "success",
-			"producer": "openchoreo-api",
+			"producer": "openriti-api",
 			"kubernetes": map[string]interface{}{
-				"namespace_name": "openchoreo-control-plane",
-				"pod_name":       "openchoreo-api-abc",
+				"namespace_name": "openriti-control-plane",
+				"pod_name":       "openriti-api-abc",
 				"container_name": "api-server",
 			},
-			"openchoreo_cluster_instance": "singleCluster",
-			"log":                         `{"msg":"AUDIT-LOG"}`,
+			"openriti_cluster_instance": "singleCluster",
+			"log":                       `{"msg":"AUDIT-LOG"}`,
 		},
 	}
 }
@@ -169,7 +169,7 @@ func TestQueryAuditLogs_ReturnsRecordsAndCollectorInfo(t *testing.T) {
 // publishedAuditLine is a 1.1 record as the producer writes it.
 const publishedAuditLine = `{"schema_version":"1.1","event_id":"evt-1","event_time":"2026-09-01T10:00:00Z",` +
 	`"actor":{"type":"user","id":"u1"},"action":"list_secrets","category":"access","result":"success",` +
-	`"producer":"openchoreo-api","surface":"rest","operation_id":"ListSecrets",` +
+	`"producer":"openriti-api","surface":"rest","operation_id":"ListSecrets",` +
 	`"resource":{"type":"secret","namespace":"acme"},` +
 	`"request":{"parameters":{"container":"api","sinceSeconds":3600,` +
 	`"actor":{"id":["alice"]},"search_scope":{"namespace":"acme"}}},` +

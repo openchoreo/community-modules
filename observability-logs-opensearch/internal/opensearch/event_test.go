@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -137,7 +137,7 @@ func TestBuildComponentEventsQuery(t *testing.T) {
 	}
 
 	// Ensure field paths use dotted (not underscore) keys.
-	if EvComponentID != "resource.k8s.object.label.openchoreo.dev/component-uid" {
+	if EvComponentID != "resource.k8s.object.label.openriti.dev/component-uid" {
 		t.Errorf("unexpected component-uid field path: %s", EvComponentID)
 	}
 }
@@ -397,15 +397,15 @@ func TestParseEventHit(t *testing.T) {
 				"k8s.namespace.name": "dp-default-default-development-f8e58905",
 			},
 			"resource": map[string]interface{}{
-				"k8s.object.kind": "Job",
-				"k8s.object.name": "github-issue-reporter-development-5e31cab9-29677704",
-				"k8s.object.label.openchoreo.dev/component":       "github-issue-reporter",
-				"k8s.object.label.openchoreo.dev/component-uid":   "a022c8af-78c8-4fa2-a9fd-51eb8579ecb2",
-				"k8s.object.label.openchoreo.dev/project":         "default",
-				"k8s.object.label.openchoreo.dev/project-uid":     "fc480b7a-d4bb-4638-b39d-66b317f24fe7",
-				"k8s.object.label.openchoreo.dev/environment":     "development",
-				"k8s.object.label.openchoreo.dev/environment-uid": "cb6b3d47-f636-4e2d-aaa3-1b2b70283401",
-				"k8s.object.label.openchoreo.dev/namespace":       "default",
+				"k8s.object.kind":                               "Job",
+				"k8s.object.name":                               "github-issue-reporter-development-5e31cab9-29677704",
+				"k8s.object.label.openriti.dev/component":       "github-issue-reporter",
+				"k8s.object.label.openriti.dev/component-uid":   "a022c8af-78c8-4fa2-a9fd-51eb8579ecb2",
+				"k8s.object.label.openriti.dev/project":         "default",
+				"k8s.object.label.openriti.dev/project-uid":     "fc480b7a-d4bb-4638-b39d-66b317f24fe7",
+				"k8s.object.label.openriti.dev/environment":     "development",
+				"k8s.object.label.openriti.dev/environment-uid": "cb6b3d47-f636-4e2d-aaa3-1b2b70283401",
+				"k8s.object.label.openriti.dev/namespace":       "default",
 			},
 		},
 	}

@@ -56,7 +56,7 @@ data:
     [FILTER]
         Name modify
         Match kube.*
-        Set openchoreo_cluster_instance {{ .Values.fluentBitCustomizations.clusterInstance }}
+        Set openriti_cluster_instance {{ .Values.fluentBitCustomizations.clusterInstance }}
 {{- if .Values.auditLogs.enabled }}
 
 {{- range $p := .Values.auditLogs.producers }}

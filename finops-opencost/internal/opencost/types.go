@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opencost
@@ -6,19 +6,19 @@ package opencost
 import "time"
 
 // OpenCost sanitizes Kubernetes label keys by replacing dots and dashes with
-// underscores, so the openchoreo.dev/* labels are stored under these keys.
+// underscores, so the openriti.dev/* labels are stored under these keys.
 const (
-	LabelNamespace      = "openchoreo_dev_namespace"
-	LabelProject        = "openchoreo_dev_project"
-	LabelProjectUID     = "openchoreo_dev_project_uid"
-	LabelComponent      = "openchoreo_dev_component"
-	LabelComponentUID   = "openchoreo_dev_component_uid"
-	LabelEnvironment    = "openchoreo_dev_environment"
-	LabelEnvironmentUID = "openchoreo_dev_environment_uid"
-	LabelReleaseLineUID = "openchoreo_dev_release_line_uid"
+	LabelNamespace      = "openriti_dev_namespace"
+	LabelProject        = "openriti_dev_project"
+	LabelProjectUID     = "openriti_dev_project_uid"
+	LabelComponent      = "openriti_dev_component"
+	LabelComponentUID   = "openriti_dev_component_uid"
+	LabelEnvironment    = "openriti_dev_environment"
+	LabelEnvironmentUID = "openriti_dev_environment_uid"
+	LabelReleaseLineUID = "openriti_dev_release_line_uid"
 	// LabelReleaseLineComponentUID is the component UID on a release line's pods, which don't
 	// carry LabelComponentUID.
-	LabelReleaseLineComponentUID = "openchoreo_dev_release_line_component_uid"
+	LabelReleaseLineComponentUID = "openriti_dev_release_line_component_uid"
 )
 
 type AllocationResponse struct {

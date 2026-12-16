@@ -1,6 +1,6 @@
 # Observability Events Collector (OpenTelemetry)
 
-[![Codecov](https://codecov.io/gh/openchoreo/community-modules/branch/main/graph/badge.svg?flag=observability-events-otel-collector)](https://app.codecov.io/gh/openchoreo/community-modules?flags%5B0%5D=observability-events-otel-collector)
+[![Codecov](https://codecov.io/gh/openriti-platform/community-modules/branch/main/graph/badge.svg?flag=observability-events-otel-collector)](https://app.codecov.io/gh/openriti-platform/community-modules?flags%5B0%5D=observability-events-otel-collector)
 
 This module deploys a purpose-built [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/)
 distribution that collects **Kubernetes events** cluster-wide and enriches each
@@ -31,7 +31,7 @@ reference, see [`k8seventenrichprocessor/README.md`](k8seventenrichprocessor/REA
 
 ## Prerequisites
 
-- [OpenChoreo](https://openchoreo.dev) installed with the **observability plane**
+- [OpenRiti](https://openriti.dev) installed with the **observability plane**
   enabled.
 - A log/event backend to export to (e.g. an `observability-logs-*` module such
   as OpenSearch or OpenObserve). The collector is **backend-agnostic** and ships
@@ -43,9 +43,9 @@ Install the chart into the observability plane namespace:
 
 ```bash
 helm upgrade --install observability-events-otel-collector \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-events-otel-collector \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-events-otel-collector \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.3.0
 ```
 
@@ -53,7 +53,7 @@ Out of the box the collector enriches events and prints them to its pod log via
 the `debug` exporter (nothing is stored durably yet). Watch it run:
 
 ```bash
-kubectl -n openchoreo-observability-plane logs -f deploy/events-collector
+kubectl -n openriti-observability-plane logs -f deploy/events-collector
 ```
 
 ## Choosing a backend
@@ -71,8 +71,8 @@ Compatible with `observability-logs-opensearch` community module (>= version 0.6
 
 ```bash
 helm upgrade --install observability-events-otel-collector \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-events-otel-collector \
-  --namespace openchoreo-observability-plane --version 0.3.0 \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-events-otel-collector \
+  --namespace openriti-observability-plane --version 0.3.0 \
   -f - <<'EOF'
 collector:
   extraEnv: &opensearchEnv
@@ -142,7 +142,7 @@ polling every 5 seconds, until the template exists. Each check is bounded by
 responding still retries instead of blocking forever. Watch it with:
 
 ```bash
-kubectl -n openchoreo-observability-plane logs deploy/events-collector -c wait-for-index-template
+kubectl -n openriti-observability-plane logs deploy/events-collector -c wait-for-index-template
 ```
 
 The credentials come from the `&opensearchEnv` YAML anchor, so the init container reuses the same
@@ -163,7 +163,7 @@ collector:
         - sh
         - -c
         - |
-          SNI=opensearch.observability.openchoreo.localhost
+          SNI=opensearch.observability.openriti.localhost
           HOST=host.k3d.internal
           PORT=11085
           until [ "$(curl -sk -o /dev/null -w '%{http_code}' \
@@ -188,7 +188,7 @@ certificate signed by a private CA, put the CA in a Secret and mount it with
 built-in volumes and mounts.
 
 ```bash
-kubectl -n openchoreo-observability-plane create secret generic telemetry-ca --from-file=ca.crt
+kubectl -n openriti-observability-plane create secret generic telemetry-ca --from-file=ca.crt
 ```
 
 ```yaml
@@ -214,8 +214,8 @@ Compatible with `observability-logs-openobserve` community module (>= version 0.
 
 ```bash
 helm upgrade --install observability-events-otel-collector \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-events-otel-collector \
-  --namespace openchoreo-observability-plane --create-namespace --version 0.3.0 \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-events-otel-collector \
+  --namespace openriti-observability-plane --create-namespace --version 0.3.0 \
   -f - <<'EOF'
 collector:
   extraEnv:
@@ -294,10 +294,10 @@ WORKSPACE_ARM_ID=$(az monitor log-analytics workspace show -g "$RG" -n "$WORKSPA
 **1. Data Collection Endpoint (DCE):**
 
 ```bash
-az monitor data-collection endpoint create -g "$RG" -n openchoreo-events-dce \
+az monitor data-collection endpoint create -g "$RG" -n openriti-events-dce \
   -l "$LOCATION" --public-network-access Enabled
-DCE_ARM_ID=$(az monitor data-collection endpoint show -g "$RG" -n openchoreo-events-dce --query id -o tsv)
-DCE_LOGS_ENDPOINT=$(az monitor data-collection endpoint show -g "$RG" -n openchoreo-events-dce \
+DCE_ARM_ID=$(az monitor data-collection endpoint show -g "$RG" -n openriti-events-dce --query id -o tsv)
+DCE_LOGS_ENDPOINT=$(az monitor data-collection endpoint show -g "$RG" -n openriti-events-dce \
   --query logsIngestion.endpoint -o tsv)
 ```
 
@@ -311,12 +311,12 @@ cat > events-dcr.json <<EOF
 {
   "location": "$LOCATION",
   "properties": {
-    "description": "OpenChoreo Kubernetes events (OTLP) to Log Analytics",
+    "description": "OpenRiti Kubernetes events (OTLP) to Log Analytics",
     "dataCollectionEndpointId": "$DCE_ARM_ID",
     "directDataSources": {
       "otelLogs": [
         {
-          "name": "openchoreoEvents",
+          "name": "openritiEvents",
           "streams": ["Microsoft-OTLP-Logs"],
           "enrichWithResourceAttributes": ["*"]
         }
@@ -334,7 +334,7 @@ cat > events-dcr.json <<EOF
 }
 EOF
 
-DCR_ARM_ID="/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RG/providers/Microsoft.Insights/dataCollectionRules/openchoreo-events-dcr"
+DCR_ARM_ID="/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RG/providers/Microsoft.Insights/dataCollectionRules/openriti-events-dcr"
 az rest --method put --url "https://management.azure.com${DCR_ARM_ID}?api-version=2024-03-11" \
   --body @events-dcr.json
 DCR_IMMUTABLE_ID=$(az rest --method get --url "https://management.azure.com${DCR_ARM_ID}?api-version=2024-03-11" \
@@ -346,18 +346,18 @@ federated to the collector's ServiceAccount (`events-collector` unless
 `fullnameOverride` / `serviceAccount.name` is set):
 
 ```bash
-az identity create -g "$RG" -n openchoreo-events-collector -l "$LOCATION"
-COLLECTOR_CLIENT_ID=$(az identity show -g "$RG" -n openchoreo-events-collector --query clientId -o tsv)
-COLLECTOR_PRINCIPAL_ID=$(az identity show -g "$RG" -n openchoreo-events-collector --query principalId -o tsv)
+az identity create -g "$RG" -n openriti-events-collector -l "$LOCATION"
+COLLECTOR_CLIENT_ID=$(az identity show -g "$RG" -n openriti-events-collector --query clientId -o tsv)
+COLLECTOR_PRINCIPAL_ID=$(az identity show -g "$RG" -n openriti-events-collector --query principalId -o tsv)
 
 az role assignment create --assignee-object-id "$COLLECTOR_PRINCIPAL_ID" \
   --assignee-principal-type ServicePrincipal \
   --role "Monitoring Metrics Publisher" --scope "$DCR_ARM_ID"
 
 OIDC_ISSUER=$(az aks show -g "$RG" -n "$AKS_NAME" --query oidcIssuerProfile.issuerUrl -o tsv)
-az identity federated-credential create -g "$RG" --identity-name openchoreo-events-collector \
+az identity federated-credential create -g "$RG" --identity-name openriti-events-collector \
   -n "events-collector-$AKS_NAME" --issuer "$OIDC_ISSUER" \
-  --subject "system:serviceaccount:openchoreo-observability-plane:events-collector" \
+  --subject "system:serviceaccount:openriti-observability-plane:events-collector" \
   --audiences api://AzureADTokenExchange
 ```
 
@@ -369,8 +369,8 @@ and DCR.
 
 ```bash
 helm upgrade --install observability-events-otel-collector \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-events-otel-collector \
-  --namespace openchoreo-observability-plane --create-namespace --version 0.3.0 \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-events-otel-collector \
+  --namespace openriti-observability-plane --create-namespace --version 0.3.0 \
   -f - <<EOF
 serviceAccount:
   annotations:
@@ -452,8 +452,8 @@ no separate mechanism is needed for `${env:...}`:
 
 ```bash
 helm upgrade --install observability-events-otel-collector \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-events-otel-collector \
-  --namespace openchoreo-observability-plane --version 0.3.0 \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-events-otel-collector \
+  --namespace openriti-observability-plane --version 0.3.0 \
   -f - <<'EOF'
 collector:
   extraEnv:
@@ -468,8 +468,8 @@ extraProcessors:
   resource/cluster_identity:
     attributes:
       - { key: cloud.region, value: "${env:REGION}", action: upsert }
-      - { key: openchoreo.plane_kind, value: "${env:PLANE_KIND}", action: upsert }
-      - { key: openchoreo.plane_name, value: "${env:PLANE_NAME}", action: upsert }
+      - { key: openriti.plane_kind, value: "${env:PLANE_KIND}", action: upsert }
+      - { key: openriti.plane_name, value: "${env:PLANE_NAME}", action: upsert }
 
 pipelineProcessors:
   - k8seventenrich
@@ -529,9 +529,9 @@ enrichment:
   labels:
     enabled: true
     include: # optional: only these labels (empty = all)
-      - openchoreo.dev/component
-      - openchoreo.dev/project
-      - openchoreo.dev/environment
+      - openriti.dev/component
+      - openriti.dev/project
+      - openriti.dev/environment
   annotations:
     enabled: true # off by default
     include:
@@ -563,8 +563,8 @@ persistence:
 
 ```bash
 helm upgrade --install observability-events-otel-collector \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-events-otel-collector \
-  --namespace openchoreo-observability-plane --version 0.3.0 --reuse-values \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-events-otel-collector \
+  --namespace openriti-observability-plane --version 0.3.0 --reuse-values \
   --set persistence.enabled=true \
   --set persistence.storageClassName=<your-storage-class>
 ```
@@ -577,7 +577,7 @@ With the wait in place, the pod holds at `Init:0/1` until the template exists. C
 waiting for:
 
 ```bash
-kubectl -n openchoreo-observability-plane logs deploy/events-collector -c wait-for-index-template
+kubectl -n openriti-observability-plane logs deploy/events-collector -c wait-for-index-template
 ```
 
 Repeated `Waiting for OpenSearch index template k8s-events...` means the template is still missing
@@ -610,10 +610,10 @@ make docker-build  # container image (override DOCKER=... for a nerdctl wrapper)
 ## Compatibility
 
 > **Note:** The chart version in the install commands targets the development
-> version of OpenChoreo. Refer to the table below for the version matching your
-> OpenChoreo installation.
+> version of OpenRiti. Refer to the table below for the version matching your
+> OpenRiti installation.
 
-| Module Version | OpenChoreo Version |
+| Module Version | OpenRiti Version |
 | -------------- | ------------------ |
 | >= v0.3.x      | >= v1.4.x          |
 | >= v0.1.x      | >= v1.2.x          |

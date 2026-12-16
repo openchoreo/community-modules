@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -11,7 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 var prometheusRuleResource = schema.GroupResource{Group: "monitoring.coreos.com", Resource: "prometheusrules"}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-tracing-opensearch/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-tracing-opensearch/internal/opensearch"
+	"github.com/openriti-platform/community-modules/observability-tracing-opensearch/internal/api/gen"
+	"github.com/openriti-platform/community-modules/observability-tracing-opensearch/internal/opensearch"
 )
 
 func rawRequest(body string) gen.QueryRawTracesRequestObject {

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openchoreo/community-modules/finops-opencost/internal/api/gen"
+	"github.com/openriti-platform/community-modules/finops-opencost/internal/api/gen"
 )
 
 type contextKey string

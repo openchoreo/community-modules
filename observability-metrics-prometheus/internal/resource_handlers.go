@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 // QueryResourceMetrics queries Prometheus for the CPU and memory metrics of one Resource in one environment.

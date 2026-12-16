@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/api/gen"
-	osearch "github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
+	osearch "github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 func TestQueryLogs_ReleaseLineHeader(t *testing.T) {
@@ -60,8 +60,8 @@ func TestQueryLogs_ReleaseLineHeader(t *testing.T) {
 			if !strings.Contains(searchBody, tt.wantInBody) {
 				t.Errorf("the line scope did not reach the OpenSearch query, want %s in %s", tt.wantInBody, searchBody)
 			}
-			if got := ok.Headers.OpenChoreoReleaseLineApplied; got != "true" {
-				t.Errorf("OpenChoreo-Release-Line-Applied = %q, want true", got)
+			if got := ok.Headers.OpenRitiReleaseLineApplied; got != "true" {
+				t.Errorf("OpenRiti-Release-Line-Applied = %q, want true", got)
 			}
 		})
 	}

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -15,9 +15,9 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/observer"
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
+	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/observer"
+	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 // LogsHandler implements the generated StrictServerInterface.
@@ -198,7 +198,7 @@ func (h *LogsHandler) queryComponentLogs(ctx context.Context, req *gen.LogsQuery
 
 	return gen.QueryLogs200JSONResponse{
 		Body:    resp,
-		Headers: gen.QueryLogs200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineID, params.ComponentID)},
+		Headers: gen.QueryLogs200ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineID, params.ComponentID)},
 	}, nil
 }
 
@@ -498,7 +498,7 @@ func (h *LogsHandler) queryUnscopedEvents(ctx context.Context, req *gen.EventsQu
 // limit is the size actually sent to OpenSearch; the query counts one past it, so a total greater
 // than the events returned tells the caller the window holds more than it just read and must be
 // resumed from the last event's timestamp rather than treated as read.
-// releaseLineApplied is the OpenChoreo-Release-Line-Applied header value for a query scoped to a
+// releaseLineApplied is the OpenRiti-Release-Line-Applied header value for a query scoped to a
 // component or one of its release lines, which this adapter matches by line: "true" when it was,
 // empty otherwise.
 func releaseLineApplied(releaseLineID, componentID string) string {
@@ -522,7 +522,7 @@ func (h *LogsHandler) executeEventsQuery(
 
 	return gen.QueryEvents200JSONResponse{
 		Body:    resp,
-		Headers: gen.QueryEvents200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineHeader},
+		Headers: gen.QueryEvents200ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineHeader},
 	}, nil
 }
 
@@ -748,7 +748,7 @@ func (h *LogsHandler) CreateAlertRule(ctx context.Context, request gen.CreateAle
 			LastSyncedAt:  &now,
 		},
 		Headers: gen.CreateAlertRule201ResponseHeaders{
-			OpenChoreoReleaseLineApplied: releaseLineApplied(params.Metadata.ReleaseLineUID, params.Metadata.ComponentUID),
+			OpenRitiReleaseLineApplied: releaseLineApplied(params.Metadata.ReleaseLineUID, params.Metadata.ComponentUID),
 		},
 	}, nil
 }
@@ -929,7 +929,7 @@ func (h *LogsHandler) UpdateAlertRule(ctx context.Context, request gen.UpdateAle
 			LastSyncedAt:  &now,
 		},
 		Headers: gen.UpdateAlertRule200ResponseHeaders{
-			OpenChoreoReleaseLineApplied: releaseLineApplied(params.Metadata.ReleaseLineUID, params.Metadata.ComponentUID),
+			OpenRitiReleaseLineApplied: releaseLineApplied(params.Metadata.ReleaseLineUID, params.Metadata.ComponentUID),
 		},
 	}, nil
 }

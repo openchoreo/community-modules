@@ -1,4 +1,4 @@
-module github.com/openchoreo/community-modules/observability-events-otel-collector/k8seventenrichprocessor
+module github.com/openriti-platform/community-modules/observability-events-otel-collector/k8seventenrichprocessor
 
 go 1.27.4
 

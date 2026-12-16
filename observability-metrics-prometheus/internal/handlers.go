@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -19,10 +19,10 @@ import (
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/k8s"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/observer"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/k8s"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/observer"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 const (
@@ -338,7 +338,7 @@ func (h *MetricsHandler) CreateAlertRule(ctx context.Context, request gen.Create
 		}
 		return gen.CreateAlertRule201JSONResponse{
 			Body:    buildSyncResponse(action, params.Name, backendID, gen.Synced),
-			Headers: gen.CreateAlertRule201ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
+			Headers: gen.CreateAlertRule201ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
 		}, nil
 	}
 
@@ -388,7 +388,7 @@ func (h *MetricsHandler) CreateAlertRule(ctx context.Context, request gen.Create
 
 	return gen.CreateAlertRule201JSONResponse{
 		Body:    buildSyncResponse(gen.Created, params.Name, backendID, status),
-		Headers: gen.CreateAlertRule201ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
+		Headers: gen.CreateAlertRule201ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
 	}, nil
 }
 
@@ -474,7 +474,7 @@ func (h *MetricsHandler) UpdateAlertRule(ctx context.Context, request gen.Update
 		}
 		return gen.UpdateAlertRule200JSONResponse{
 			Body:    buildSyncResponse(action, request.RuleName, backendID, gen.Synced),
-			Headers: gen.UpdateAlertRule200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
+			Headers: gen.UpdateAlertRule200ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
 		}, nil
 	}
 
@@ -508,7 +508,7 @@ func (h *MetricsHandler) UpdateAlertRule(ctx context.Context, request gen.Update
 		h.logger.Debug("PrometheusRule unchanged, skipping update", "rule_name", request.RuleName)
 		return gen.UpdateAlertRule200JSONResponse{
 			Body:    buildSyncResponse(gen.Unchanged, request.RuleName, backendID, gen.Synced),
-			Headers: gen.UpdateAlertRule200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
+			Headers: gen.UpdateAlertRule200ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
 		}, nil
 	}
 
@@ -523,7 +523,7 @@ func (h *MetricsHandler) UpdateAlertRule(ctx context.Context, request gen.Update
 	h.logger.Info("PrometheusRule updated", "rule_name", request.RuleName, "backend_id", backendID)
 	return gen.UpdateAlertRule200JSONResponse{
 		Body:    buildSyncResponse(gen.Updated, request.RuleName, backendID, gen.Synced),
-		Headers: gen.UpdateAlertRule200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
+		Headers: gen.UpdateAlertRule200ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
 	}, nil
 }
 
@@ -576,7 +576,7 @@ func (h *MetricsHandler) migrateLegacyRule(
 		"legacy_name", legacy.Name, "backend_id", backendID)
 	return gen.UpdateAlertRule200JSONResponse{
 		Body:    buildSyncResponse(gen.Updated, params.Name, backendID, gen.Synced),
-		Headers: gen.UpdateAlertRule200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
+		Headers: gen.UpdateAlertRule200ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUID)},
 	}, nil
 }
 
@@ -814,14 +814,14 @@ func mapPrometheusRuleToAlertRuleResponse(pr *monitoringv1.PrometheusRule, ruleN
 	// A rule synced before the annotation existed falls back to its expression, which names the
 	// component unless the rule is a release line's.
 	componentUID := cmp.Or(rule.Annotations[prometheus.ComponentUIDAnnotation],
-		extractPromLabelValue(expr, "label_openchoreo_dev_component_uid"))
+		extractPromLabelValue(expr, "label_openriti_dev_component_uid"))
 	if uid := parseUUID(componentUID); uid != nil {
 		resp.Metadata.ComponentUid = uid
 	}
-	if uid := parseUUID(extractPromLabelValue(expr, "label_openchoreo_dev_project_uid")); uid != nil {
+	if uid := parseUUID(extractPromLabelValue(expr, "label_openriti_dev_project_uid")); uid != nil {
 		resp.Metadata.ProjectUid = uid
 	}
-	if uid := parseUUID(extractPromLabelValue(expr, "label_openchoreo_dev_environment_uid")); uid != nil {
+	if uid := parseUUID(extractPromLabelValue(expr, "label_openriti_dev_environment_uid")); uid != nil {
 		resp.Metadata.EnvironmentUid = uid
 	}
 
@@ -985,9 +985,9 @@ func derefString(s *string) string {
 
 // releaseLineAppliedHeader confirms to the observer that a result was restricted to the
 // requested release line.
-const releaseLineAppliedHeader = "OpenChoreo-Release-Line-Applied"
+const releaseLineAppliedHeader = "OpenRiti-Release-Line-Applied"
 
-// releaseLineApplied is the OpenChoreo-Release-Line-Applied header value for a request scoped to a
+// releaseLineApplied is the OpenRiti-Release-Line-Applied header value for a request scoped to a
 // component or one of its release lines, which this adapter matches by line: "true" when it was,
 // empty otherwise.
 func releaseLineApplied(releaseLineUID, componentUID string) string {

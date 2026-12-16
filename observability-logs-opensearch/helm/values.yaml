@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 global:
@@ -183,7 +183,7 @@ fluent-bit:
 
 auditLogs:
   # Route audit records to their own index and retention instead of the container
-  # logs. Requires fluent-bit where openchoreo-api and observer run.
+  # logs. Requires fluent-bit where openriti-api and observer run.
   #
   # Only routing is gated on this. The index template and retention policy apply on
   # every install, because an audit-logs-* index created ahead of its template gets
@@ -209,11 +209,11 @@ auditLogs:
   # should be reviewed as such. A non-default release namespace requires editing
   # these or audit collection silently stops.
   producers:
-    - producer: openchoreo-api
-      namespace: openchoreo-control-plane
+    - producer: openriti-api
+      namespace: openriti-control-plane
       container: api-server
     - producer: observer
-      namespace: openchoreo-observability-plane
+      namespace: openriti-observability-plane
       container: observer
 
 openSearch:
@@ -242,7 +242,7 @@ openSearch:
   singleNode: true
 
 ## -----------------------------------------------------------
-## Values for OpenChoreo specific customizations and workloads
+## Values for OpenRiti specific customizations and workloads
 ## -----------------------------------------------------------
 
 fluentBitCustomizations:
@@ -261,7 +261,7 @@ openSearchCluster:
   # mandatory for TLSRoute).
   tlsRoute:
     hostnames:
-      - "opensearch.observability.openchoreo.localhost"
+      - "opensearch.observability.openriti.localhost"
 
   bootstrap:
     resources:
@@ -323,10 +323,10 @@ openSearchCluster:
 
 adapter:
   enabled: true
-  observerUrl: "http://observer-internal.openchoreo-observability-plane:8081"
+  observerUrl: "http://observer-internal.openriti-observability-plane:8081"
   openSearchSecretName: ""
   image:
-    repository: "cr.openchoreo.dev/openchoreo/observability-logs-opensearch-adapter"
+    repository: "cr.openriti.dev/openriti-platform/observability-logs-opensearch-adapter"
     tag: ""
   resources:
     limits:
@@ -339,10 +339,10 @@ adapter:
 openSearchSetup:
   enabled: true
   image:
-    repository: "cr.openchoreo.dev/openchoreo/observability-logs-opensearch-setup"
+    repository: "cr.openriti.dev/openriti-platform/observability-logs-opensearch-setup"
   openSearchSecretName: ""
 
-  alertingWebhookUrl: "http://observer-internal.openchoreo-observability-plane:8081/api/v1alpha1/alerts/webhook"
+  alertingWebhookUrl: "http://observer-internal.openriti-observability-plane:8081/api/v1alpha1/alerts/webhook"
 
   dataRetentionTime:
     containerLogs: "30d"

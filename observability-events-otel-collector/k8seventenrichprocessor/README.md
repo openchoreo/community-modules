@@ -126,9 +126,9 @@ processors:
   k8seventenrich:
     labels:
       include:
-        - openchoreo.dev/component
-        - openchoreo.dev/project
-        - openchoreo.dev/environment
+        - openriti.dev/component
+        - openriti.dev/project
+        - openriti.dev/environment
     annotations:
       enabled: true # off by default; enable explicitly
       include:

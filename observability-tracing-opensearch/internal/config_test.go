@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -214,7 +214,7 @@ func TestLoadConfig_RawQueryCredentials(t *testing.T) {
 		t.Errorf("raw query credentials should be unset by default, got %q", cfg.RawQueryUsername)
 	}
 
-	t.Setenv("OPENSEARCH_RAW_QUERY_USERNAME", "openchoreo-traces-reader")
+	t.Setenv("OPENSEARCH_RAW_QUERY_USERNAME", "openriti-traces-reader")
 	if _, err := LoadConfig(); err == nil {
 		t.Error("expected an error for a raw query username without a password")
 	}
@@ -224,7 +224,7 @@ func TestLoadConfig_RawQueryCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.RawQueryUsername != "openchoreo-traces-reader" || cfg.RawQueryPassword != "secret" {
+	if cfg.RawQueryUsername != "openriti-traces-reader" || cfg.RawQueryPassword != "secret" {
 		t.Errorf("got %q / %q", cfg.RawQueryUsername, cfg.RawQueryPassword)
 	}
 }

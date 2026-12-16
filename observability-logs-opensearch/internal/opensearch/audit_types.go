@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -34,7 +34,7 @@ type AuditRecord struct {
 	// Stamped by the collector rather than the emitting service, so they are worth
 	// comparing against the record's own producer claim.
 	Kubernetes      AuditCollectorInfo `json:"kubernetes"`
-	ClusterInstance string             `json:"openchoreo_cluster_instance"`
+	ClusterInstance string             `json:"openriti_cluster_instance"`
 }
 
 // AuditActor is who performed the action. ID is unique only within Issuer.

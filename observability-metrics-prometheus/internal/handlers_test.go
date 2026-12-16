@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -19,9 +19,9 @@ import (
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/observer"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/observer"
+	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 func testLogger() *slog.Logger {
@@ -434,14 +434,14 @@ func TestExtractPromLabelValue(t *testing.T) {
 	}{
 		{
 			name:      "found",
-			expr:      `kube_pod_labels{label_openchoreo_dev_component_uid="a3d8e7f2-4c9b-4a1e-8d3f-5b7c9e2a4d6f",label_openchoreo_dev_project_uid="b4e9f8a3-5d0c-4b2f-9e4a-6c8d0f3b5e7a"}`,
-			labelName: "label_openchoreo_dev_component_uid",
+			expr:      `kube_pod_labels{label_openriti_dev_component_uid="a3d8e7f2-4c9b-4a1e-8d3f-5b7c9e2a4d6f",label_openriti_dev_project_uid="b4e9f8a3-5d0c-4b2f-9e4a-6c8d0f3b5e7a"}`,
+			labelName: "label_openriti_dev_component_uid",
 			want:      "a3d8e7f2-4c9b-4a1e-8d3f-5b7c9e2a4d6f",
 		},
 		{
 			name:      "not found",
-			expr:      `kube_pod_labels{label_openchoreo_dev_namespace="test"}`,
-			labelName: "label_openchoreo_dev_component_uid",
+			expr:      `kube_pod_labels{label_openriti_dev_namespace="test"}`,
+			labelName: "label_openriti_dev_component_uid",
 			want:      "",
 		},
 	}
@@ -837,9 +837,9 @@ func TestMapPrometheusRuleToAlertRuleResponse(t *testing.T) {
 							Alert: "TestAlert",
 							Expr: intstr.FromString(
 								`(sum(rate(container_cpu_usage_seconds_total{` +
-									`label_openchoreo_dev_component_uid="` + componentUID + `",` +
-									`label_openchoreo_dev_project_uid="` + projectUID + `",` +
-									`label_openchoreo_dev_environment_uid="` + envUID + `"` +
+									`label_openriti_dev_component_uid="` + componentUID + `",` +
+									`label_openriti_dev_project_uid="` + projectUID + `",` +
+									`label_openriti_dev_environment_uid="` + envUID + `"` +
 									`}[2m])) / sum(...)) * 100 > 80`,
 							),
 							For: &forDuration,
@@ -968,9 +968,9 @@ func TestUsageAlertExpressionRoundTrip(t *testing.T) {
 				t.Errorf("extractPromOperatorAndThreshold() = %q, %v; want lte, 37.5", op, threshold)
 			}
 			for label, want := range map[string]string{
-				"label_openchoreo_dev_component_uid":   componentUID,
-				"label_openchoreo_dev_project_uid":     projectUID,
-				"label_openchoreo_dev_environment_uid": environmentUID,
+				"label_openriti_dev_component_uid":   componentUID,
+				"label_openriti_dev_project_uid":     projectUID,
+				"label_openriti_dev_environment_uid": environmentUID,
 			} {
 				if got := extractPromLabelValue(expr, label); got != want {
 					t.Errorf("extractPromLabelValue(%s) = %q, want %q", label, got, want)

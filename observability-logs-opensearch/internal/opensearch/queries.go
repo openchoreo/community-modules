@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -868,7 +868,7 @@ func (qb *QueryBuilder) BuildLogAlertingRuleMonitorBody(params AlertingRuleReque
 					Actions: []MonitorTriggerAction{
 						{
 							Name:          "action-" + params.Metadata.Name,
-							DestinationID: "openchoreo-observer-alerting-webhook",
+							DestinationID: "openriti-observer-alerting-webhook",
 							MessageTemplate: MonitorMessageTemplate{
 								Source: buildWebhookMessageTemplate(params),
 								Lang:   "mustache",

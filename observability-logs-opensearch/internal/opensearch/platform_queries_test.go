@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -46,10 +46,10 @@ func TestBuildPlatformLogsQuery_AllFilters(t *testing.T) {
 		StartTime:        "2026-08-14T16:30:00Z",
 		EndTime:          "2026-08-14T17:30:00Z",
 		ClusterInstances: []string{"cluster1", "cluster2"},
-		Namespaces:       []string{"openchoreo-control-plane"},
+		Namespaces:       []string{"openriti-control-plane"},
 		PodNames:         []string{"controller-manager-abc"},
 		ContainerNames:   []string{"manager"},
-		Labels:           map[string]string{"openchoreo.dev/plane": "controlplane"},
+		Labels:           map[string]string{"openriti.dev/plane": "controlplane"},
 		SearchPhrase:     "reconcile",
 		LogLevels:        []string{"ERROR"},
 		Limit:            50,
@@ -71,7 +71,7 @@ func TestBuildPlatformLogsQuery_AllFilters(t *testing.T) {
 		want  []string
 	}{
 		{ClusterInstanceField, []string{"cluster1", "cluster2"}},
-		{KubernetesNamespaceName, []string{"openchoreo-control-plane"}},
+		{KubernetesNamespaceName, []string{"openriti-control-plane"}},
 		{KubernetesPodName, []string{"controller-manager-abc"}},
 		{KubernetesContainerName, []string{"manager"}},
 	} {
@@ -96,17 +96,17 @@ func TestBuildPlatformLogsQuery_LabelKeysAreDotReplaced(t *testing.T) {
 		StartTime: "2026-08-14T16:30:00Z",
 		EndTime:   "2026-08-14T17:30:00Z",
 		Labels: map[string]string{
-			"openchoreo.dev/plane":    "dataplane",
-			"openchoreo.dev/plane-id": "prod",
-			"app.kubernetes.io/name":  "openbao",
+			"openriti.dev/plane":     "dataplane",
+			"openriti.dev/plane-id":  "prod",
+			"app.kubernetes.io/name": "openbao",
 		},
 	})
 
 	conds := platformMustConditions(t, query)
 	for field, want := range map[string]string{
-		"kubernetes.labels.openchoreo_dev/plane":    "dataplane",
-		"kubernetes.labels.openchoreo_dev/plane-id": "prod",
-		"kubernetes.labels.app_kubernetes_io/name":  "openbao",
+		"kubernetes.labels.openriti_dev/plane":     "dataplane",
+		"kubernetes.labels.openriti_dev/plane-id":  "prod",
+		"kubernetes.labels.app_kubernetes_io/name": "openbao",
 	} {
 		if got := findClause(conds, "term", field); got != want {
 			t.Errorf("term on %s = %v, want %v", field, got, want)
@@ -181,19 +181,19 @@ func TestBuildPlatformLogsQuery_Defaults(t *testing.T) {
 
 func TestParsePlatformLogEntry(t *testing.T) {
 	hit := Hit{Source: map[string]interface{}{
-		"@timestamp":                  "2026-08-14T16:31:00Z",
-		"log":                         "2026-08-14T16:31:00Z\tERROR\treconcile failed",
-		"openchoreo_cluster_instance": "cluster1",
+		"@timestamp":                "2026-08-14T16:31:00Z",
+		"log":                       "2026-08-14T16:31:00Z\tERROR\treconcile failed",
+		"openriti_cluster_instance": "cluster1",
 		"kubernetes": map[string]interface{}{
-			"namespace_name":  "openchoreo-control-plane",
+			"namespace_name":  "openriti-control-plane",
 			"pod_name":        "controller-manager-7f58b689b5-pwsb5",
 			"container_name":  "manager",
 			"pod_ip":          "10.0.0.7",
-			"host":            "k3d-openchoreo-server-0",
-			"container_image": "ghcr.io/openchoreo/controller:latest-dev",
+			"host":            "k3d-openriti-server-0",
+			"container_image": "ghcr.io/openriti-platform/controller:latest-dev",
 			"labels": map[string]interface{}{
-				"openchoreo_dev/plane": "controlplane",
-				"pod-template-hash":    "5565c9cdb",
+				"openriti_dev/plane": "controlplane",
+				"pod-template-hash":  "5565c9cdb",
 			},
 		},
 	}}
@@ -208,16 +208,16 @@ func TestParsePlatformLogEntry(t *testing.T) {
 		Log:             "2026-08-14T16:31:00Z\tERROR\treconcile failed",
 		LogLevel:        "ERROR",
 		ClusterInstance: "cluster1",
-		NamespaceName:   "openchoreo-control-plane",
+		NamespaceName:   "openriti-control-plane",
 		PodName:         "controller-manager-7f58b689b5-pwsb5",
 		ContainerName:   "manager",
 		PodIP:           "10.0.0.7",
-		NodeName:        "k3d-openchoreo-server-0",
-		ContainerImage:  "ghcr.io/openchoreo/controller:latest-dev",
+		NodeName:        "k3d-openriti-server-0",
+		ContainerImage:  "ghcr.io/openriti-platform/controller:latest-dev",
 		Labels: map[string]string{
-			// Stored as openchoreo_dev/plane; handed back as Kubernetes spells it.
-			"openchoreo.dev/plane": "controlplane",
-			"pod-template-hash":    "5565c9cdb",
+			// Stored as openriti_dev/plane; handed back as Kubernetes spells it.
+			"openriti.dev/plane": "controlplane",
+			"pod-template-hash":  "5565c9cdb",
 		},
 	}
 	if !entry.Timestamp.Equal(want.Timestamp) {
@@ -231,7 +231,7 @@ func TestParsePlatformLogEntry(t *testing.T) {
 
 // TestParsePlatformLogEntry_MissingFields pins that a record without kubernetes metadata
 // or a cluster stamp still parses - records predating the collector change have no
-// openchoreo_cluster_instance and must not break the response.
+// openriti_cluster_instance and must not break the response.
 func TestParsePlatformLogEntry_MissingFields(t *testing.T) {
 	entry, err := ParsePlatformLogEntry(Hit{Source: map[string]interface{}{
 		"@timestamp": "2026-08-14T16:31:00Z",
@@ -256,12 +256,12 @@ func TestParsePlatformLogEntry_MissingFields(t *testing.T) {
 func TestRestoreLabelKey(t *testing.T) {
 	for _, tc := range []struct{ stored, want string }{
 		// Prefixes are DNS subdomains and cannot contain "_", so every one was a ".".
-		{"openchoreo_dev/plane", "openchoreo.dev/plane"},
-		{"openchoreo_dev/plane-id", "openchoreo.dev/plane-id"},
+		{"openriti_dev/plane", "openriti.dev/plane"},
+		{"openriti_dev/plane-id", "openriti.dev/plane-id"},
 		{"app_kubernetes_io/name", "app.kubernetes.io/name"},
 		// Name parts may contain "_" legitimately and must survive untouched.
 		{"version_id", "version_id"},
-		{"openchoreo_dev/version_id", "openchoreo.dev/version_id"},
+		{"openriti_dev/version_id", "openriti.dev/version_id"},
 		{"pod-template-hash", "pod-template-hash"},
 		{"", ""},
 	} {

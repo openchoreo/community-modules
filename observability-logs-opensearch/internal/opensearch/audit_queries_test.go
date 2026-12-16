@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -48,7 +48,7 @@ func TestBuildAuditLogsQuery_MapsEveryFilterOntoItsField(t *testing.T) {
 		Actions:              []string{"create_project"},
 		Categories:           []string{"management"},
 		Results:              []string{"success"},
-		Producers:            []string{"openchoreo-api"},
+		Producers:            []string{"openriti-api"},
 		Surfaces:             []string{"rest"},
 		OperationIDs:         []string{"CreateProject"},
 		RequestIDs:           []string{"req-1"},
@@ -90,7 +90,7 @@ func TestBuildAuditLogsQuery_MapsEveryFilterOntoItsField(t *testing.T) {
 		{"action", []string{"create_project"}},
 		{"category", []string{"management"}},
 		{"result", []string{"success"}},
-		{"producer", []string{"openchoreo-api"}},
+		{"producer", []string{"openriti-api"}},
 		{"surface", []string{"rest"}},
 		{"operation_id", []string{"CreateProject"}},
 		{"request_id", []string{"req-1"}},

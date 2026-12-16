@@ -1,5 +1,5 @@
 {{/*
-Copyright 2026 The OpenChoreo Authors
+Copyright 2026 The OpenRiti Authors
 SPDX-License-Identifier: Apache-2.0
 */}}
 
@@ -30,7 +30,7 @@ two installs in different namespaces don't collide on a cluster-wide object.
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
-app.kubernetes.io/part-of: openchoreo
+app.kubernetes.io/part-of: openriti
 {{ include "events-collector.selectorLabels" . }}
 {{- end -}}
 

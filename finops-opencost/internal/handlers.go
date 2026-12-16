@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -13,10 +13,10 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openchoreo/community-modules/finops-opencost/internal/api/gen"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/observer"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/opencost"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/recommend"
+	"github.com/openriti-platform/community-modules/finops-opencost/internal/api/gen"
+	"github.com/openriti-platform/community-modules/finops-opencost/internal/observer"
+	"github.com/openriti-platform/community-modules/finops-opencost/internal/opencost"
+	"github.com/openriti-platform/community-modules/finops-opencost/internal/recommend"
 )
 
 // maxRecommendationConcurrency bounds the number of in-flight Observer metrics
@@ -92,7 +92,7 @@ func (h *CostHandler) GetComponentCosts(ctx context.Context, request gen.GetComp
 
 	return gen.GetComponentCosts200JSONResponse{
 		Body:    gen.CostResponse{Items: items},
-		Headers: gen.GetComponentCosts200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUid, params.ComponentUid)},
+		Headers: gen.GetComponentCosts200ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUid, params.ComponentUid)},
 	}, nil
 }
 
@@ -245,11 +245,11 @@ func (h *CostHandler) GetRecommendations(ctx context.Context, request gen.GetRec
 
 	return gen.GetRecommendations200JSONResponse{
 		Body:    gen.RecommendationResponse{Items: items},
-		Headers: gen.GetRecommendations200ResponseHeaders{OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUid, params.ComponentUid)},
+		Headers: gen.GetRecommendations200ResponseHeaders{OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUid, params.ComponentUid)},
 	}, nil
 }
 
-// releaseLineApplied is the OpenChoreo-Release-Line-Applied header value: "true" when the
+// releaseLineApplied is the OpenRiti-Release-Line-Applied header value: "true" when the
 // response was scoped to a component or one of its release lines, which this adapter matches by
 // line.
 func releaseLineApplied(releaseLineUID, componentUID *openapi_types.UUID) string {

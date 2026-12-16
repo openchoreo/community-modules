@@ -1,4 +1,4 @@
-module github.com/openchoreo/community-modules/finops-opencost
+module github.com/openriti-platform/community-modules/finops-opencost
 
 go 1.27.3
 

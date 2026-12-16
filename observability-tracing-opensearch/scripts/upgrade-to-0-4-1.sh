@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-NS=openchoreo-observability-plane
+NS=openriti-observability-plane
 OS_SECRET=opensearch-admin-credentials
 LOCAL_PORT=9200
 

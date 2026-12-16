@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package prometheus
@@ -10,7 +10,7 @@ import (
 
 const testReleaseLineUID = "93f65294-926f-475b-98f1-dc4f152f38da"
 
-var releaseLineMatcher = `label_openchoreo_dev_release_line_uid="` + testReleaseLineUID + `"`
+var releaseLineMatcher = `label_openriti_dev_release_line_uid="` + testReleaseLineUID + `"`
 
 func TestPodLabels_ReleaseLine(t *testing.T) {
 	selectors := map[string]func(line string) string{
@@ -19,7 +19,7 @@ func TestPodLabels_ReleaseLine(t *testing.T) {
 	}
 	for name, build := range selectors {
 		t.Run(name, func(t *testing.T) {
-			if got := build(""); !strings.Contains(got, `label_openchoreo_dev_release_line_uid=""`) {
+			if got := build(""); !strings.Contains(got, `label_openriti_dev_release_line_uid=""`) {
 				t.Errorf("the main line's selector must exclude release line pods: %s", got)
 			}
 			got := build(testReleaseLineUID)
@@ -48,8 +48,8 @@ func TestBuildAlertExpression_ReleaseLine(t *testing.T) {
 }
 
 func TestRuntimeTopologyMapping_ReleaseLineComponentUID(t *testing.T) {
-	expr := buildHubblePodMappingExprWithSide("source", "src_component", "src_component_uid", `label_openchoreo_dev_namespace="ns"`)
-	want := `"src_component_uid", "$1", "label_openchoreo_dev_release_line_component_uid", "(.+)")`
+	expr := buildHubblePodMappingExprWithSide("source", "src_component", "src_component_uid", `label_openriti_dev_namespace="ns"`)
+	want := `"src_component_uid", "$1", "label_openriti_dev_release_line_component_uid", "(.+)")`
 	if !strings.HasSuffix(expr, want) {
 		t.Errorf("a release line pod's component UID must fill the topology UID label, got %s", expr)
 	}

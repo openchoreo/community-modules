@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # Values for the upstream OpenCost dependency chart.
@@ -10,12 +10,12 @@ opencost:
   opencost:
     prometheus:
       internal:
-        namespaceName: openchoreo-observability-plane
-        serviceName: openchoreo-observability-prometheus
+        namespaceName: openriti-observability-plane
+        serviceName: openriti-observability-prometheus
         port: 9091
 
     exporter:
-      defaultClusterId: openchoreo
+      defaultClusterId: openriti
       replicas: 1
       resources:
         requests:
@@ -70,7 +70,7 @@ adapter:
   logLevel: "INFO"
 
   image:
-    repository: "cr.openchoreo.dev/openchoreo/finops-opencost-adapter"
+    repository: "cr.openriti.dev/openriti-platform/finops-opencost-adapter"
     tag: ""
     pullPolicy: IfNotPresent
 

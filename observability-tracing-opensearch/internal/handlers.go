@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-tracing-opensearch/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-tracing-opensearch/internal/opensearch"
+	"github.com/openriti-platform/community-modules/observability-tracing-opensearch/internal/api/gen"
+	"github.com/openriti-platform/community-modules/observability-tracing-opensearch/internal/opensearch"
 )
 
 const (
@@ -130,7 +130,7 @@ func (h *TracingHandler) QuerySpansForTrace(ctx context.Context, request gen.Que
 	return gen.QuerySpansForTrace200JSONResponse{
 		Body: toSpansListResponse(spans, total, tookMs, params.IncludeAttributes),
 		Headers: gen.QuerySpansForTrace200ResponseHeaders{
-			OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUIDs),
+			OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUIDs),
 		},
 	}, nil
 }
@@ -190,12 +190,12 @@ func (h *TracingHandler) queryTracesWithAggregation(ctx context.Context, params 
 	return gen.QueryTraces200JSONResponse{
 		Body: toTracesListResponse(traces, totalCount, response.Took),
 		Headers: gen.QueryTraces200ResponseHeaders{
-			OpenChoreoReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUIDs),
+			OpenRitiReleaseLineApplied: releaseLineApplied(params.ReleaseLineUID, params.ComponentUIDs),
 		},
 	}, nil
 }
 
-// releaseLineApplied is the OpenChoreo-Release-Line-Applied header value for a query scoped to
+// releaseLineApplied is the OpenRiti-Release-Line-Applied header value for a query scoped to
 // components or one release line, which this adapter matches by line: "true" when it was, empty
 // otherwise.
 func releaseLineApplied(releaseLineUID string, componentUIDs []string) string {

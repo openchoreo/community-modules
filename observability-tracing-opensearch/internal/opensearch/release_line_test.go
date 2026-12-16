@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -11,7 +11,7 @@ import (
 
 func TestTraceQueries_ReleaseLine(t *testing.T) {
 	const lineUID = "93f65294-926f-475b-98f1-dc4f152f38da"
-	want := `"resource.openchoreo.dev/release-line-uid":"` + lineUID + `"`
+	want := `"resource.openriti.dev/release-line-uid":"` + lineUID + `"`
 	builders := map[string]func(TracesRequestParams) map[string]interface{}{
 		"spans":  BuildTracesQuery,
 		"traces": BuildTracesAggregationQuery,
@@ -23,14 +23,14 @@ func TestTraceQueries_ReleaseLine(t *testing.T) {
 				Namespace: "default", ComponentUIDs: []string{"comp-uid"}, Limit: 10,
 			}
 			b, _ := json.Marshal(build(params))
-			if got := string(b); !strings.Contains(got, `"must_not":[{"exists":{"field":"resource.openchoreo.dev/release-line-uid"}}]`) ||
+			if got := string(b); !strings.Contains(got, `"must_not":[{"exists":{"field":"resource.openriti.dev/release-line-uid"}}]`) ||
 				strings.Contains(got, "release-line-component-uid") {
 				t.Errorf("a component query must cover its main line only: %s", got)
 			}
 
 			params.AllReleaseLines = true
 			b, _ = json.Marshal(build(params))
-			if got := string(b); !strings.Contains(got, `"resource.openchoreo.dev/release-line-component-uid":["comp-uid"]`) {
+			if got := string(b); !strings.Contains(got, `"resource.openriti.dev/release-line-component-uid":["comp-uid"]`) {
 				t.Errorf("an every line query must cover its release lines' spans: %s", got)
 			}
 
@@ -47,13 +47,13 @@ func TestTraceQueries_ReleaseLine(t *testing.T) {
 func TestParseSpanEntry_ReleaseLineComponentUID(t *testing.T) {
 	const componentUID = "d2108e2c-f912-4cab-a0b4-71afde25c5ac"
 	for name, resource := range map[string]map[string]interface{}{
-		"main line":    {"openchoreo.dev/component-uid": componentUID},
-		"release line": {"openchoreo.dev/release-line-component-uid": componentUID, "openchoreo.dev/release-line-uid": "93f65294-926f-475b-98f1-dc4f152f38da"},
+		"main line":    {"openriti.dev/component-uid": componentUID},
+		"release line": {"openriti.dev/release-line-component-uid": componentUID, "openriti.dev/release-line-uid": "93f65294-926f-475b-98f1-dc4f152f38da"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			span := ParseSpanEntry(Hit{Source: map[string]interface{}{"resource": resource}})
-			if span.OpenChoreoComponentUID != componentUID {
-				t.Errorf("span component UID = %q, want %q", span.OpenChoreoComponentUID, componentUID)
+			if span.OpenRitiComponentUID != componentUID {
+				t.Errorf("span component UID = %q, want %q", span.OpenRitiComponentUID, componentUID)
 			}
 		})
 	}

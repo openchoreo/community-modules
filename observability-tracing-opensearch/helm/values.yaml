@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 global:
@@ -86,7 +86,7 @@ opentelemetry-collector:
     type: ClusterIP
 
 ## -----------------------------------------------------------
-## Values for OpenChoreo specific customizations and workloads
+## Values for OpenRiti specific customizations and workloads
 ## -----------------------------------------------------------
 
 openSearchCluster:
@@ -99,7 +99,7 @@ openSearchCluster:
   # API v1 (spec.hostnames is mandatory for TLSRoute).
   tlsRoute:
     hostnames:
-      - "opensearch.observability.openchoreo.localhost"
+      - "opensearch.observability.openriti.localhost"
 
   bootstrap:
     resources:
@@ -162,7 +162,7 @@ openSearchCluster:
 adapter:
   enabled: true
   image:
-    repository: "cr.openchoreo.dev/openchoreo/observability-tracing-opensearch-adapter"
+    repository: "cr.openriti.dev/openriti-platform/observability-tracing-opensearch-adapter"
     tag: "" # Defaults to Chart.AppVersion via the template
   serverPort: "9100"
   openSearchAddress: "https://opensearch:9200"
@@ -192,7 +192,7 @@ adapter:
 openSearchSetup:
   enabled: true
   image:
-    repository: "cr.openchoreo.dev/openchoreo/observability-tracing-opensearch-setup"
+    repository: "cr.openriti.dev/openriti-platform/observability-tracing-opensearch-setup"
 
   openSearchSecretName: ""
 

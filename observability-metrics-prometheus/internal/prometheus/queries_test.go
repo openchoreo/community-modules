@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package prometheus
@@ -13,10 +13,10 @@ func TestPrometheusLabelName(t *testing.T) {
 		input    string
 		expected string
 	}{
-		{"openchoreo.dev/component-uid", "label_openchoreo_dev_component_uid"},
-		{"openchoreo.dev/project-uid", "label_openchoreo_dev_project_uid"},
-		{"openchoreo.dev/environment-uid", "label_openchoreo_dev_environment_uid"},
-		{"openchoreo.dev/namespace", "label_openchoreo_dev_namespace"},
+		{"openriti.dev/component-uid", "label_openriti_dev_component_uid"},
+		{"openriti.dev/project-uid", "label_openriti_dev_project_uid"},
+		{"openriti.dev/environment-uid", "label_openriti_dev_environment_uid"},
+		{"openriti.dev/namespace", "label_openriti_dev_namespace"},
 	}
 
 	for _, tt := range tests {
@@ -42,11 +42,11 @@ func TestBuildPodLabels(t *testing.T) {
 		{
 			name:         "namespace only",
 			namespace:    "test-ns",
-			wantContains: []string{`label_openchoreo_dev_namespace="test-ns"`},
+			wantContains: []string{`label_openriti_dev_namespace="test-ns"`},
 			wantNotContain: []string{
-				"label_openchoreo_dev_component_uid=",
-				"label_openchoreo_dev_project_uid=",
-				"label_openchoreo_dev_environment_uid=",
+				"label_openriti_dev_component_uid=",
+				"label_openriti_dev_project_uid=",
+				"label_openriti_dev_environment_uid=",
 			},
 		},
 		{
@@ -56,10 +56,10 @@ func TestBuildPodLabels(t *testing.T) {
 			projectUID:     "d6a1b9e4-8f3c-4e0d-b2a5-7c9f4d1e6b8a",
 			environmentUID: "e7b2c0f5-9a4d-4f1e-c3b6-8d0a5e2f7c9b",
 			wantContains: []string{
-				`label_openchoreo_dev_namespace="test-ns"`,
-				`label_openchoreo_dev_component_uid="c5f0a8d3-7e2b-4d9c-a1f4-6b8e3c0d5a7f"`,
-				`label_openchoreo_dev_project_uid="d6a1b9e4-8f3c-4e0d-b2a5-7c9f4d1e6b8a"`,
-				`label_openchoreo_dev_environment_uid="e7b2c0f5-9a4d-4f1e-c3b6-8d0a5e2f7c9b"`,
+				`label_openriti_dev_namespace="test-ns"`,
+				`label_openriti_dev_component_uid="c5f0a8d3-7e2b-4d9c-a1f4-6b8e3c0d5a7f"`,
+				`label_openriti_dev_project_uid="d6a1b9e4-8f3c-4e0d-b2a5-7c9f4d1e6b8a"`,
+				`label_openriti_dev_environment_uid="e7b2c0f5-9a4d-4f1e-c3b6-8d0a5e2f7c9b"`,
 			},
 		},
 		{
@@ -67,12 +67,12 @@ func TestBuildPodLabels(t *testing.T) {
 			namespace:    "test-ns",
 			componentUID: "c5f0a8d3-7e2b-4d9c-a1f4-6b8e3c0d5a7f",
 			wantContains: []string{
-				`label_openchoreo_dev_namespace="test-ns"`,
-				`label_openchoreo_dev_component_uid="c5f0a8d3-7e2b-4d9c-a1f4-6b8e3c0d5a7f"`,
+				`label_openriti_dev_namespace="test-ns"`,
+				`label_openriti_dev_component_uid="c5f0a8d3-7e2b-4d9c-a1f4-6b8e3c0d5a7f"`,
 			},
 			wantNotContain: []string{
-				"label_openchoreo_dev_project_uid=",
-				"label_openchoreo_dev_environment_uid=",
+				"label_openriti_dev_project_uid=",
+				"label_openriti_dev_environment_uid=",
 			},
 		},
 	}
@@ -184,7 +184,7 @@ func TestBuildGroupLeftClause(t *testing.T) {
 }
 
 func TestBuildPodLabels_ReleaseLines(t *testing.T) {
-	const base = `label_openchoreo_dev_namespace="ns",label_openchoreo_dev_project_uid="p",label_openchoreo_dev_environment_uid="e"`
+	const base = `label_openriti_dev_namespace="ns",label_openriti_dev_project_uid="p",label_openriti_dev_environment_uid="e"`
 	tests := []struct {
 		name     string
 		line     string
@@ -192,12 +192,12 @@ func TestBuildPodLabels_ReleaseLines(t *testing.T) {
 		want     string
 	}{
 		{name: "main line", want: onePerPodPrefix + `kube_pod_labels{job="kube-state-metrics",` + base +
-			`,label_openchoreo_dev_component_uid="c",label_openchoreo_dev_release_line_uid=""})`},
+			`,label_openriti_dev_component_uid="c",label_openriti_dev_release_line_uid=""})`},
 		{name: "one release line matches on its UID alone", line: "l1", want: onePerPodPrefix + `kube_pod_labels{job="kube-state-metrics",` + base +
-			`,label_openchoreo_dev_release_line_uid="l1"})`},
+			`,label_openriti_dev_release_line_uid="l1"})`},
 		{name: "every line", allLines: true, want: onePerPodPrefix + `kube_pod_labels{job="kube-state-metrics",` + base +
-			`,label_openchoreo_dev_component_uid="c"} or ` +
-			`kube_pod_labels{job="kube-state-metrics",` + base + `,label_openchoreo_dev_release_line_component_uid="c"})`},
+			`,label_openriti_dev_component_uid="c"} or ` +
+			`kube_pod_labels{job="kube-state-metrics",` + base + `,label_openriti_dev_release_line_component_uid="c"})`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -211,10 +211,10 @@ func TestBuildPodLabels_ReleaseLines(t *testing.T) {
 func TestBuildComponentPodLabels(t *testing.T) {
 	got := BuildComponentPodLabels("comp-1", "proj-1", "env-1", "")
 	wantParts := []string{
-		`label_openchoreo_dev_component_uid="comp-1"`,
-		`label_openchoreo_dev_project_uid="proj-1"`,
-		`label_openchoreo_dev_environment_uid="env-1"`,
-		`label_openchoreo_dev_release_line_uid=""`,
+		`label_openriti_dev_component_uid="comp-1"`,
+		`label_openriti_dev_project_uid="proj-1"`,
+		`label_openriti_dev_environment_uid="env-1"`,
+		`label_openriti_dev_release_line_uid=""`,
 	}
 	for _, want := range wantParts {
 		if !strings.Contains(got, want) {
@@ -223,15 +223,15 @@ func TestBuildComponentPodLabels(t *testing.T) {
 	}
 
 	got = BuildComponentPodLabels("comp-1", "proj-1", "env-1", "line-1")
-	if strings.Contains(got, "component_uid=") || !strings.Contains(got, `label_openchoreo_dev_release_line_uid="line-1"`) {
+	if strings.Contains(got, "component_uid=") || !strings.Contains(got, `label_openriti_dev_release_line_uid="line-1"`) {
 		t.Errorf("a release line's rule must match its UID alone: %q", got)
 	}
 }
 
 func TestResourceQueryBuilders(t *testing.T) {
 	labelFilter := BuildPodLabels("test-ns", "", "", "", "", false)
-	sumByClause := "label_openchoreo_dev_component_uid"
-	groupLeftClause := "group_left (label_openchoreo_dev_component_uid)"
+	sumByClause := "label_openriti_dev_component_uid"
+	groupLeftClause := "group_left (label_openriti_dev_component_uid)"
 
 	tests := []struct {
 		name     string
@@ -260,8 +260,8 @@ func TestResourceQueryBuilders(t *testing.T) {
 
 func TestHTTPQueryBuilders(t *testing.T) {
 	labelFilter := BuildPodLabels("test-ns", "", "", "", "", false)
-	sumByClause := "label_openchoreo_dev_component_uid"
-	groupLeftClause := "group_left (label_openchoreo_dev_component_uid)"
+	sumByClause := "label_openriti_dev_component_uid"
+	groupLeftClause := "group_left (label_openriti_dev_component_uid)"
 
 	serverReporter := `reporter="server"`
 	podJoin := "destination_namespace, destination_pod"
@@ -300,7 +300,7 @@ func TestPodLabelSelectors_OnePerPod(t *testing.T) {
 	selectors := map[string]string{
 		"query":    BuildPodLabels("ns", "c", "p", "e", "", true),
 		"alert":    BuildComponentPodLabels("c", "p", "e", ""),
-		"topology": BuildRuntimeTopologyComponentEdgeRequestCountQuery("3600s", `label_openchoreo_dev_namespace="ns"`),
+		"topology": BuildRuntimeTopologyComponentEdgeRequestCountQuery("3600s", `label_openriti_dev_namespace="ns"`),
 	}
 	for name, expr := range selectors {
 		t.Run(name, func(t *testing.T) {
@@ -316,10 +316,10 @@ func TestPodLabelSelectors_OnePerPod(t *testing.T) {
 // TestRuntimeTopologyMapping_SeriesWithComponentUID keeps a release line pod's series without its
 // release line labels, from a kube-state-metrics that doesn't export them, out of the topology mapping.
 func TestRuntimeTopologyMapping_SeriesWithComponentUID(t *testing.T) {
-	filter := `label_openchoreo_dev_namespace="ns"`
+	filter := `label_openriti_dev_namespace="ns"`
 	want := onePerPodPrefix +
-		`kube_pod_labels{job="kube-state-metrics",` + filter + `,label_openchoreo_dev_component_uid!=""} or ` +
-		`kube_pod_labels{job="kube-state-metrics",` + filter + `,label_openchoreo_dev_release_line_component_uid!=""})`
+		`kube_pod_labels{job="kube-state-metrics",` + filter + `,label_openriti_dev_component_uid!=""} or ` +
+		`kube_pod_labels{job="kube-state-metrics",` + filter + `,label_openriti_dev_release_line_component_uid!=""})`
 	expr := BuildRuntimeTopologyComponentEdgeRequestCountQuery("3600s", filter)
 	if got := strings.Count(expr, want); got != 2 {
 		t.Errorf("want both Hubble sides mapped from %q, found %d:\n%s", want, got, expr)

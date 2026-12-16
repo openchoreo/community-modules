@@ -1,22 +1,22 @@
 # Observability Logs Module for OpenSearch
 
-[![Codecov](https://codecov.io/gh/openchoreo/community-modules/branch/main/graph/badge.svg?flag=observability-logs-opensearch)](https://app.codecov.io/gh/openchoreo/community-modules?flags%5B0%5D=observability-logs-opensearch)
+[![Codecov](https://codecov.io/gh/openriti-platform/community-modules/branch/main/graph/badge.svg?flag=observability-logs-opensearch)](https://app.codecov.io/gh/openriti-platform/community-modules?flags%5B0%5D=observability-logs-opensearch)
 
 This module collects logs using [Fluent Bit](https://fluentbit.io) and stores them in [OpenSearch](https://opensearch.org).
 
 ## Prerequisites
 
-- [OpenChoreo](https://openchoreo.dev) must be installed with the **observability plane** enabled for this module to work.
+- [OpenRiti](https://openriti.dev) must be installed with the **observability plane** enabled for this module to work.
 
 ## Installation
 
 ### Pre-requisites
 
-1. OpenSearch setup scripts in this helm chart need admin credentials to connect to OpenSearch and configure it. OpenChoreo uses the External Secrets Operator to manage secrets. Add your OpenSearch credentials (username and password) to a secret store and use an `ExternalSecret` resource to generate a Kubernetes secret from it.
-   Refer to the [secret management guide](https://openchoreo.dev/docs/platform-engineer-guide/secret-management/) for more details.
+1. OpenSearch setup scripts in this helm chart need admin credentials to connect to OpenSearch and configure it. OpenRiti uses the External Secrets Operator to manage secrets. Add your OpenSearch credentials (username and password) to a secret store and use an `ExternalSecret` resource to generate a Kubernetes secret from it.
+   Refer to the [secret management guide](https://openriti.dev/docs/platform-engineer-guide/secret-management/) for more details.
    The bundled OpenSearch also sets its admin password from this Secret on first boot, so the password must meet OpenSearch's password rules. Keep the Secret in place afterwards, since the OpenSearch pod won't start without it; changing it doesn't change the admin password.
 
-For example, the command below pulls values from the `ClusterSecretStore` created earlier in the [OpenChoreo installation guide](https://openchoreo.dev/docs).
+For example, the command below pulls values from the `ClusterSecretStore` created earlier in the [OpenRiti installation guide](https://openriti.dev/docs).
 
 ```bash
 kubectl apply -f - <<EOF
@@ -24,7 +24,7 @@ apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: opensearch-admin-credentials
-  namespace: openchoreo-observability-plane
+  namespace: openriti-observability-plane
 spec:
   refreshInterval: 1h
   secretStoreRef:
@@ -51,7 +51,7 @@ helm repo add opensearch-operator https://opensearch-project.github.io/opensearc
 helm repo update
 helm upgrade --install opensearch-operator opensearch-operator/opensearch-operator \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 2.8.0 \
   --set kubeRbacProxy.image.repository=quay.io/brancz/kube-rbac-proxy \
   --set kubeRbacProxy.image.tag=v0.15.0
@@ -67,9 +67,9 @@ OpenSearch. Every install that runs Fluent Bit must name its cluster with
 
 ```bash
 helm upgrade --install observability-logs-opensearch \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-logs-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.9.0 \
   --set adapter.openSearchSecretName="opensearch-admin-credentials" \
   --set openSearchSetup.openSearchSecretName="opensearch-admin-credentials" \
@@ -84,9 +84,9 @@ clusters, see [Multi-cluster topology](#multi-cluster-topology).
 >
 > ```bash
 > helm upgrade --install observability-logs-opensearch \
->   oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-logs-opensearch \
+>   oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
 >   --create-namespace \
->   --namespace openchoreo-observability-plane \
+>   --namespace openriti-observability-plane \
 >   --version 0.9.0 \
 >   --set adapter.openSearchSecretName="opensearch-admin-credentials" \
 >   --set openSearch.enabled=false \
@@ -108,13 +108,13 @@ The value is required and the chart refuses to render without it. It cannot be
 defaulted: `planeID` defaults to `default` in every plane chart, so two clusters running
 defaults would produce indistinguishable records, and nothing surfaces the mistake until
 the second cluster exists. The collector stamps it on each record as
-`openchoreo_cluster_instance`, and platform observability filters on it.
+`openriti_cluster_instance`, and platform observability filters on it.
 
 To install OpenSearch and the adapter without collecting logs in this cluster, set
 `--set fluent-bit.enabled=false`; `clusterInstance` is then not needed.
 
 `kube-system` is excluded from collection. CoreDNS, kube-proxy, the CNI and the API
-server sit a layer below OpenChoreo; static pods cannot be labelled, and managed
+server sit a layer below OpenRiti; static pods cannot be labelled, and managed
 providers reconcile that namespace anyway.
 
 ### Waiting for the index templates
@@ -139,9 +139,9 @@ The recommended approach is the **OpenSearch Operator** (`openSearchCluster.enab
 
 ```bash
 helm upgrade --install observability-logs-opensearch \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-logs-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.9.0 \
   --set adapter.openSearchSecretName="opensearch-admin-credentials" \
   --set openSearch.enabled=false \
@@ -154,7 +154,7 @@ helm upgrade --install observability-logs-opensearch \
 Fluent Bit collects this cluster's own logs too. Add `--set fluent-bit.enabled=false` to
 run OpenSearch and the adapter here without collecting them.
 
-You also need TLS passthrough enabled on the observability plane gateway. When installing the `openchoreo-observability-plane` chart, include:
+You also need TLS passthrough enabled on the observability plane gateway. When installing the `openriti-observability-plane` chart, include:
 
 ```yaml
 gateway:
@@ -171,9 +171,9 @@ Install the chart with only fluent-bit enabled (set the `clusterInstance` accord
 
 ```bash
 helm upgrade --install observability-logs-opensearch \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-logs-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.9.0 \
   --set adapter.enabled=false \
   --set openSearch.enabled=false \
@@ -187,7 +187,7 @@ helm upgrade --install observability-logs-opensearch \
 
 > **Note:**
 >
-> - The `opensearch-admin-credentials` secret must exist on the remote cluster. If you don't have a shared secret backend, create it manually (see the [Multi-Cluster Connectivity](https://openchoreo.dev/docs/platform-engineer-guide/multi-cluster-connectivity/) guide).
+> - The `opensearch-admin-credentials` secret must exist on the remote cluster. If you don't have a shared secret backend, create it manually (see the [Multi-Cluster Connectivity](https://openriti.dev/docs/platform-engineer-guide/multi-cluster-connectivity/) guide).
 > - `fluent-bit.openSearchHost` and `fluent-bit.openSearchVHost` should match the TLS passthrough hostname on the obs gateway.
 > - `fluent-bit.openSearchPort` should match the passthrough listener port (commonly `11443` if the obs gateway uses non-standard ports).
 > - The adapter and setup job are disabled because they only need to run on the observability plane cluster. Fluent Bit stays in `Init` until the observability plane's setup job has created the index templates.
@@ -195,8 +195,8 @@ helm upgrade --install observability-logs-opensearch \
 
 ## Enable audit log collection
 
-OpenChoreo's audit trail — who did what, from where, and whether it was allowed — is
-written by `openchoreo-api` and `observer` to their container logs. This module can route
+OpenRiti's audit trail — who did what, from where, and whether it was allowed — is
+written by `openriti-api` and `observer` to their container logs. This module can route
 those records to an index of their own, `audit-logs-*`, so they are kept under their own
 retention rather than expiring with operational logs.
 
@@ -204,9 +204,9 @@ Enable it alongside Fluent Bit:
 
 ```bash
 helm upgrade observability-logs-opensearch \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-logs-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.9.0 \
   --reset-then-reuse-values \
   --set fluentBitCustomizations.clusterInstance=singleCluster \
@@ -215,20 +215,20 @@ helm upgrade observability-logs-opensearch \
 
 Audit records are produced by the control plane and the observability plane. In a
 multi-cluster topology, Fluent Bit must therefore be running — and `auditLogs.enabled`
-set — in the cluster hosting `openchoreo-api` and `observer`, which is not necessarily
+set — in the cluster hosting `openriti-api` and `observer`, which is not necessarily
 the cluster hosting OpenSearch. See [Multi-cluster topology](#multi-cluster-topology) for
 how to point a remote Fluent Bit at the observability plane.
 
 ### Multi-cluster audit collection
 
-`observer` runs in the observability plane cluster and `openchoreo-api` in the control plane cluster, so both need Fluent Bit with audit enabled. Data plane and workflow plane clusters run neither producer and do not need `auditLogs.enabled`.
+`observer` runs in the observability plane cluster and `openriti-api` in the control plane cluster, so both need Fluent Bit with audit enabled. Data plane and workflow plane clusters run neither producer and do not need `auditLogs.enabled`.
 
 On the **observability plane cluster**, Fluent Bit ships to the in-cluster OpenSearch:
 
 ```bash
 helm upgrade observability-logs-opensearch \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-logs-opensearch \
-  --namespace openchoreo-observability-plane \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
+  --namespace openriti-observability-plane \
   --version 0.9.0 \
   --reset-then-reuse-values \
   --set fluentBitCustomizations.clusterInstance=<op-cluster-name> \
@@ -239,9 +239,9 @@ On the **control plane cluster**, install the chart with only Fluent Bit enabled
 
 ```bash
 helm upgrade --install observability-logs-opensearch \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-logs-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.9.0 \
   --set adapter.enabled=false \
   --set openSearch.enabled=false \
@@ -254,7 +254,7 @@ helm upgrade --install observability-logs-opensearch \
   --set auditLogs.enabled=true
 ```
 
-`auditLogs.producers` needs no per-cluster change: it matches on namespace and container name, not on the cluster. Each record carries the `openchoreo_cluster_instance` of the cluster it was collected in.
+`auditLogs.producers` needs no per-cluster change: it matches on namespace and container name, not on the cluster. Each record carries the `openriti_cluster_instance` of the cluster it was collected in.
 
 ### Trusted producers
 
@@ -264,11 +264,11 @@ configuration. **Each entry grants a workload the right to write into the audit 
 ```yaml
 auditLogs:
   producers:
-    - producer: openchoreo-api
-      namespace: openchoreo-control-plane
+    - producer: openriti-api
+      namespace: openriti-control-plane
       container: api-server
     - producer: observer
-      namespace: openchoreo-observability-plane
+      namespace: openriti-observability-plane
       container: observer
 ```
 
@@ -280,7 +280,7 @@ trustworthy: a workload that prints
 {
   "level": "INFO",
   "msg": "AUDIT-LOG",
-  "producer": "openchoreo-api",
+  "producer": "openriti-api",
   "action": "delete_project",
   "result": "success"
 }
@@ -296,7 +296,7 @@ Two consequences worth knowing before you change it:
   plane or the observability plane into different namespaces, edit these entries — or
   audit collection silently stops. Nothing errors; the index simply stays empty.
 - The `container` values are container names, not deployment names. The API server's
-  container is `api-server`, not `openchoreo-api`.
+  container is `api-server`, not `openriti-api`.
 
 ### Configuring the audit destination
 
@@ -332,7 +332,7 @@ By default audit records go to the same OpenSearch as the container logs. To kee
 
 The port falls back to `fluent-bit.openSearchPort` and the SNI hostname to the host, and both are ignored unless the host is set. Setting the host also switches Fluent Bit to the `opensearch-audit-credentials` Secret, even if the host names the same instance, so it must exist in the release namespace with `username` and `password` keys. If it is missing, Fluent Bit logs `variable ${AUDIT_OPENSEARCH_USERNAME} is used but not set` and the destination rejects the writes. Container logs are unaffected.
 
-Records from each cluster keep their `openchoreo_cluster_instance`, so a shared destination can still tell the clusters apart.
+Records from each cluster keep their `openriti_cluster_instance`, so a shared destination can still tell the clusters apart.
 
 This chart only ships records to that OpenSearch. It does not configure it, and the adapter keeps reading audit logs from the in-cluster `opensearch` Service. Apply the audit index template and retention policy on the destination before enabling this. Otherwise the first `audit-logs-*` index gets dynamic mappings, as described above.
 
@@ -361,7 +361,7 @@ Module versions 0.5.5, 0.6.1, 0.7.1, 0.8.1 and later bundle OpenSearch 3.9.0. Ea
 
 ## Upgrading from 0.8.x
 
-0.9.0 maps the Resource labels of Kubernetes events (`openchoreo.dev/resource` and `openchoreo.dev/resource-uid`). Daily indices created after the upgrade get these fields from the index template. Existing `k8s-events-*` indices, including the index for the day of the upgrade, keep the 0.8.x mapping, so events written to them can't be filtered by Resource.
+0.9.0 maps the Resource labels of Kubernetes events (`openriti.dev/resource` and `openriti.dev/resource-uid`). Daily indices created after the upgrade get these fields from the index template. Existing `k8s-events-*` indices, including the index for the day of the upgrade, keep the 0.8.x mapping, so events written to them can't be filtered by Resource.
 
 To filter events by Resource from the day of the upgrade, add the fields to the existing indices after the `helm upgrade` to 0.9.0:
 
@@ -390,7 +390,7 @@ AUDIT_INDEX_PREFIX=<your-prefix> ./scripts/upgrade-to-0-8.sh
 ## Upgrading from 0.5.x
 
 0.6.0 maps `kubernetes.labels` as a `flat_object`, so every pod label is searchable, and
-maps `openchoreo_cluster_instance`. Daily indices created after the upgrade get this
+maps `openriti_cluster_instance`. Daily indices created after the upgrade get this
 mapping from the index template. Existing `container-logs-*` indices, including the index
 for the day of the upgrade, keep the 0.5.x mapping.
 
@@ -399,8 +399,8 @@ workflow logs and log alerts only use fields that the 0.5.x mapping already inde
 they work across old and new indices. On indices that keep the 0.5.x mapping, the
 platform logs endpoint has these limits:
 
-- Label filters only match the labels that 0.5.x indexed: `openchoreo.dev/component-uid`, `openchoreo.dev/environment-uid`, `openchoreo.dev/project-uid`, `openchoreo.dev/namespace`, `openchoreo.dev/component`, `openchoreo.dev/environment`, `openchoreo.dev/project`, `build-name`, `target`, `uuid`, `version` and `version_id`. Filters on any other label return no records from these indices.
-- Cluster instance filters return no records from these indices, and the `clusterInstance` filter values do not include them. Records written before the upgrade do not carry `openchoreo_cluster_instance`, so rebuilding cannot add it to them.
+- Label filters only match the labels that 0.5.x indexed: `openriti.dev/component-uid`, `openriti.dev/environment-uid`, `openriti.dev/project-uid`, `openriti.dev/namespace`, `openriti.dev/component`, `openriti.dev/environment`, `openriti.dev/project`, `build-name`, `target`, `uuid`, `version` and `version_id`. Filters on any other label return no records from these indices.
+- Cluster instance filters return no records from these indices, and the `clusterInstance` filter values do not include them. Records written before the upgrade do not carry `openriti_cluster_instance`, so rebuilding cannot add it to them.
 
 These limits go away on their own as old indices reach the end of their retention period.
 
@@ -431,7 +431,7 @@ the Fluent Bit pods, so they keep running the previous configuration. Restart th
 such an upgrade, in every cluster where the release was upgraded:
 
 ```bash
-kubectl rollout restart daemonset/fluent-bit -n openchoreo-observability-plane
+kubectl rollout restart daemonset/fluent-bit -n openriti-observability-plane
 ```
 
 The same applies after the `opensearch-admin-credentials` Secret changes, because Fluent Bit reads
@@ -445,7 +445,7 @@ configuration changes.
 The `wait-for-index-template` init container polls `https://<openSearchVHost>:<openSearchPort>/_index_template/<name>` (connecting to `openSearchHost`) until each template in `fluent-bit.waitForIndexTemplate.templateNames` exists. Check its logs:
 
 ```bash
-kubectl logs -n openchoreo-observability-plane <fluent-bit-pod> -c wait-for-index-template
+kubectl logs -n openriti-observability-plane <fluent-bit-pod> -c wait-for-index-template
 ```
 
 If it keeps printing `Waiting for OpenSearch index template ...`, check, in order:
@@ -462,7 +462,7 @@ If the templates are managed elsewhere and their ordering is guaranteed by somet
 If Fluent Bit is shipping and `container-logs-*` is filling but Observer queries come back empty, the index was likely created before `openSearchSetup` applied its template — so it has dynamic mappings that don't match what the adapter queries. Fluent Bit waits for the template, but an index created before that (or with `fluent-bit.waitForIndexTemplate.enabled=false`) keeps its mappings. Delete the index and let Fluent Bit recreate it:
 
 ```bash
-kubectl exec -n openchoreo-observability-plane opensearch-master-0 \
+kubectl exec -n openriti-observability-plane opensearch-master-0 \
   -- curl -ksu admin:<password> -X DELETE 'https://localhost:9200/container-logs-*'
 ```
 
@@ -475,7 +475,7 @@ created before `openSearchSetup` applied its template carries dynamic mappings i
 the declared ones, so filters match nothing.
 
 ```bash
-kubectl exec -n openchoreo-observability-plane opensearch-master-0 \
+kubectl exec -n openriti-observability-plane opensearch-master-0 \
   -- curl -ksu admin:<password> -X DELETE 'https://localhost:9200/audit-logs-*'
 ```
 
@@ -484,7 +484,7 @@ regenerated by fresh traffic — only new activity is recorded. Confirm the inde
 mis-mapped before deleting it, by checking that the mapping declares the audit fields:
 
 ```bash
-kubectl exec -n openchoreo-observability-plane opensearch-master-0 \
+kubectl exec -n openriti-observability-plane opensearch-master-0 \
   -- curl -ksu admin:<password> 'https://localhost:9200/audit-logs-*/_mapping?pretty'
 ```
 
@@ -492,14 +492,14 @@ kubectl exec -n openchoreo-observability-plane opensearch-master-0 \
 
 The index stays empty and nothing errors. In order of likelihood:
 
-1. `auditLogs.enabled` is not set in the cluster where `openchoreo-api` and `observer`
+1. `auditLogs.enabled` is not set in the cluster where `openriti-api` and `observer`
    run. In a multi-cluster install this is the control plane cluster, not the one running
    OpenSearch.
 2. The control plane or observability plane is installed into a non-default namespace, so
    no `auditLogs.producers` entry matches. Compare the entries against the pods'
    **namespace** and **container** names.
 3. Audit publishing is disabled on the producer itself. That is configured in the
-   OpenChoreo control plane and observability plane charts, not here.
+   OpenRiti control plane and observability plane charts, not here.
 4. `auditLogs.output.host` is set but the `opensearch-audit-credentials` Secret is missing. Fluent Bit logs `variable ${AUDIT_OPENSEARCH_USERNAME} is used but not set` at startup.
 5. Audit was enabled with `helm upgrade` but Fluent Bit was not restarted, so it still runs
    the configuration without the audit rules. See
@@ -508,7 +508,7 @@ The index stays empty and nothing errors. In order of likelihood:
 Check what the collector is doing — the audit rules appear as their own emitters:
 
 ```bash
-kubectl exec -n openchoreo-observability-plane ds/fluent-bit \
+kubectl exec -n openriti-observability-plane ds/fluent-bit \
   -- curl -s localhost:2020/api/v1/metrics | grep audit_emitter
 ```
 
@@ -523,9 +523,9 @@ Bundled upstream Helm charts:
 
 ## Compatibility
 
-> **Note:** The Helm chart versions specified in the installation commands above are for the latest module version compatible with the development version of OpenChoreo. Refer to the compatibility table below to determine the appropriate module version for your OpenChoreo installation.
+> **Note:** The Helm chart versions specified in the installation commands above are for the latest module version compatible with the development version of OpenRiti. Refer to the compatibility table below to determine the appropriate module version for your OpenRiti installation.
 
-| OpenChoreo Version | Module Version |
+| OpenRiti Version | Module Version |
 | ------------------ | -------------- |
 | v1.4.0 and later   | 0.8.x, 0.9.x   |
 | v1.3.x             | 0.6.x, 0.7.x   |

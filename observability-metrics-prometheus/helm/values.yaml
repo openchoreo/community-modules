@@ -180,6 +180,13 @@ kube-prometheus-stack:
   kubelet:
     enabled: true
     serviceMonitor:
+      # cAdvisor refreshes a container's stats every 10-15s or more, while its endpoint
+      # is scraped every 10s (cAdvisorInterval), so some scrapes repeat a sample's timestamp.
+      # With staleness tracking on, Prometheus can then mark the series stale until the next
+      # refresh, and alert rules read nothing, which resets a pending alert.
+      # The Prometheus server and, in multiClusterExporter mode, the PrometheusAgent both
+      # scrape through this ServiceMonitor.
+      trackTimestampsStaleness: false
       # In multiClusterExporter mode the chart's Prometheus (and the token
       # Secret it creates) is disabled, so the PrometheusAgent scrapes the
       # kubelet with its own service account token instead.

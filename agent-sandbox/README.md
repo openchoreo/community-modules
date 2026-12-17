@@ -210,13 +210,24 @@ See [Release Resource Tree Rules](https://openchoreo.dev/docs/next/platform-engi
 
 ## Upgrading from upstream v0.4.x
 
-Earlier versions of this module installed upstream `v0.4.6`. Upstream removed the `v1alpha1` API in `v1.0.0`, so a cluster on `v0.4.x` can't move straight to `v1.0.14`. It has to pass through `v0.5.6` first, and some of the migration steps can't run from Helm. The component types in this chart render `v1beta1`, which `v0.5.6` also serves, so they keep working on both hops.
+Earlier versions of this module installed upstream `v0.4.6`. Upstream removed the `v1alpha1` API in `v1.0.0`, so a cluster on `v0.4.x` can't move straight to `v1.0.14`. It has to pass through `v0.5.6` first, and some of the migration steps can't run from Helm.
+
+`v0.5.6` serves both `v1alpha1` and `v1beta1`, so do everything that changes your components while it's running. Each OpenChoreo release keeps a frozen copy of the component type it was built from, so existing deployments keep rendering `v1alpha1` resources until they're deployed again. `v1.0.14` rejects those resources.
+
+Every `helm upgrade` below keeps your existing values (for example `--reuse-values`) and adds `--set upstream.version=<version>`. If you set `upstream.manifestURL` or `upstream.extensionsManifestURL`, point them at the target version's files too, or clear them. Otherwise the installer applies the old files again.
 
 1. **Back up** your sandbox resources, as the [v0.5.6 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v0.5.6/docs/api-migration-guide.md#before-you-start-back-up-your-data) describes.
-2. **Move to `v0.5.6`.** Follow the guide's "Flow A". Run its `bootstrap` phase **before** upgrading. Then upgrade this chart with your existing values (for example `--reuse-values`) plus `--set upstream.version=v0.5.6`, which takes the place of the guide's `kubectl apply` step. Then run the `migrate` phase.
-3. **Move to `v1.0.14`.** Follow the [v1.0.14 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.14/docs/api-migration-guide.md). While `v0.5.6` is still running, rewrite the `v1alpha1` owner references, check that every CRD's `storedVersions` is only `v1beta1`, and replace the CRDs with `kubectl replace`. Then upgrade this chart again with your existing values plus `--set upstream.version=v1.0.14`. Finish with the guide's last steps: restart kube-controller-manager and delete the leftover webhook objects. You can also delete the `shadow-pool-*` warm pools that the bootstrap phase created, because the claims no longer use them.
+2. **Move every data plane to `v0.5.6`.** Follow the guide's "Flow A". Run its `bootstrap` phase **before** upgrading. Then upgrade this chart with `upstream.version=v0.5.6`, which takes the place of the guide's `kubectl apply` step. Then run the `migrate` phase.
+3. **Install the new component types.** On a single cluster, the upgrade in step 2 already did this. On a [split topology](#multi-cluster-installs), upgrade the control-plane release now.
+4. **Deploy every agent component again, in every environment.** A component with `autoDeploy` gets a new release in its first environment on its own. Deploy the others, and promote each release to the rest of its environments.
+5. **Check that no claim still uses a bootstrap pool.** This command must print nothing:
 
-On a [split topology](#multi-cluster-installs), take every data plane through both steps before you upgrade the control-plane release. Until then, the data planes can't accept the `v1beta1` resources that the new component types render.
+   ```bash
+   kubectl get sandboxclaims -A -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name,POOL:.spec.warmPoolRef.name --no-headers | grep shadow-pool-
+   ```
+
+6. **Move every data plane to `v1.0.14`.** Follow the [v1.0.14 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.14/docs/api-migration-guide.md). While `v0.5.6` is still running, rewrite the `v1alpha1` owner references, check that every CRD's `storedVersions` is only `v1beta1`, and replace the CRDs with `kubectl replace`. Then upgrade this chart with `upstream.version=v1.0.14`. Finish with the guide's last steps: restart kube-controller-manager and delete the leftover webhook objects.
+7. **Delete the bootstrap pools.** Once step 5 prints nothing, the `shadow-pool-*` warm pools are unused and can be deleted.
 
 Update the [release resource tree rules](#release-resource-tree) to `v1beta1` as well.
 

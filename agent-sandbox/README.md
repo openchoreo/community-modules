@@ -217,17 +217,74 @@ Earlier versions of this module installed upstream `v0.4.6`. Upstream removed th
 Every `helm upgrade` below keeps your existing values (for example `--reuse-values`) and adds `--set upstream.version=<version>`. If you set `upstream.manifestURL` or `upstream.extensionsManifestURL`, point them at the target version's files too, or clear them. Otherwise the installer applies the old files again.
 
 1. **Back up** your sandbox resources, as the [v0.5.6 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v0.5.6/docs/api-migration-guide.md#before-you-start-back-up-your-data) describes.
-2. **Move every data plane to `v0.5.6`.** Follow the guide's "Flow A". Run its `bootstrap` phase **before** upgrading. Then upgrade this chart with `upstream.version=v0.5.6`, which takes the place of the guide's `kubectl apply` step. Then run the `migrate` phase.
-3. **Install the new component types.** On a single cluster, the upgrade in step 2 already did this. On a [split topology](#multi-cluster-installs), upgrade the control-plane release now.
-4. **Deploy every agent component again, in every environment.** A component with `autoDeploy` gets a new release in its first environment on its own. Deploy the others, and promote each release to the rest of its environments.
-5. **Check that no claim still uses a bootstrap pool.** This command must print nothing:
+
+2. **Move every data plane to `v0.5.6`.** Follow the guide's "Flow A". Run its `bootstrap` phase **before** upgrading, while `v1alpha1` is still served.
+
+   On a split topology, complete this sequence independently on **every data-plane cluster** before upgrading the control-plane release. For each data-plane-only Helm release, set `componentTypes.enabled=false` and keep `rbac.create=true`.
+
+   First, select the data-plane cluster:
 
    ```bash
-   kubectl get sandboxclaims -A -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name,POOL:.spec.warmPoolRef.name --no-headers | grep shadow-pool-
+   kubectl config use-context <data-plane-ctx>
    ```
 
-6. **Move every data plane to `v1.0.14`.** Follow the [v1.0.14 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.14/docs/api-migration-guide.md). While `v0.5.6` is still running, rewrite the `v1alpha1` owner references, check that every CRD's `storedVersions` is only `v1beta1`, and replace the CRDs with `kubectl replace`. Then upgrade this chart with `upstream.version=v1.0.14`. Finish with the guide's last steps: restart kube-controller-manager and delete the leftover webhook objects.
-7. **Delete the bootstrap pools.** Once step 5 prints nothing, the `shadow-pool-*` warm pools are unused and can be deleted.
+   From the root of the upstream Agent Sandbox v0.5.6 repository checkout, run:
+
+   ```bash
+   bash dev/tools/migrate.sh --phase=bootstrap
+   ```
+
+   Inspect the bootstrap output for `OPERATOR ACTION REQUIRED` entries. These identify claims referencing specific pools that do not exist. Create the missing pools or repoint the affected claims to existing pools. Verify that every listed action has been resolved before upgrading to `v1.0.14`; the conversion webhook does not create these missing pools automatically.
+
+   Next, upgrade this chart with `upstream.version=v0.5.6`, preserving your existing Helm values. This takes the place of the guide's `kubectl apply` step.
+
+   **Wait for the controller and conversion webhook to become ready before running the migration phase:**
+
+   ```bash
+   kubectl rollout status deploy/agent-sandbox-controller -n agent-sandbox-system
+
+   until kubectl get sandboxwarmpools.extensions.agents.x-k8s.io -A >/dev/null 2>&1; do
+     echo "Waiting for the conversion webhook to be responsive..."
+     sleep 2
+   done
+   ```
+
+   After both checks succeed, return to the upstream Agent Sandbox v0.5.6 repository checkout and run:
+
+   ```bash
+   bash dev/tools/migrate.sh --phase=migrate
+   ```
+
+   Complete the bootstrap, upgrade, readiness checks and migration on **every data-plane cluster** before proceeding to step 3.
+
+3. **Install the new component types.** On a single cluster, the upgrade in step 2 already did this. On a [split topology](#multi-cluster-installs), upgrade the control-plane release now with `componentTypes.enabled=true`, `upstream.install=false` and `rbac.create=false`.
+
+4. **Deploy every agent component again, in every environment.** A component with `autoDeploy` gets a new release in its first environment on its own. Deploy the others, and promote each release to the rest of its environments. On a split topology, keep every data plane on `v0.5.6` until all its agent components have been redeployed with the new component types.
+
+5. **Check that no claim still uses a bootstrap pool.** Run this against every data plane. It must print nothing:
+
+   ```bash
+   kubectl --context <data-plane-ctx> get sandboxclaims -A -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name,POOL:.spec.warmPoolRef.name --no-headers | grep shadow-pool-
+   ```
+
+6. **Move every data plane to `v1.0.14`.** Follow the [v1.0.14 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.14/docs/api-migration-guide.md). On each data plane, while `v0.5.6` is still running, rewrite the `v1alpha1` owner references, check that every installed CRD's `storedVersions` is only `v1beta1`, and replace the CRDs with `kubectl replace`. Then upgrade this chart with `upstream.version=v1.0.14`.
+
+   Restart kube-controller-manager after the owner-reference rewrite so its garbage-collector graph is rebuilt.
+
+   The v1.0.14 migration guide identifies four legacy **namespaced** webhook resources that may remain after the upgrade. Clean them up with:
+
+   ```bash
+   kubectl delete -n agent-sandbox-system \
+     svc/agent-sandbox-webhook-service \
+     secret/agent-sandbox-webhook-certs \
+     role/agent-sandbox-controller \
+     rolebinding/agent-sandbox-controller \
+     --ignore-not-found
+   ```
+
+   **Important:** Do not delete the cluster-scoped `ClusterRole/agent-sandbox-controller` or `ClusterRoleBinding/agent-sandbox-controller`. They are still required by the running controller.
+
+7. **Delete the bootstrap pools.** Only after step 5 confirms that no claim references a `shadow-pool-*` warm pool on any data plane may those pools be deleted.
 
 Update the [release resource tree rules](#release-resource-tree) to `v1beta1` as well.
 

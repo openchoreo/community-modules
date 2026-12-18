@@ -17,8 +17,8 @@ github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.17 h1:k3CyGjg2nU8W4FXnQQ
 github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.17/go.mod h1:5/pXqQLXmQVMbTa5ORMlyD0UtFn9K7WMwQ6kKoE0SkM=
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.17 h1:inXfHgQeGiUnH15jXcMB5LSHM3FZpIfcm6LiUMYdjQk=
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.17/go.mod h1:JzZN0aie11KugBovlwgPnYGwifevSUdHy8gsCWgoEmU=
-github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.77.1 h1:NkCoy+12wgTA8g4y5WSkJuWS6OHFDbIMTaG1WSAqwyI=
-github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.77.1/go.mod h1:n38JhfJmYd2PsIT0kD2fa96ocWc3y7O908ad4nG1+Dw=
+github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.79.0 h1:ORjDcn3/BmFXXv5JF53OT5xzElYM8kUetUh8I/GfAvg=
+github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.79.0/go.mod h1:SzrXlTsKF6IU6RnSwny0rP38HrxEAq/ztrbbAZ9NcNw=
 github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.92.5 h1:qkMh4i7JbfPDsJi81Jq9RkhSUIQ1r4WTi9ekp4hGKL8=
 github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.92.5/go.mod h1:8aHzHS5El4/VWE+nUHqPWj5MRUigXyHIBKX6W/rRA8Q=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.29 h1:1FLpyiKvWlXXHT7nf0nTIClHeoomoeo0QZU+9fUL6Fw=

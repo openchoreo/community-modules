@@ -96,6 +96,16 @@ Refer to the [openobserve Helm chart documentation](https://github.com/openobser
 
 ## Enable trace collection
 
+OpenObserve stores the component UID on new spans as `openchoreo_dev_component_uid`, the same column
+used by logs and metrics. The Collector moves the UID from the resource to each span immediately
+before exporting traces to OpenObserve. Component-scoped adapter queries also match historical
+spans through `service_openchoreo_dev_component_uid`. On a mixed stream, a non-empty canonical
+value takes precedence.
+
+Upgrade the adapter before or alongside the Collector. An earlier adapter only queries the
+legacy column. If you supply your own Collector configuration, apply the same transformation
+on the Collector that sends traces to OpenObserve.
+
 ### Installation modes
 
 This chart supports three `global.installationMode` values:
@@ -299,3 +309,10 @@ Bundled upstream Helm charts:
 | >= v0.5.0      | >= v1.4.0          |
 | >= v0.3.0      | >= v1.2.0          |
 | >= v0.2.x      | >= v1.0.x          |
+
+## Validate the Collector configuration
+
+From this module directory, run `helm dependency build helm` and
+`ruby tests/collector_config_test.rb`. The test needs Helm, Ruby with its standard YAML
+library, and Docker. It renders all three installation modes, checks processor ordering,
+and validates each rendered configuration with the chart's pinned Collector image.

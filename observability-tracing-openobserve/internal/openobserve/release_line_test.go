@@ -19,7 +19,8 @@ import (
 
 const testReleaseLineID = "93f65294-926f-475b-98f1-dc4f152f38da"
 
-var everyLineColumn = lineColumns{line: true, lineComponent: true}
+var everyLineColumn = lineColumns{line: true, lineComponent: true, legacyComponent: true}
+var everyIdentityColumn = lineColumns{line: true, lineComponent: true, component: true, legacyComponent: true}
 
 func TestReleaseLineConditions(t *testing.T) {
 	tests := []struct {
@@ -39,14 +40,14 @@ func TestReleaseLineConditions(t *testing.T) {
 			scope: Scope{ComponentID: "comp", stored: everyLineColumn},
 			want:  []string{"service_openchoreo_dev_component_uid = 'comp'", "service_openchoreo_dev_release_line_uid IS NULL"}},
 		{name: "main line before any span carries a line",
-			scope: Scope{ComponentID: "comp"},
+			scope: Scope{ComponentID: "comp", stored: lineColumns{legacyComponent: true}},
 			want:  []string{"service_openchoreo_dev_component_uid = 'comp'"}},
 		{name: "every line",
 			scope: Scope{ComponentID: "comp", AllReleaseLines: true, stored: everyLineColumn},
 			want: []string{"(service_openchoreo_dev_component_uid = 'comp' OR " +
 				"service_openchoreo_dev_release_line_component_uid = 'comp')"}},
 		{name: "every line before any span carries a line",
-			scope: Scope{ComponentID: "comp", AllReleaseLines: true},
+			scope: Scope{ComponentID: "comp", AllReleaseLines: true, stored: lineColumns{legacyComponent: true}},
 			want:  []string{"service_openchoreo_dev_component_uid = 'comp'"}},
 	}
 	for _, tt := range tests {
@@ -130,7 +131,7 @@ func TestSpanConditions(t *testing.T) {
 			want: []string{traceID, "(service_openchoreo_dev_release_line_uid = '" + testReleaseLineID + "' OR (" +
 				otherComponent + " AND " + notLineOf + "))"}},
 		{name: "one line takes precedence over every line",
-			scope: Scope{ComponentID: "comp-uid", ReleaseLineID: testReleaseLineID, AllReleaseLines: true, stored: lineColumns{line: true}},
+			scope: Scope{ComponentID: "comp-uid", ReleaseLineID: testReleaseLineID, AllReleaseLines: true, stored: lineColumns{line: true, legacyComponent: true}},
 			want:  []string{traceID, "(service_openchoreo_dev_release_line_uid = '" + testReleaseLineID + "' OR (" + otherComponent + "))"}},
 		{name: "one line without a component",
 			scope: Scope{ReleaseLineID: testReleaseLineID, stored: everyLineColumn},
@@ -208,13 +209,12 @@ func schemaServer(t *testing.T, status int, columns ...string) (*httptest.Server
 	}
 }
 
-// The stream's release line columns are cached: a stream lacking a column is asked again after
-// lineColumnsRecheck, one with both after lineColumnsRefresh, and a failed lookup uses the last
-// answer.
+// An upgraded stream is checked for the canonical column after lineColumnsRecheck even if it
+// already has the release line columns. A failed refresh uses the last answer.
 func TestStoredLineColumns_Cache(t *testing.T) {
 	var (
 		mu      sync.Mutex
-		columns = []string{componentUIDColumn}
+		columns = []string{legacyComponentUIDColumn, releaseLineUIDColumn, releaseLineComponentUIDColumn}
 		failing bool
 		lookups int
 	)
@@ -250,23 +250,23 @@ func TestStoredLineColumns_Cache(t *testing.T) {
 		}
 	}
 
-	lookup(1, lineColumns{})
-	lookup(1, lineColumns{})
+	lookup(1, everyLineColumn)
+	lookup(1, everyLineColumn)
 
 	mu.Lock()
-	columns = append(columns, releaseLineUIDColumn, releaseLineComponentUIDColumn)
+	columns = append(columns, componentUIDColumn)
 	mu.Unlock()
 	now = now.Add(lineColumnsRecheck)
-	lookup(2, everyLineColumn)
+	lookup(2, everyIdentityColumn)
 
 	now = now.Add(lineColumnsRefresh - time.Second)
-	lookup(2, everyLineColumn)
+	lookup(2, everyIdentityColumn)
 
 	mu.Lock()
 	failing = true
 	mu.Unlock()
 	now = now.Add(time.Second)
-	lookup(3, everyLineColumn)
+	lookup(3, everyIdentityColumn)
 
 	if _, err := newTestClient(server.URL).storedLineColumns(context.Background()); err == nil {
 		t.Error("a failed lookup without a cached answer must fail")
@@ -279,8 +279,8 @@ func TestGetTraces_ReleaseLineColumns(t *testing.T) {
 		columns []string
 		want    string
 	}{
-		"stored":                       {status: http.StatusOK, columns: []string{componentUIDColumn, releaseLineUIDColumn}, want: "IS NULL"},
-		"before any span carries line": {status: http.StatusOK, columns: []string{componentUIDColumn}},
+		"stored":                       {status: http.StatusOK, columns: []string{legacyComponentUIDColumn, releaseLineUIDColumn}, want: "IS NULL"},
+		"before any span carries line": {status: http.StatusOK, columns: []string{legacyComponentUIDColumn}},
 		"no stream yet":                {status: http.StatusNotFound},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -314,6 +314,60 @@ func TestGetTraces_ReleaseLineColumns(t *testing.T) {
 			}
 			if ran := len(searches()) - before; tt.want == "" && ran != 0 {
 				t.Errorf("%d release line queries ran though no span carries a line", ran)
+			}
+		})
+	}
+}
+
+func TestComponentIdentityQueriesUseStoredColumns(t *testing.T) {
+	const canonical = "openchoreo_dev_component_uid"
+	const historical = "service_openchoreo_dev_component_uid"
+	for _, tt := range []struct {
+		name       string
+		columns    []string
+		expression string
+	}{
+		{"canonical only", []string{canonical}, "NULLIF(" + canonical + ", '')"},
+		{"historical only", []string{historical}, historical},
+		{"mixed with canonical precedence and null or empty fallback", []string{canonical, historical},
+			"COALESCE(NULLIF(" + canonical + ", ''), " + historical + ")"},
+		{"neither column", nil, "CAST(NULL AS VARCHAR)"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			columns := append(tt.columns, releaseLineUIDColumn)
+			server, searches := schemaServer(t, http.StatusOK, columns...)
+			client := newTestClient(server.URL)
+			params := TracesQueryParams{
+				StartTime: time.Now().Add(-time.Hour), EndTime: time.Now(),
+				Scope: Scope{ComponentID: "it's-comp"},
+			}
+			if _, err := client.GetTraces(context.Background(), params); err != nil {
+				t.Fatal(err)
+			}
+			traceQueries := searches()
+			if len(traceQueries) != 2 {
+				t.Fatalf("expected trace list and count queries, got %d", len(traceQueries))
+			}
+			for _, query := range traceQueries {
+				if !strings.Contains(query, tt.expression+" = 'it''s-comp'") {
+					t.Errorf("trace query uses the wrong component predicate: %s", query)
+				}
+			}
+
+			params.TraceID = "trace-1"
+			params.Scope.ReleaseLineID = testReleaseLineID
+			if _, err := client.GetSpans(context.Background(), params); err != nil {
+				t.Fatal(err)
+			}
+			spanQueries := searches()[len(traceQueries):]
+			if len(spanQueries) != 2 {
+				t.Fatalf("expected span list and count queries, got %d", len(spanQueries))
+			}
+			for _, query := range spanQueries {
+				want := tt.expression + " IS NULL OR " + tt.expression + " != 'it''s-comp'"
+				if !strings.Contains(query, want) {
+					t.Errorf("span query uses the wrong component predicate: %s", query)
+				}
 			}
 		})
 	}

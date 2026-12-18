@@ -199,7 +199,7 @@ func buildUsageRatioExpression(usage, limits, podLabels, operator string, thresh
 func buildMemoryUsageAlertExpression(componentUID, projectUID, environmentUID, releaseLineUID, operator string, threshold float64, window string) string {
 	podLabels := BuildComponentPodLabels(componentUID, projectUID, environmentUID, releaseLineUID)
 
-	usage := perContainer(`container_memory_working_set_bytes{container!=""}`)
+	usage := perContainer(currentContainer(memoryWorkingSet))
 	limits := perContainer(`kube_pod_container_resource_limits{resource="memory",job="kube-state-metrics"}`)
 	return buildUsageRatioExpression(usage, limits, podLabels, operator, threshold)
 }

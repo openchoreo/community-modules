@@ -88,6 +88,21 @@ func perContainer(expr string) string {
 	return fmt.Sprintf("max by (namespace, pod, container) (%s)", expr)
 }
 
+// memoryWorkingSet selects cAdvisor's per-container memory working set.
+const memoryWorkingSet = `container_memory_working_set_bytes{container!=""}`
+
+// currentContainer keeps, per container, only the series with the newest sample, so a container
+// that restarted inside a live pod is not read from its previous runtime. cAdvisor series keep
+// cAdvisor's own timestamps and are not marked stale when the runtime goes away, so the retired
+// series stays selectable until the lookback expires. Copies of the current series scraped by
+// several targets share its timestamp and are all kept, for perContainer to dedupe.
+func currentContainer(selector string) string {
+	return fmt.Sprintf(
+		"%s and (timestamp(%s) == on (namespace, pod, container) group_left max by (namespace, pod, container) (timestamp(%s)))",
+		selector, selector, selector,
+	)
+}
+
 // perContainerOnNode is perContainer that also keeps the node, for a join on the node.
 func perContainerOnNode(expr string) string {
 	return fmt.Sprintf("max by (namespace, pod, container, node) (%s)", expr)
@@ -203,7 +218,7 @@ func BuildMemoryUsageQuery(podLabels, sumByClause, groupLeftClause string) strin
               %s
               * on (pod, namespace) %s
                 %s
-            )`, sumByClause, perContainer(`container_memory_working_set_bytes{container!=""}`), groupLeftClause, podLabels)
+            )`, sumByClause, perContainer(currentContainer(memoryWorkingSet)), groupLeftClause, podLabels)
 }
 
 // BuildMemoryRequestsQuery builds a PromQL query for memory requests.

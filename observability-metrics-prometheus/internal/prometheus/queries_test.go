@@ -228,6 +228,39 @@ func TestBuildComponentPodLabels(t *testing.T) {
 	}
 }
 
+// Memory is read as an instant value, so it must skip a restarted container's retired series;
+// CPU uses rate() over a range and is left as it was.
+func TestCurrentContainerFilter(t *testing.T) {
+	filter := currentContainer(memoryWorkingSet)
+	usage := func(metric string) string {
+		expr, err := buildAlertExpression(AlertRuleParams{
+			ComponentUID: "c", ProjectUID: "p", EnvironmentUID: "e",
+			Metric: metric, Window: "5m", Operator: "gt", Threshold: 80,
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		return expr
+	}
+
+	for name, query := range map[string]string{
+		"memory usage query": BuildMemoryUsageQuery("podLabels", "sumBy", "group_left ()"),
+		"memory alert":       usage(MetricTypeMemoryUsage),
+	} {
+		if !strings.Contains(query, perContainer(filter)) {
+			t.Errorf("%s must read the current container only:\n%s", name, query)
+		}
+	}
+	for name, query := range map[string]string{
+		"CPU usage query": BuildCPUUsageQuery("podLabels", "sumBy", "group_left ()"),
+		"CPU alert":       usage(MetricTypeCPUUsage),
+	} {
+		if strings.Contains(query, "timestamp(") {
+			t.Errorf("%s must not filter by sample timestamp:\n%s", name, query)
+		}
+	}
+}
+
 func TestResourceQueryBuilders(t *testing.T) {
 	labelFilter := BuildPodLabels("test-ns", "", "", "", "", false)
 	sumByClause := "label_openchoreo_dev_component_uid"
@@ -241,7 +274,7 @@ func TestResourceQueryBuilders(t *testing.T) {
 		{"CPUUsage", BuildCPUUsageQuery, []string{`max by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!=""}[2m]))`, labelFilter}},
 		{"CPURequests", BuildCPURequestsQuery, []string{`max by (namespace, pod, container) (kube_pod_container_resource_requests{resource="cpu",job="kube-state-metrics"})`, labelFilter}},
 		{"CPULimits", BuildCPULimitsQuery, []string{`max by (namespace, pod, container) (kube_pod_container_resource_limits{resource="cpu",job="kube-state-metrics"})`, labelFilter}},
-		{"MemoryUsage", BuildMemoryUsageQuery, []string{`max by (namespace, pod, container) (container_memory_working_set_bytes{container!=""})`, labelFilter}},
+		{"MemoryUsage", BuildMemoryUsageQuery, []string{`max by (namespace, pod, container) (container_memory_working_set_bytes{container!=""} and (timestamp(container_memory_working_set_bytes{container!=""}) == on (namespace, pod, container) group_left max by (namespace, pod, container) (timestamp(container_memory_working_set_bytes{container!=""}))))`, labelFilter}},
 		{"MemoryRequests", BuildMemoryRequestsQuery, []string{`max by (namespace, pod, container) (kube_pod_container_resource_requests{resource="memory",job="kube-state-metrics"})`, labelFilter}},
 		{"MemoryLimits", BuildMemoryLimitsQuery, []string{`max by (namespace, pod, container) (kube_pod_container_resource_limits{resource="memory",job="kube-state-metrics"})`, labelFilter}},
 	}

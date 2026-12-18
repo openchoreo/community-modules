@@ -43,7 +43,7 @@ HTTP via the annotation URL.
 |---|---|---|
 | `Sandbox` | `agents.x-k8s.io` | Stateful pod with stable identity |
 | `SandboxTemplate` | `extensions.agents.x-k8s.io` | Pod spec + isolation config |
-| `SandboxClaim` | `extensions.agents.x-k8s.io` | Claims a sandbox from a template/pool |
+| `SandboxClaim` | `extensions.agents.x-k8s.io` | Claims a sandbox from a warm pool |
 | `SandboxWarmPool` | `extensions.agents.x-k8s.io` | Pre-warmed sandbox pool |
 
 ## Prerequisites
@@ -177,19 +177,19 @@ openchoreoApi:
   config:
     resourceTree:
       rules:
-        - root: {group: extensions.agents.x-k8s.io, version: v1alpha1, kind: SandboxClaim, resource: sandboxclaims}
+        - root: {group: extensions.agents.x-k8s.io, version: v1beta1, kind: SandboxClaim, resource: sandboxclaims}
           children:
-            - kind: {group: agents.x-k8s.io, version: v1alpha1, kind: Sandbox, resource: sandboxes}
+            - kind: {group: agents.x-k8s.io, version: v1beta1, kind: Sandbox, resource: sandboxes}
               children:
                 - kind: {version: v1, kind: Pod, resource: pods}
-        - root: {group: extensions.agents.x-k8s.io, version: v1alpha1, kind: SandboxWarmPool, resource: sandboxwarmpools}
+        - root: {group: extensions.agents.x-k8s.io, version: v1beta1, kind: SandboxWarmPool, resource: sandboxwarmpools}
           children:
-            - kind: {group: agents.x-k8s.io, version: v1alpha1, kind: Sandbox, resource: sandboxes}
+            - kind: {group: agents.x-k8s.io, version: v1beta1, kind: Sandbox, resource: sandboxes}
               children:
                 - kind: {version: v1, kind: Pod, resource: pods}
 ```
 
-The tree shows a `Sandbox` and its Pod under the `SandboxClaim`, and one pair per unclaimed replica under the `SandboxWarmPool`. Only the generic `ai-agent` type renders a warm pool, and only with `warmPoolSize > 0`. When a claim adopts a sandbox from the pool, the sandbox moves under the claim.
+The tree shows a `Sandbox` and its Pod under the `SandboxClaim`, and one pair per unclaimed replica under the `SandboxWarmPool`. Every component type renders a warm pool, because a claim finds its template through one. The bundled agent types keep it at zero replicas, and the generic `ai-agent` type sizes it with `warmPoolSize`. When a claim adopts a sandbox from the pool, the sandbox moves under the claim.
 
 No extra RBAC is needed. The module's `openchoreo-agent-sandbox-access` ClusterRole already grants the data-plane cluster-agent `get` and `list` on `sandboxclaims`, `sandboxwarmpools` and `sandboxes`, and the data plane chart covers Pods.
 
@@ -204,9 +204,89 @@ See [Release Resource Tree Rules](https://openchoreo.dev/docs/next/platform-engi
 | `componentTypes.enabled` | `true` | Register the `ClusterComponentType`s (control plane). Set to `false` on data-plane-only installs |
 | `rbac.create` | `true` | Create the `openchoreo-agent-sandbox-access` RBAC (data plane). Set to `false` on control-plane-only installs |
 | `upstream.install` | `true` | Install upstream controller via pre-install Job |
-| `upstream.version` | `v0.4.6` | Upstream release version |
+| `upstream.version` | `v1.0.14` | Upstream release version |
 | `upstream.manifestURL` | `""` | Override core manifest URL (auto-built from version if empty) |
 | `upstream.extensionsManifestURL` | `""` | Override extensions manifest URL (auto-built from version if empty) |
+
+## Upgrading from upstream v0.4.x
+
+Earlier versions of this module installed upstream `v0.4.6`. Upstream removed the `v1alpha1` API in `v1.0.0`, so a cluster on `v0.4.x` can't move straight to `v1.0.14`. It has to pass through `v0.5.6` first, and some of the migration steps can't run from Helm.
+
+`v0.5.6` serves both `v1alpha1` and `v1beta1`, so do everything that changes your components while it's running. Each OpenChoreo release keeps a frozen copy of the component type it was built from, so existing deployments keep rendering `v1alpha1` resources until they're deployed again. `v1.0.14` rejects those resources.
+
+Every `helm upgrade` below keeps your existing values (for example `--reuse-values`) and adds `--set upstream.version=<version>`. If you set `upstream.manifestURL` or `upstream.extensionsManifestURL`, point them at the target version's files too, or clear them. Otherwise the installer applies the old files again.
+
+1. **Back up** your sandbox resources, as the [v0.5.6 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v0.5.6/docs/api-migration-guide.md#before-you-start-back-up-your-data) describes.
+
+2. **Move every data plane to `v0.5.6`.** Follow the guide's "Flow A". Run its `bootstrap` phase **before** upgrading, while `v1alpha1` is still served.
+
+   On a split topology, complete this sequence independently on **every data-plane cluster** before upgrading the control-plane release. For each data-plane-only Helm release, set `componentTypes.enabled=false` and keep `rbac.create=true`.
+
+   First, select the data-plane cluster:
+
+   ```bash
+   kubectl config use-context <data-plane-ctx>
+   ```
+
+   From the root of the upstream Agent Sandbox v0.5.6 repository checkout, run:
+
+   ```bash
+   bash dev/tools/migrate.sh --phase=bootstrap
+   ```
+
+   Inspect the bootstrap output for `OPERATOR ACTION REQUIRED` entries. These identify claims referencing specific pools that do not exist. Create the missing pools or repoint the affected claims to existing pools. Verify that every listed action has been resolved before upgrading to `v1.0.14`; the conversion webhook does not create these missing pools automatically.
+
+   Next, upgrade this chart with `upstream.version=v0.5.6`, preserving your existing Helm values. This takes the place of the guide's `kubectl apply` step.
+
+   **Wait for the controller and conversion webhook to become ready before running the migration phase:**
+
+   ```bash
+   kubectl rollout status deploy/agent-sandbox-controller -n agent-sandbox-system
+
+   until kubectl get sandboxwarmpools.extensions.agents.x-k8s.io -A >/dev/null 2>&1; do
+     echo "Waiting for the conversion webhook to be responsive..."
+     sleep 2
+   done
+   ```
+
+   After both checks succeed, return to the upstream Agent Sandbox v0.5.6 repository checkout and run:
+
+   ```bash
+   bash dev/tools/migrate.sh --phase=migrate
+   ```
+
+   Complete the bootstrap, upgrade, readiness checks and migration on **every data-plane cluster** before proceeding to step 3.
+
+3. **Install the new component types.** On a single cluster, the upgrade in step 2 already did this. On a [split topology](#multi-cluster-installs), upgrade the control-plane release now with `componentTypes.enabled=true`, `upstream.install=false` and `rbac.create=false`.
+
+4. **Deploy every agent component again, in every environment.** A component with `autoDeploy` gets a new release in its first environment on its own. Deploy the others, and promote each release to the rest of its environments. On a split topology, keep every data plane on `v0.5.6` until all its agent components have been redeployed with the new component types.
+
+5. **Check that no claim still uses a bootstrap pool.** Run this against every data plane. It must print nothing:
+
+   ```bash
+   kubectl --context <data-plane-ctx> get sandboxclaims -A -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name,POOL:.spec.warmPoolRef.name --no-headers | grep shadow-pool-
+   ```
+
+6. **Move every data plane to `v1.0.14`.** Follow the [v1.0.14 migration guide](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.14/docs/api-migration-guide.md). On each data plane, while `v0.5.6` is still running, rewrite the `v1alpha1` owner references, check that every installed CRD's `storedVersions` is only `v1beta1`, and replace the CRDs with `kubectl replace`. Then upgrade this chart with `upstream.version=v1.0.14`.
+
+   Restart kube-controller-manager after the owner-reference rewrite so its garbage-collector graph is rebuilt.
+
+   The v1.0.14 migration guide identifies four legacy **namespaced** webhook resources that may remain after the upgrade. Clean them up with:
+
+   ```bash
+   kubectl delete -n agent-sandbox-system \
+     svc/agent-sandbox-webhook-service \
+     secret/agent-sandbox-webhook-certs \
+     role/agent-sandbox-controller \
+     rolebinding/agent-sandbox-controller \
+     --ignore-not-found
+   ```
+
+   **Important:** Do not delete the cluster-scoped `ClusterRole/agent-sandbox-controller` or `ClusterRoleBinding/agent-sandbox-controller`. They are still required by the running controller.
+
+7. **Delete the bootstrap pools.** Only after step 5 confirms that no claim references a `shadow-pool-*` warm pool on any data plane may those pools be deleted.
+
+Update the [release resource tree rules](#release-resource-tree) to `v1beta1` as well.
 
 ## Uninstall
 

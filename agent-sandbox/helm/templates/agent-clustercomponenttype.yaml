@@ -98,7 +98,7 @@ spec:
     # ── SandboxTemplate: defines the sandbox spec for the upstream controller ─
     - id: sandbox-template
       template:
-        apiVersion: extensions.agents.x-k8s.io/v1alpha1
+        apiVersion: extensions.agents.x-k8s.io/v1beta1
         kind: SandboxTemplate
         metadata:
           name: ${metadata.name}
@@ -143,14 +143,14 @@ spec:
     # ── SandboxClaim: claims one sandbox from the template ───────────────
     - id: sandbox-claim
       template:
-        apiVersion: extensions.agents.x-k8s.io/v1alpha1
+        apiVersion: extensions.agents.x-k8s.io/v1beta1
         kind: SandboxClaim
         metadata:
           name: ${metadata.name}
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
-          sandboxTemplateRef:
+          warmPoolRef:
             name: ${metadata.name}
           lifecycle: |
             ${parameters.ttlSeconds > 0
@@ -159,9 +159,8 @@ spec:
 
     # ── SandboxWarmPool: pre-warmed sandbox instances ────────────────────
     - id: sandbox-warmpool
-      includeWhen: ${parameters.warmPoolSize > 0}
       template:
-        apiVersion: extensions.agents.x-k8s.io/v1alpha1
+        apiVersion: extensions.agents.x-k8s.io/v1beta1
         kind: SandboxWarmPool
         metadata:
           name: ${metadata.name}

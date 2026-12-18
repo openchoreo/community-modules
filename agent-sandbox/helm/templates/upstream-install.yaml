@@ -5,7 +5,7 @@
 # SandboxWarmPool CRDs + controller).
 {{- $manifestURL := .Values.upstream.manifestURL }}
 {{- if eq $manifestURL "" }}
-  {{- $manifestURL = printf "https://github.com/kubernetes-sigs/agent-sandbox/releases/download/%s/manifest.yaml" .Values.upstream.version }}
+  {{- $manifestURL = printf "https://github.com/kubernetes-sigs/agent-sandbox/releases/download/%s/sandbox.yaml" .Values.upstream.version }}
 {{- end }}
 {{- $extensionsURL := .Values.upstream.extensionsManifestURL }}
 {{- if eq $extensionsURL "" }}
@@ -35,7 +35,7 @@ rules:
     resources: ["customresourcedefinitions"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
   - apiGroups: ["rbac.authorization.k8s.io"]
-    resources: ["clusterroles", "clusterrolebindings"]
+    resources: ["clusterroles", "clusterrolebindings", "roles", "rolebindings"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "escalate", "bind"]
   - apiGroups: [""]
     resources: ["serviceaccounts", "namespaces", "services"]

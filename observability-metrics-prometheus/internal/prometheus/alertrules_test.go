@@ -438,7 +438,7 @@ func TestUsageAlertExpressions_DedupePerContainer(t *testing.T) {
 			`max by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))`,
 			`max by (namespace, pod, container) (kube_pod_container_resource_limits{resource="cpu",job="kube-state-metrics"})`},
 		{MetricTypeMemoryUsage,
-			`max by (namespace, pod, container) (container_memory_working_set_bytes{container!=""})`,
+			`max by (namespace, pod, container) (container_memory_working_set_bytes{container!=""} and (timestamp(container_memory_working_set_bytes{container!=""}) == on (namespace, pod, container) group_left max by (namespace, pod, container) (timestamp(container_memory_working_set_bytes{container!=""}))))`,
 			`max by (namespace, pod, container) (kube_pod_container_resource_limits{resource="memory",job="kube-state-metrics"})`},
 	}
 	for _, tt := range tests {

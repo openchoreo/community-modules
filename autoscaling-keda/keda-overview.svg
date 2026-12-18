@@ -41,7 +41,7 @@
 
   <!-- Controllers box -->
   <rect x="330" y="104" width="220" height="46" rx="5" fill="url(#controllerGrad)" filter="url(#shadowSm)"/>
-  <text x="440" y="123" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">OpenChoreo Controllers</text>
+  <text x="440" y="123" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">OpenRiti Controllers</text>
   <text x="440" y="137" text-anchor="middle" font-size="8" fill="#c5cae9">render CEL templates + patches</text>
 
   <!-- ClusterTrait card -->

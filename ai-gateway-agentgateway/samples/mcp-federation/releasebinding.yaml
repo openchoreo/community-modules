@@ -3,7 +3,7 @@
 # =============================================================================
 
 # --- Development Environment ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: ai-reading-assistant-dev
@@ -28,7 +28,7 @@ spec:
 ---
 
 # --- Production Environment ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: ai-reading-assistant-prod

@@ -47,7 +47,7 @@ flowchart TB
 ## Prerequisites
 
 - Steps 1 to 4 of the [module install](../README.md#install) done on this data plane
-- The OpenChoreo data plane running on AKS, with the OIDC issuer and workload identity enabled
+- The OpenRiti data plane running on AKS, with the OIDC issuer and workload identity enabled
   (`az aks update --enable-oidc-issuer --enable-workload-identity`)
 - An existing resource group for the resources, and permission to create a managed identity and
   assign it a role on that group
@@ -55,7 +55,7 @@ flowchart TB
 
 ## Install
 
-Run these from the module's root directory, against the cluster running the OpenChoreo data plane.
+Run these from the module's root directory, against the cluster running the OpenRiti data plane.
 
 ### 1. Create an Azure identity for the providers
 
@@ -230,7 +230,7 @@ Under `postgres` in the `azure` EnvironmentConfig:
 
 Server names are global in Azure and limited to 63 characters. Each name is `namePrefix`, the
 `PostgresInstance` name and a short hash of its namespace, so Resources with the same name in
-different OpenChoreo namespaces or projects get different servers. Names that would be longer are
+different OpenRiti namespaces or projects get different servers. Names that would be longer are
 shortened, with a hash of the full name appended. A server keeps its name once created.
 
 ### Sizes
@@ -451,7 +451,7 @@ Under `redis` in the `azure` EnvironmentConfig:
 
 Managed Redis names must be unique within their region and are limited to 60 characters. Each name
 is `namePrefix`, the `RedisInstance` name and a short hash of its namespace, so Resources with the
-same name in different OpenChoreo namespaces or projects get different caches. Names that would be
+same name in different OpenRiti namespaces or projects get different caches. Names that would be
 longer are shortened, with a hash of the full name appended. A cache keeps its name once created.
 
 ### Sizes

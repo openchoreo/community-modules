@@ -18,7 +18,7 @@
 # =============================================================================
 
 # --- Development Environment ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: ai-chat-service-dev
@@ -35,7 +35,7 @@ spec:
 ---
 
 # --- Production Environment ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: ai-chat-service-prod

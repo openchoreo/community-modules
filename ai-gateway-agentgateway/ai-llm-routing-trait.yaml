@@ -16,7 +16,7 @@
 # one groups block. Agent Gateway uses the "model" field in the request to
 # route to the correct provider automatically.
 #
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: ai-llm-routing
@@ -32,7 +32,7 @@ spec:
           description: "Name of the Agent Gateway resource on the data plane"
         gatewayNamespace:
           type: string
-          default: "openchoreo-data-plane"
+          default: "openriti-data-plane"
           description: "Namespace of the Agent Gateway resource"
 
         # --- Native providers ---
@@ -340,7 +340,7 @@ spec:
           rules:
             - matches:
                 - headers:
-                    - name: x-openchoreo-component
+                    - name: x-openriti-component
                       value: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
               backendRefs:
                 - name: ${metadata.name}-${trait.instanceName}-llm
@@ -435,16 +435,16 @@ spec:
           value:
             name: OPENAI_BASE_URL
             value: "http://${parameters.gatewayName}.${parameters.gatewayNamespace}"
-    # X_OPENCHOREO_COMPONENT — header value for per-component routing, unless
+    # X_OPENRITI_COMPONENT — header value for per-component routing, unless
     # ai-mcp-federation already added it
     - target:
         group: apps
         version: v1
         kind: Deployment
-        where: '${!resource.spec.template.spec.containers[0].?env.orValue([]).exists(e, e.name == "X_OPENCHOREO_COMPONENT")}'
+        where: '${!resource.spec.template.spec.containers[0].?env.orValue([]).exists(e, e.name == "X_OPENRITI_COMPONENT")}'
       operations:
         - op: add
           path: /spec/template/spec/containers/0/env/-
           value:
-            name: X_OPENCHOREO_COMPONENT
+            name: X_OPENRITI_COMPONENT
             value: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'

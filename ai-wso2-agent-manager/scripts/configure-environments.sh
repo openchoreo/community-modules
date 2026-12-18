@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Gives every OpenChoreo environment in ${DEFAULT_NS} what Agent Manager needs
+# Gives every OpenRiti environment in ${DEFAULT_NS} what Agent Manager needs
 # to run agents there, in this order:
 #
 #   1. An environment ThunderID, which issues agent identities and OAuth tokens
@@ -10,7 +10,7 @@
 #      ThunderID as its key manager and identity provider
 #
 # This covers the default environment that the platform resources release
-# creates and any environment that already existed in OpenChoreo. Whatever is
+# creates and any environment that already existed in OpenRiti. Whatever is
 # already in place is left as it is, so the script can be re-run, for example
 # after creating another environment. Environments that Agent Manager did not
 # create are labelled amp.wso2.com/adopted=true, so uninstall.sh removes only
@@ -20,7 +20,7 @@
 # Variables exported. Set ENVIRONMENTS to a space-separated list to configure
 # only those environments. Set GATEWAY_SCHEME=http to register each gateway at
 # http://<host>:${AGENTS_HTTP_PORT} instead of https://<host>. That helps only
-# where the gateway's HTTP port is 19080, as on OpenChoreo's local k3d setup: an
+# where the gateway's HTTP port is 19080, as on OpenRiti's local k3d setup: an
 # agent's sandbox allows ports 443 and 80 only to public addresses, and port
 # 19080 to any address. Agent Manager keeps the address from the first
 # registration.
@@ -34,9 +34,9 @@ for name in AMP_RAW AMP_VERSION HELM_CHART_REGISTRY AMP_API_URL THUNDER_PUBLIC_U
   [ -n "${!name:-}" ] || { echo "❌ Export the README Configuration Variables first (${name} is not set)" >&2; exit 1; }
 done
 AMP_NS="${AMP_NS:-wso2-amp}"
-DATA_PLANE_NS="${DATA_PLANE_NS:-openchoreo-data-plane}"
+DATA_PLANE_NS="${DATA_PLANE_NS:-openriti-data-plane}"
 DEFAULT_NS="${DEFAULT_NS:-default}"
-# Agent Manager's organization is its OpenChoreo namespace: it finds each
+# Agent Manager's organization is its OpenRiti namespace: it finds each
 # environment's ThunderID at amp-thunder-<namespace>-<env>.
 ORG_NAME="${ORG_NAME:-${DEFAULT_NS}}"
 ENVIRONMENTS="${ENVIRONMENTS:-}"
@@ -60,11 +60,11 @@ step() { printf '\n=== %s ===\n' "$1"; }
 info() { printf '  %s\n' "$1"; }
 warn() { printf '  ⚠️  %s\n' "$1"; }
 
-# The environment ThunderIDs are served the same way as OpenChoreo's Thunder
+# The environment ThunderIDs are served the same way as OpenRiti's Thunder
 # and trust the CA that signed its certificate.
 if [ "${THUNDER_PUBLIC_URL%%:*}" = "https" ]; then TLS_ENABLED=true; else TLS_ENABLED=false; fi
-if [ -n "${OPENCHOREO_CA_FILE:-}" ]; then
-  PLATFORM_THUNDER_CA_PEM="$(cat "${OPENCHOREO_CA_FILE}")" SKIP_CA_BUNDLE_TRUST=false
+if [ -n "${OPENRITI_CA_FILE:-}" ]; then
+  PLATFORM_THUNDER_CA_PEM="$(cat "${OPENRITI_CA_FILE}")" SKIP_CA_BUNDLE_TRUST=false
 else
   PLATFORM_THUNDER_CA_PEM="" SKIP_CA_BUNDLE_TRUST=true
 fi
@@ -83,7 +83,7 @@ trap 'rm -rf "${WORK}"' EXIT
 curl -fsSL "${AMP_RAW}/deployments/scripts/add-environment-thunder.sh" -o "${WORK}/add-environment-thunder.sh"
 
 # Environments to configure, with whether the platform resources release owns them.
-environments="$(kubectl get environments.openchoreo.dev -n "${DEFAULT_NS}" -o json | ONLY="${ENVIRONMENTS}" python3 -c '
+environments="$(kubectl get environments.openriti.dev -n "${DEFAULT_NS}" -o json | ONLY="${ENVIRONMENTS}" python3 -c '
 import json, os, sys
 only = set(os.environ["ONLY"].split())
 for env in json.load(sys.stdin)["items"]:
@@ -92,7 +92,7 @@ for env in json.load(sys.stdin)["items"]:
         continue
     annotations = meta.get("annotations") or {}
     owned = annotations.get("meta.helm.sh/release-name") == "amp-platform-resources"
-    display = annotations.get("openchoreo.dev/display-name") or meta["name"]
+    display = annotations.get("openriti.dev/display-name") or meta["name"]
     print(meta["name"], "amp" if owned else "adopted", display, sep="\t")')"
 [ -n "${environments}" ] || { echo "❌ No environments found in ${DEFAULT_NS}${ENVIRONMENTS:+ named ${ENVIRONMENTS}}" >&2; exit 1; }
 
@@ -101,7 +101,7 @@ while IFS=$'\t' read -r env origin display_name; do
   step "Environment ${env}"
   thunder_release="amp-thunder-${ORG_NAME}-${env}"
   gateway_release="api-platform-${ORG_NAME}-${env}"
-  # OpenChoreo's own host pattern for the namespace. Components in the same
+  # OpenRiti's own host pattern for the namespace. Components in the same
   # environment and namespace share the host, each under its own path prefix.
   gateway_host="${env}-${DEFAULT_NS}.${DP_DOMAIN}"
   case "${GATEWAY_SCHEME}" in
@@ -116,8 +116,8 @@ while IFS=$'\t' read -r env origin display_name; do
   thunder_jwks="http://${thunder_release}-service.${thunder_release}.svc.cluster.local:8090/oauth2/jwks"
 
   if [ "${origin}" = adopted ]; then
-    kubectl label environment.openchoreo.dev "${env}" -n "${DEFAULT_NS}" "${ADOPTED_LABEL}=true" --overwrite >/dev/null
-    info "Existing OpenChoreo environment; labelled ${ADOPTED_LABEL}=true"
+    kubectl label environment.openriti.dev "${env}" -n "${DEFAULT_NS}" "${ADOPTED_LABEL}=true" --overwrite >/dev/null
+    info "Existing OpenRiti environment; labelled ${ADOPTED_LABEL}=true"
   fi
 
   # 1. Environment ThunderID
@@ -126,7 +126,7 @@ while IFS=$'\t' read -r env origin display_name; do
     info "ThunderID ${thunder_release} is installed, skipping"
   else
     info "Installing ThunderID ${thunder_release}..."
-    # Agent Manager v1.0.0 answers its first call after its cached OpenChoreo
+    # Agent Manager v1.0.0 answers its first call after its cached OpenRiti
     # token expires with HTTP 401, then recovers. The script calls Agent Manager
     # before it installs anything, so a second attempt is safe.
     for attempt in 1 2; do

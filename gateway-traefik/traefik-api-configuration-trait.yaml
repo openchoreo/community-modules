@@ -1,4 +1,4 @@
-# Traefik API Configuration Trait for OpenChoreo
+# Traefik API Configuration Trait for OpenRiti
 #
 # This ClusterTrait enables Traefik API management features on HTTPRoutes:
 #   - Rate Limiting: Configurable request rate limits via Traefik's RateLimit Middleware
@@ -25,7 +25,7 @@
 #   3. Optionally override the rate limit per environment via ReleaseBinding traitEnvironmentConfigs
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: traefik-api-configuration

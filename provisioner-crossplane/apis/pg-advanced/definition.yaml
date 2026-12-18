@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # The AdvancedPostgresInstance API: a PostgresInstance that can be maintained
@@ -29,13 +29,13 @@
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
-  name: advancedpostgresinstances.crossplane.community.openchoreo.dev
+  name: advancedpostgresinstances.crossplane.community.openriti.dev
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   scope: Namespaced
-  group: crossplane.community.openchoreo.dev
+  group: crossplane.community.openriti.dev
   names:
     kind: AdvancedPostgresInstance
     plural: advancedpostgresinstances

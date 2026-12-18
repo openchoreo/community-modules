@@ -1,4 +1,4 @@
-# kgateway API Management Trait for OpenChoreo
+# kgateway API Management Trait for OpenRiti
 #
 # This trait enables kgateway API management features on HTTPRoutes:
 #   - JWT Authentication: JWT validation via GatewayExtension + Backend + TrafficPolicy
@@ -30,7 +30,7 @@
 #   4. Reference it in the Component's traits with desired parameters
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: kgateway-api-management

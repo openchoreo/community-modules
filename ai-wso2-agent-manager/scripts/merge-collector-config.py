@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Add Agent Manager trace handling to an existing OpenChoreo collector config.
+"""Add Agent Manager trace handling to an existing OpenRiti collector config.
 
 Reads the tracing module's live ConfigMap on stdin and writes a new ConfigMap
 on stdout. Everything already in the pipeline is kept: receivers (including
@@ -11,7 +11,7 @@ wso2/agent-manager amp/v1.0.0 deployments/values/oc-collector-configmap.yaml:
 
 - the OTLP HTTP receiver keeps request metadata (include_metadata), and
 - a resource/amp processor copies the x-user-* headers the Agent Manager
-  gateway sets into openchoreo.dev/* resource attributes.
+  gateway sets into openriti.dev/* resource attributes.
 """
 import argparse
 import sys
@@ -20,10 +20,10 @@ import yaml
 
 PROCESSOR = "resource/amp"
 AMP_ATTRIBUTES = [
-    {"key": "openchoreo.dev/component-uid", "from_context": "metadata.x-user-component", "action": "upsert"},
-    {"key": "openchoreo.dev/environment-uid", "from_context": "metadata.x-user-environment", "action": "upsert"},
-    {"key": "openchoreo.dev/project-uid", "from_context": "metadata.x-user-project", "action": "upsert"},
-    {"key": "openchoreo.dev/namespace", "from_context": "metadata.x-user-namespace", "action": "upsert"},
+    {"key": "openriti.dev/component-uid", "from_context": "metadata.x-user-component", "action": "upsert"},
+    {"key": "openriti.dev/environment-uid", "from_context": "metadata.x-user-environment", "action": "upsert"},
+    {"key": "openriti.dev/project-uid", "from_context": "metadata.x-user-project", "action": "upsert"},
+    {"key": "openriti.dev/namespace", "from_context": "metadata.x-user-namespace", "action": "upsert"},
 ]
 
 

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds an AdvancedPostgresInstance as an Azure Database for PostgreSQL
@@ -31,10 +31,10 @@ metadata:
   name: pg-advanced-azure
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   compositeTypeRef:
-    apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+    apiVersion: crossplane.community.openriti.dev/v1alpha1
     kind: AdvancedPostgresInstance
   mode: Pipeline
   pipeline:
@@ -69,7 +69,7 @@ spec:
             {{- /* Azure server names are global, 3-63 characters. The
                    composite's name only covers the Resource and the
                    environment, so add a hash of its namespace, which differs
-                   per OpenChoreo namespace and project. If the result is too
+                   per OpenRiti namespace and project. If the result is too
                    long, keep it unique with a hash of the full name. A server
                    that already exists keeps its name. */}}
             {{- $azureName := printf "%s%s-%s" $settings.namePrefix $xr.metadata.name ($xr.metadata.namespace | sha256sum | trunc 8) }}
@@ -281,7 +281,7 @@ spec:
             {{- /* No resource-name annotation: this updates the
                    AdvancedPostgresInstance's own status instead of
                    composing one. */}}
-            apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+            apiVersion: crossplane.community.openriti.dev/v1alpha1
             kind: AdvancedPostgresInstance
             status:
               port: 5432

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # Syncs namespace-scoped platform resources:
@@ -19,7 +19,7 @@ spec:
   targetNamespace: default
   sourceRef:
     kind: GitRepository
-    name: openchoreo-gitops
+    name: openriti-gitops
   dependsOn:
     - name: namespaces
     - name: platform-shared

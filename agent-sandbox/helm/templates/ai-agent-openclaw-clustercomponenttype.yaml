@@ -1,13 +1,13 @@
 {{- if .Values.componentTypes.enabled }}
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: ai-agent-openclaw
   annotations:
-    openchoreo.dev/display-name: "AI Agent — OpenClaw"
-    openchoreo.dev/description: "Multi-provider OpenClaw AI agent in a kernel-isolated sandbox."
+    openriti.dev/display-name: "AI Agent — OpenClaw"
+    openriti.dev/description: "Multi-provider OpenClaw AI agent in a kernel-isolated sandbox."
     # Portal fetches this custom scaffolder template instead of auto-generating Build & Deploy steps.
-    scaffolder.openchoreo.dev/backstage-template-url: "https://raw.githubusercontent.com/openchoreo/community-modules/main/agent-sandbox/templates/create-ai-agent-openclaw.yaml"
+    scaffolder.openriti.dev/backstage-template-url: "https://raw.githubusercontent.com/openriti-platform/community-modules/main/agent-sandbox/templates/create-ai-agent-openclaw.yaml"
 spec:
   # Fixed image, kata isolation, egress allowed — no user-tunable parameters.
   workloadType: proxy
@@ -68,7 +68,7 @@ spec:
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
           annotations:
-            openchoreo.dev/sandbox-policy: development
+            openriti.dev/sandbox-policy: development
         spec:
           podTemplate:
             metadata:
@@ -113,7 +113,7 @@ spec:
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
           annotations:
-            openchoreo.dev/sandbox-policy: development
+            openriti.dev/sandbox-policy: development
         spec:
           sandboxTemplateRef:
             name: ${metadata.name}
@@ -143,7 +143,7 @@ spec:
         metadata:
           name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
           namespace: ${metadata.namespace}
-          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
+          labels: '${oc_merge(metadata.labels, {"openriti.dev/endpoint-name": endpoint.key, "openriti.dev/endpoint-visibility": "external"})}'
         spec:
           parentRefs:
             - name: ${gateway.ingress.external.name}

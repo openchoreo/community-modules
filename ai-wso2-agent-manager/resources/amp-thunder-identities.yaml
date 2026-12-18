@@ -3,7 +3,7 @@
 # Source: https://github.com/wso2/agent-manager/blob/amp/v1.0.0/deployments/helm-charts/wso2-amp-thunder-extension/templates/amp-thunder-bootstrap.yaml
 # This is Thunder import YAML, NOT Kubernetes YAML. Render before import.
 # Includes the engineer user type the console creates users with.
-# Excludes shared configuration, users, and OpenChoreo clients.
+# Excludes shared configuration, users, and OpenRiti clients.
 resource_type: application
 id: amp-api-client
 type: m2m
@@ -1792,7 +1792,7 @@ resource_type: application
 id: am-observer-client
 type: m2m
 name: AM Observer Client
-description: Dedicated client for agent-manager-observer to read observability data from the OpenChoreo observer
+description: Dedicated client for agent-manager-observer to read observability data from the OpenRiti observer
 ouId: ${OU_ID}
 inboundAuthConfig:
 - type: oauth2

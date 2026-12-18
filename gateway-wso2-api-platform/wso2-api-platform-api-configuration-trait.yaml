@@ -1,4 +1,4 @@
-# Choreo API Platform API Configuration Trait for OpenChoreo
+# Choreo API Platform API Configuration Trait for OpenRiti
 #
 # This trait adds Choreo API Platform API management to components by:
 #   - Creating a kgateway Backend pointing to the Choreo API Platform router
@@ -38,7 +38,7 @@
 #   See component.yaml for a complete usage example.
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: api-management
@@ -133,7 +133,7 @@ spec:
           type: Static
           static:
             hosts:
-              - host: api-platform-default-gateway-gateway-runtime.openchoreo-data-plane
+              - host: api-platform-default-gateway-gateway-runtime.openriti-data-plane
                 port: 8080
 
     # --- RestApi: Choreo API Platform API definition ---

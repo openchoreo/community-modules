@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 import copy
 import importlib.util
@@ -48,7 +48,7 @@ class CollectorConfigTests(unittest.TestCase):
     def test_output_is_a_new_unowned_configmap(self):
         metadata = self.output["metadata"]
         self.assertEqual(metadata["name"], "amp-opentelemetry-collector-config")
-        self.assertEqual(metadata["namespace"], "openchoreo-observability-plane")
+        self.assertEqual(metadata["namespace"], "openriti-observability-plane")
         self.assertNotIn("resourceVersion", metadata)
         self.assertFalse(any(k.startswith("meta.helm.sh") for k in metadata["annotations"]))
         self.assertNotIn("app.kubernetes.io/managed-by", metadata["labels"])
@@ -78,7 +78,7 @@ class CollectorConfigTests(unittest.TestCase):
 
     def test_existing_resource_amp_actions_are_kept(self):
         custom = {"key": "team", "value": "a", "action": "insert"}
-        stale = {"key": "openchoreo.dev/namespace", "value": "old", "action": "insert"}
+        stale = {"key": "openriti.dev/namespace", "value": "old", "action": "insert"}
         merged = self.merged_with(lambda c: c["processors"].update({"resource/amp": {"attributes": [custom, stale]}}))
         attributes = merged["processors"]["resource/amp"]["attributes"]
         self.assertEqual(attributes[0], custom)

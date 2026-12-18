@@ -1,6 +1,6 @@
-# Kong Gateway Module for OpenChoreo Data Plane
+# Kong Gateway Module for OpenRiti Data Plane
 
-This document provides comprehensive documentation for integrating Kong Gateway as the API gateway in the OpenChoreo data plane, replacing the default kgateway (Envoy-based) implementation.
+This document provides comprehensive documentation for integrating Kong Gateway as the API gateway in the OpenRiti data plane, replacing the default kgateway (Envoy-based) implementation.
 
 ## Table of Contents
 
@@ -16,7 +16,7 @@ This document provides comprehensive documentation for integrating Kong Gateway 
 
 ## Overview
 
-OpenChoreo uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenChoreo ComponentTypes.
+OpenRiti uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenRiti ComponentTypes.
 
 The Kong Gateway module replaces the default kgateway (Envoy) with [Kong Gateway](https://konghq.com/) and the [Kong Kubernetes Ingress Controller (KIC)](https://docs.konghq.com/kubernetes-ingress-controller/latest/), providing advanced API management capabilities such as rate limiting, authentication, request/response transformation, and observability - all through Kubernetes-native CRDs.
 
@@ -24,7 +24,7 @@ The Kong Gateway module replaces the default kgateway (Envoy) with [Kong Gateway
 
 ### Key Design Decisions
 
-- **Standard Gateway API as the contract**: OpenChoreo components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
+- **Standard Gateway API as the contract**: OpenRiti components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
 - **Helm-driven configuration**: The `gatewayClassName` in the data plane Helm chart determines which gateway controller processes the `Gateway` CR and its routes.
 - **No control plane changes required**: Switching gateways only requires data plane reconfiguration. The rendering pipeline, endpoint resolution, and release controllers work unchanged.
 
@@ -32,20 +32,20 @@ The Kong Gateway module replaces the default kgateway (Envoy) with [Kong Gateway
 
 ## Compatibility
 
-Kong is a pluggable replacement for the default kgateway in the OpenChoreo data plane. This module installs Kong independently of OpenChoreo via the `kong/ingress` Helm chart, so the Kong version is not tied to your OpenChoreo release — the Kong Kubernetes Ingress Controller (KIC) supports a range of [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) versions.
+Kong is a pluggable replacement for the default kgateway in the OpenRiti data plane. This module installs Kong independently of OpenRiti via the `kong/ingress` Helm chart, so the Kong version is not tied to your OpenRiti release — the Kong Kubernetes Ingress Controller (KIC) supports a range of [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) versions.
 
-The table below lists the Kong versions this module is verified with against the Gateway API version each OpenChoreo release installs with its data plane:
+The table below lists the Kong versions this module is verified with against the Gateway API version each OpenRiti release installs with its data plane:
 
-| OpenChoreo version | Kubernetes Gateway API | kong/ingress chart | KIC | Kong Gateway |
+| OpenRiti version | Kubernetes Gateway API | kong/ingress chart | KIC | Kong Gateway |
 | ------------------ | ---------------------- | ------------------ | --- | ------------ |
 | v0.x.x             | v1.4.1                 | 0.24.0             | 3.5 | 3.9          |
 | v1.0.x             | v1.4.1                 | 0.24.0             | 3.5 | 3.9          |
 | v1.1.x             | v1.4.1                 | 0.24.0             | 3.5 | 3.9          |
 | v1.2.x             | v1.5.1                 | 0.24.0             | 3.5 | 3.9          |
 
-> **⚠️ Gateway API support caveat:** Kong's official [version-compatibility matrix](https://developer.konghq.com/kubernetes-ingress-controller/version-compatibility/#gateway-api) lists tested support only **up to Gateway API v1.3** (KIC 3.5.x). The Gateway API versions OpenChoreo ships — **v1.4.1 and v1.5.1 — are not in Kong's supported matrix**, so this combination is *outside Kong's documented support*.
+> **⚠️ Gateway API support caveat:** Kong's official [version-compatibility matrix](https://developer.konghq.com/kubernetes-ingress-controller/version-compatibility/#gateway-api) lists tested support only **up to Gateway API v1.3** (KIC 3.5.x). The Gateway API versions OpenRiti ships — **v1.4.1 and v1.5.1 — are not in Kong's supported matrix**, so this combination is *outside Kong's documented support*.
 >
-> In practice it works, because KIC consumes only the stable Gateway API surface this module relies on (`Gateway`, `HTTPRoute v1`, `parentRefs`/`backendRefs`, basic filters), which is unchanged across v1.0–v1.5. Kong's own [install guide](https://developer.konghq.com/kubernetes-ingress-controller/install/) even ships Gateway API v1.5.1 CRDs. This module was **verified end-to-end on OpenChoreo v1.2.x (Gateway API v1.5.1)** with the versions above — rate limiting, key-auth, and response headers all functioned. Gateway API features introduced in v1.4/v1.5 may not be supported by KIC 3.5.x.
+> In practice it works, because KIC consumes only the stable Gateway API surface this module relies on (`Gateway`, `HTTPRoute v1`, `parentRefs`/`backendRefs`, basic filters), which is unchanged across v1.0–v1.5. Kong's own [install guide](https://developer.konghq.com/kubernetes-ingress-controller/install/) even ships Gateway API v1.5.1 CRDs. This module was **verified end-to-end on OpenRiti v1.2.x (Gateway API v1.5.1)** with the versions above — rate limiting, key-auth, and response headers all functioned. Gateway API features introduced in v1.4/v1.5 may not be supported by KIC 3.5.x.
 >
 > The `kong-api-management` trait itself uses only the stable `configuration.konghq.com/v1` KongPlugin API and is unaffected by Gateway API version differences.
 
@@ -53,7 +53,7 @@ The table below lists the Kong versions this module is verified with against the
 
 ## High-Level Architecture
 
-### Gateway Integration in OpenChoreo
+### Gateway Integration in OpenRiti
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -132,7 +132,7 @@ The table below lists the Kong versions this module is verified with against the
 | **Kong Gateway (Proxy)**                     | Processes ingress traffic, terminates TLS, executes plugins (rate limiting, auth, etc.), and routes to backend services        |
 | **Gateway CR**                               | Kubernetes Gateway API resource that defines listeners (ports, protocols, TLS). Created by Helm during data plane installation |
 | **GatewayClass**                             | Declares that the `konghq.com/kic-gateway-controller` handles Gateway CRs with class `kong`                                    |
-| **HTTPRoute**                                | Gateway API route resource. Created by OpenChoreo release pipeline per component. References the Gateway CR via `parentRefs`   |
+| **HTTPRoute**                                | Gateway API route resource. Created by OpenRiti release pipeline per component. References the Gateway CR via `parentRefs`   |
 | **KongPlugin / KongClusterPlugin**           | Kong-specific CRDs for applying API management policies (rate limiting, auth, transforms) to routes via annotations            |
 
 ### How Endpoint URLs Are Resolved
@@ -174,7 +174,7 @@ Pod (application container)
 
 ### Prerequisites
 
-- An existing OpenChoreo deployment, with or without the default kgateway installed
+- An existing OpenRiti deployment, with or without the default kgateway installed
 - Helm 3.x
 - kubectl configured with cluster access
 - cert-manager installed (for TLS certificate management)
@@ -185,7 +185,7 @@ If the data plane was previously deployed with kgateway, remove the existing Gat
 
 ```bash
 # Delete the existing data plane Gateway CR
-kubectl delete gateway gateway-default -n openchoreo-data-plane
+kubectl delete gateway gateway-default -n openriti-data-plane
 ```
 
 > **Single cluster mode:** Do not remove the kgateway controller, GatewayClass, or its deployments. The control plane and observability plane gateways depend on kgateway. Only the data plane gateway is pluggable.
@@ -195,8 +195,8 @@ In multi-cluster deployments where the data plane runs on a separate cluster, kg
 ```bash
 # Multi-cluster only: remove kgateway entirely from the data plane cluster
 kubectl delete gatewayclass kgateway
-kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
-kubectl delete svc -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
+kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openriti-data-plane
+kubectl delete svc -l app.kubernetes.io/name=kgateway -n openriti-data-plane
 ```
 
 ### Step 2: Install Kong Gateway
@@ -213,9 +213,9 @@ helm repo update
 # object where a label string is expected (INSTALLATION FAILED: cannot unmarshal object ...).
 helm install kong kong/ingress \
   --version 0.24.0 \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --set gateway.enabled=true \
-  --set-string 'gateway.podLabels.openchoreo\.dev/system-component=gateway' \
+  --set-string 'gateway.podLabels.openriti\.dev/system-component=gateway' \
   --set ingressController.enabled=true \
   --set ingressController.installCRDs=true \
   --set ingressController.gatewayAPI.enabled=true \
@@ -228,7 +228,7 @@ helm install kong kong/ingress \
 # Wait for Kong to be ready
 kubectl wait --for=condition=ready pod \
   -l app.kubernetes.io/instance=kong \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -256,11 +256,11 @@ kubectl get gatewayclass kong
 
 ### Step 4: Deploy the Data Plane with Kong
 
-Install or upgrade the OpenChoreo data plane Helm chart with the Kong `gatewayClassName`:
+Install or upgrade the OpenRiti data plane Helm chart with the Kong `gatewayClassName`:
 
 ```bash
-helm upgrade openchoreo-data-plane oci://cr.openchoreo.dev/openchoreo/helm-charts/openchoreo-data-plane \
-  --version 0.0.0-latest-dev --namespace openchoreo-data-plane \
+helm upgrade openriti-data-plane oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-data-plane \
+  --version 0.0.0-latest-dev --namespace openriti-data-plane \
   --set gateway.gatewayClassName=kong \
   --set gateway.httpPort=19080 --reuse-values
 ```
@@ -271,13 +271,13 @@ This creates the `gateway-default` Gateway CR referencing the `kong` GatewayClas
 
 ```bash
 # Check Kong pods
-kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/instance=kong
+kubectl get pods -n openriti-data-plane -l app.kubernetes.io/instance=kong
 
 # Check the Gateway CR status (PROGRAMMED should be True)
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 
 # Check Gateway listeners
-kubectl describe gateway gateway-default -n openchoreo-data-plane
+kubectl describe gateway gateway-default -n openriti-data-plane
 ```
 
 Expected pods:
@@ -313,7 +313,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane
 EOF
 ```
 
@@ -366,7 +366,7 @@ The `kong-api-management` trait can enable key-auth on routes. To test, create a
 
 ```bash
 # Find the data plane namespace for the component
-DP_NS=$(kubectl get httproute -A -l openchoreo.dev/component=greeter-service \
+DP_NS=$(kubectl get httproute -A -l openriti.dev/component=greeter-service \
   -o jsonpath='{.items[0].metadata.namespace}')
 
 echo "Data plane namespace: $DP_NS"
@@ -403,17 +403,17 @@ EOF
 **Invoke the greeter service through Kong:**
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/greeter-service-http/greeter/greet\?name\=OpenChoreo -H "apikey: my-test-api-key" -v
+curl http://development-default.openritiapis.localhost:19080/greeter-service-http/greeter/greet\?name\=OpenRiti -H "apikey: my-test-api-key" -v
 
-* Host development-default.openchoreoapis.localhost:19080 was resolved.
+* Host development-default.openritiapis.localhost:19080 was resolved.
 * IPv6: ::1
 * IPv4: 127.0.0.1
 *   Trying [::1]:19080...
 * connect to ::1 port 19080 from ::1 port 60030 failed: Connection refused
 *   Trying 127.0.0.1:19080...
-* Connected to development-default.openchoreoapis.localhost (127.0.0.1) port 19080
-> GET /greeter-service-http/greeter/greet?name=OpenChoreo HTTP/1.1
-> Host: development-default.openchoreoapis.localhost:19080
+* Connected to development-default.openritiapis.localhost (127.0.0.1) port 19080
+> GET /greeter-service-http/greeter/greet?name=OpenRiti HTTP/1.1
+> Host: development-default.openritiapis.localhost:19080
 > User-Agent: curl/8.7.1
 > Accept: */*
 > apikey: my-test-api-key
@@ -435,14 +435,14 @@ curl http://development-default.openchoreoapis.localhost:19080/greeter-service-h
 < Via: 1.1 kong/3.9.1
 < X-Kong-Request-Id: 587d07393b6bad28452c127e85ba9e06
 <
-Hello, OpenChoreo!
-* Connection #0 to host development-default.openchoreoapis.localhost left intact
+Hello, OpenRiti!
+* Connection #0 to host development-default.openritiapis.localhost left intact
 ```
 
 Expected response:
 
 ```
-Hello, OpenChoreo!
+Hello, OpenRiti!
 ```
 
 The response headers will include Kong proxy metadata (`server: kong/3.9.1`, `x-kong-upstream-latency`, etc.) and any custom headers added by the `response-transformer` plugin.
@@ -479,7 +479,7 @@ The `kong-api-management` trait provides declarative API management for componen
 
 #### How It Works
 
-The trait uses OpenChoreo's template rendering pipeline to:
+The trait uses OpenRiti's template rendering pipeline to:
 
 1. **Create KongPlugin CRDs** — one for each enabled plugin (rate-limiting, auth, response-transformer). Each plugin is conditionally created based on its `enabled` flag.
 
@@ -488,7 +488,7 @@ The trait uses OpenChoreo's template rendering pipeline to:
 #### Example Usage
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-service
@@ -515,7 +515,7 @@ spec:
           enabled: true
           headers:
             - "X-Gateway:Kong"
-            - "X-Managed-By:OpenChoreo"
+            - "X-Managed-By:OpenRiti"
 ```
 
 This produces three KongPlugin resources and an HTTPRoute annotated with all three plugin names. The rate limit can be overridden per environment via ReleaseBinding `traitOverrides`:
@@ -540,8 +540,8 @@ The following values control gateway behavior in the data plane Helm chart:
 | `gateway.gatewayClassName`    | string | `"kgateway"`                   | GatewayClass name referenced by the Gateway CR. Set to `"kong"` for Kong |
 | `gateway.httpPort`            | int    | `9080`                         | HTTP listener port                                                       |
 | `gateway.httpsPort`           | int    | `9443`                         | HTTPS listener port                                                      |
-| `gateway.tls.hostname`        | string | `"*.openchoreoapis.localhost"` | Wildcard hostname for TLS certificate                                    |
-| `gateway.tls.certificateRefs` | string | `"openchoreo-gateway-tls"`     | Secret name for the TLS certificate                                      |
+| `gateway.tls.hostname`        | string | `"*.openritiapis.localhost"` | Wildcard hostname for TLS certificate                                    |
+| `gateway.tls.certificateRefs` | string | `"openriti-gateway-tls"`     | Secret name for the TLS certificate                                      |
 | `gateway.infrastructure`      | object | `{}`                           | Cloud provider load balancer annotations                                 |
 
 ### ClusterDataPlane/DataPlane CR Gateway Configuration
@@ -557,9 +557,9 @@ kubectl patch clusterdataplane default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-default",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 19080
           }
@@ -578,7 +578,7 @@ kubectl patch clusterdataplane default --type merge -p '{
 | `http.listenerName` | Named listener on the Gateway CR (e.g., `http`)                                                      |
 | `http.port`         | Port the gateway service listens on                                                                  |
 
-> **Note:** For internal (ClusterIP) gateways, set `http.host` to the in-cluster DNS name of the gateway service (e.g., `gateway-internal.openchoreo-data-plane`). For LoadBalancer gateways, use the external hostname or IP assigned by the cloud provider.
+> **Note:** For internal (ClusterIP) gateways, set `http.host` to the in-cluster DNS name of the gateway service (e.g., `gateway-internal.openriti-data-plane`). For LoadBalancer gateways, use the external hostname or IP assigned by the cloud provider.
 
 ### Environment-Level Overrides
 
@@ -591,10 +591,10 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: gateway-production
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
   labels:
     app.kubernetes.io/component: gateway
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   gatewayClassName: kong
   listeners:
@@ -615,9 +615,9 @@ kubectl patch environment production -n default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-production",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 19081
           }
@@ -676,16 +676,16 @@ For cluster-wide plugins, use `KongClusterPlugin` with `labels: { global: "true"
 
 ```bash
 # Check Kong pod status
-kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/instance=kong
+kubectl get pods -n openriti-data-plane -l app.kubernetes.io/instance=kong
 
 # Check Gateway CR programmed status
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 
 # View KIC controller logs
-kubectl logs -n openchoreo-data-plane -l app.kubernetes.io/component=controller-manager,app.kubernetes.io/instance=kong -f
+kubectl logs -n openriti-data-plane -l app.kubernetes.io/component=controller-manager,app.kubernetes.io/instance=kong -f
 
 # View Kong proxy logs
-kubectl logs -n openchoreo-data-plane -l app.kubernetes.io/component=app,app.kubernetes.io/instance=kong -f
+kubectl logs -n openriti-data-plane -l app.kubernetes.io/component=app,app.kubernetes.io/instance=kong -f
 ```
 
 ### Accessing the Kong Admin API
@@ -694,7 +694,7 @@ The Admin API provides runtime visibility into Kong's configuration:
 
 ```bash
 # Port-forward to Admin API
-kubectl port-forward -n openchoreo-data-plane svc/kong-gateway-admin 8444:8444 &
+kubectl port-forward -n openriti-data-plane svc/kong-gateway-admin 8444:8444 &
 
 # List configured routes
 curl -k https://localhost:8444/routes
@@ -717,12 +717,12 @@ helm repo update kong
 
 # Upgrade Kong release
 helm upgrade kong kong/ingress \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --reuse-values
 
 # Verify pods are restarted
-kubectl rollout status deployment/kong-gateway -n openchoreo-data-plane
-kubectl rollout status deployment/kong-controller -n openchoreo-data-plane
+kubectl rollout status deployment/kong-gateway -n openriti-data-plane
+kubectl rollout status deployment/kong-controller -n openriti-data-plane
 ```
 
 ### TLS Certificate Renewal
@@ -731,22 +731,22 @@ If using cert-manager, certificates are renewed automatically. To check certific
 
 ```bash
 # Check certificate status
-kubectl get certificate -n openchoreo-data-plane
+kubectl get certificate -n openriti-data-plane
 
 # Check secret expiry
-kubectl get secret openchoreo-gateway-tls -n openchoreo-data-plane -o jsonpath='{.metadata.annotations}'
+kubectl get secret openriti-gateway-tls -n openriti-data-plane -o jsonpath='{.metadata.annotations}'
 ```
 
 For manual certificate rotation:
 
 ```bash
 # Delete the secret to trigger re-issuance (cert-manager)
-kubectl delete secret openchoreo-gateway-tls -n openchoreo-data-plane
+kubectl delete secret openriti-gateway-tls -n openriti-data-plane
 
 # Or update the secret directly
-kubectl create secret tls openchoreo-gateway-tls \
+kubectl create secret tls openriti-gateway-tls \
   --cert=tls.crt --key=tls.key \
-  -n openchoreo-data-plane --dry-run=client -o yaml | kubectl apply -f -
+  -n openriti-data-plane --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 ### Troubleshooting
@@ -754,7 +754,7 @@ kubectl create secret tls openchoreo-gateway-tls \
 **Gateway not PROGRAMMED**
 
 ```bash
-kubectl describe gateway gateway-default -n openchoreo-data-plane
+kubectl describe gateway gateway-default -n openriti-data-plane
 ```
 
 Common causes:
@@ -811,7 +811,7 @@ To apply Kong plugins to all instances of a ComponentType, add annotations in th
     spec:
       parentRefs:
         - name: gateway-default
-          namespace: openchoreo-data-plane
+          namespace: openriti-data-plane
       hostnames:
         - ${environment.publicVirtualHost}
       rules:
@@ -869,10 +869,10 @@ gateway:
 
 ```bash
 # Scale the Kong proxy
-kubectl scale deployment kong-gateway -n openchoreo-data-plane --replicas=3
+kubectl scale deployment kong-gateway -n openriti-data-plane --replicas=3
 
 # Scale the KIC controller (active-passive, single replica recommended)
-kubectl scale deployment kong-controller -n openchoreo-data-plane --replicas=1
+kubectl scale deployment kong-controller -n openriti-data-plane --replicas=1
 ```
 
 For production Helm values:
@@ -918,7 +918,7 @@ CONTROL_PLANE_DETAILS=$(curl -X POST "https://us.api.konghq.com/v2/control-plane
   --no-progress-meter --fail-with-body \
   -H "Authorization: Bearer $KONNECT_TOKEN" \
   --json '{
-    "name": "openchoreo-data-plane",
+    "name": "openriti-data-plane",
     "cluster_type": "CLUSTER_TYPE_K8S_INGRESS_CONTROLLER"
   }')
 
@@ -950,7 +950,7 @@ Store the TLS certificate in the data plane namespace:
 
 ```bash
 kubectl create secret tls konnect-client-tls \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --cert=./tls.crt --key=./tls.key
 ```
 
@@ -960,7 +960,7 @@ Upgrade the Kong Helm release with Konnect connectivity settings:
 
 ```bash
 helm upgrade kong kong/ingress \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --reuse-values \
   --set controller.ingressController.image.tag=3.5 \
   --set controller.ingressController.env.feature_gates="FillIDs=true" \
@@ -989,7 +989,7 @@ helm upgrade kong kong/ingress \
 Check that KIC has synced to Konnect:
 
 ```bash
-kubectl logs -n openchoreo-data-plane -l app.kubernetes.io/name=controller --tail=20 | grep konnect
+kubectl logs -n openriti-data-plane -l app.kubernetes.io/name=controller --tail=20 | grep konnect
 ```
 
 Look for `Successfully synced configuration to Konnect` in the logs.

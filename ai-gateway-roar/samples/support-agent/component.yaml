@@ -14,7 +14,7 @@
 #   - The ./app image built and pushed to a registry the data plane can pull
 # =============================================================================
 
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: support-agent
@@ -37,7 +37,7 @@ spec:
 
 ---
 
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: support-agent

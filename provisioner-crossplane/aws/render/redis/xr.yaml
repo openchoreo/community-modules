@@ -1,10 +1,10 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# A RedisInstance as OpenChoreo renders it into a cell namespace. Used with
+# A RedisInstance as OpenRiti renders it into a cell namespace. Used with
 # `crossplane composition render` to check the AWS Composition without a
 # cluster. See aws/README.md, "Checking the Composition".
-apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+apiVersion: crossplane.community.openriti.dev/v1alpha1
 kind: RedisInstance
 metadata:
   name: r-orders-cache-development-1a2b3c4d

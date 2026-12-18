@@ -1,10 +1,10 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Prerequisites:
 #   1. The `worker` type allows the trait (patched to allow keda-scaling, see README step 3).
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: batch-worker
@@ -32,7 +32,7 @@ spec:
             end: "0 4 * * *"
             desiredReplicas: "1"
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: batch-worker-workload
@@ -48,7 +48,7 @@ spec:
       - -c
       - "while true; do echo working; sleep 30; done"
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: batch-worker-development

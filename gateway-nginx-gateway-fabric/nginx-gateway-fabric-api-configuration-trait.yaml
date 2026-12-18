@@ -1,4 +1,4 @@
-# NGINX Gateway Fabric API Configuration Trait for OpenChoreo
+# NGINX Gateway Fabric API Configuration Trait for OpenRiti
 #
 # This ClusterTrait enables NGINX Gateway Fabric (NGF) API management features on HTTPRoutes:
 #   - Rate Limiting: Configurable request rate limits via NGF's RateLimitPolicy CRD
@@ -42,7 +42,7 @@
 #   3. Optionally override the rate limit per environment via ReleaseBinding traitEnvironmentConfigs
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: nginx-gateway-fabric-api-configuration
@@ -87,7 +87,7 @@ spec:
         # --- response header injection configuration ---
         # Adds headers to client responses via the native Gateway API ResponseHeaderModifier
         # filter (no NGF CRD). Headers use "Header-Name:value" format.
-        # Example: ["X-Gateway:Nginx", "X-Managed-By:OpenChoreo"]
+        # Example: ["X-Gateway:Nginx", "X-Managed-By:OpenRiti"]
         AddResponseHeadersConfig:
           type: object
           properties:

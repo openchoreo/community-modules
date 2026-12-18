@@ -1,10 +1,10 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Prerequisites:
 #   1. The `service` type allows the trait (patched to allow keda-scaling, see README step 3).
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: greeter
@@ -25,7 +25,7 @@ spec:
         maxReplicas: 5
         cooldownPeriod: 30
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: greeter-workload
@@ -43,9 +43,9 @@ spec:
     image: "hashicorp/http-echo:1.0.0"
     args:
       - "-listen=0.0.0.0:9090"
-      - "-text=Hello from OpenChoreo Autoscaling with KEDA!"
+      - "-text=Hello from OpenRiti Autoscaling with KEDA!"
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: greeter-development

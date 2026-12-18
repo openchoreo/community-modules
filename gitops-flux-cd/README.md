@@ -1,6 +1,6 @@
 # GitOps Module for Flux CD
 
-This module provides [Flux CD](https://fluxcd.io/) resource manifests for syncing OpenChoreo CRDs from a Git repository to the control plane cluster. Flux CD is a CNCF graduated project that keeps Kubernetes clusters in sync with configuration stored in Git repositories.
+This module provides [Flux CD](https://fluxcd.io/) resource manifests for syncing OpenRiti CRDs from a Git repository to the control plane cluster. Flux CD is a CNCF graduated project that keeps Kubernetes clusters in sync with configuration stored in Git repositories.
 
 ## Table of Contents
 
@@ -20,9 +20,9 @@ This module provides [Flux CD](https://fluxcd.io/) resource manifests for syncin
 
 ## Overview
 
-OpenChoreo is built with GitOps compatibility in mind. All control plane resources — Components, ReleaseBindings, Environments, DeploymentPipelines, and more — are declarative Kubernetes custom resources that can be stored in a Git repository and synced to the cluster using any GitOps tool.
+OpenRiti is built with GitOps compatibility in mind. All control plane resources — Components, ReleaseBindings, Environments, DeploymentPipelines, and more — are declarative Kubernetes custom resources that can be stored in a Git repository and synced to the cluster using any GitOps tool.
 
-This module provides the Flux CD resources needed to sync OpenChoreo CRDs from a Git repository to the control plane cluster.
+This module provides the Flux CD resources needed to sync OpenRiti CRDs from a Git repository to the control plane cluster.
 
 ### What Flux CD Provides
 
@@ -35,18 +35,18 @@ This module provides the Flux CD resources needed to sync OpenChoreo CRDs from a
 ### Key Design Decisions
 
 - **Control plane only**: Flux runs in the control plane cluster, not in data planes
-- **Minimal footprint**: Only source-controller and kustomize-controller are required. Helm and notification controllers are not needed since OpenChoreo manages deployments through its own CRDs
+- **Minimal footprint**: Only source-controller and kustomize-controller are required. Helm and notification controllers are not needed since OpenRiti manages deployments through its own CRDs
 
 ---
 
 ## Prerequisites
 
-- An existing OpenChoreo control plane cluster
+- An existing OpenRiti control plane cluster
 - `kubectl` configured with cluster access
 
 ### Install Flux CD
 
-Install Flux CD using the [official Helm chart](https://github.com/fluxcd-community/helm-charts). Only the source-controller and kustomize-controller are required for OpenChoreo:
+Install Flux CD using the [official Helm chart](https://github.com/fluxcd-community/helm-charts). Only the source-controller and kustomize-controller are required for OpenRiti:
 
 ```bash
 helm install flux2 oci://ghcr.io/fluxcd-community/charts/flux2 \
@@ -66,11 +66,11 @@ helm install flux2 oci://ghcr.io/fluxcd-community/charts/flux2 \
 This module provides raw Kubernetes manifests that you customize and apply directly.
 
 > [!NOTE]
-> The manifests below assume a single-repository structure where both platform resources and developer resources are maintained in the same Git repository. For a working example, see the [sample-gitops](https://github.com/openchoreo/sample-gitops) repository. For other repository organization patterns, see the [GitOps documentation](https://openchoreo.dev/docs/next/category/gitops/).
+> The manifests below assume a single-repository structure where both platform resources and developer resources are maintained in the same Git repository. For a working example, see the [sample-gitops](https://github.com/openriti-platform/sample-gitops) repository. For other repository organization patterns, see the [GitOps documentation](https://openriti.dev/docs/next/category/gitops/).
 
 ### Step 1: Apply RBAC
 
-Grant Flux's kustomize-controller permissions to manage OpenChoreo CRDs:
+Grant Flux's kustomize-controller permissions to manage OpenRiti CRDs:
 
 ```bash
 kubectl apply -f rbac.yaml
@@ -112,7 +112,7 @@ This creates the following resources:
 
 | Resource                                | Purpose                                                             |
 |-----------------------------------------|---------------------------------------------------------------------|
-| **GitRepository** (`openchoreo-gitops`) | Monitors the Git repository for changes                             |
+| **GitRepository** (`openriti-gitops`) | Monitors the Git repository for changes                             |
 | **Kustomization** (`namespaces`)        | Syncs the `namespaces/` directory                                   |
 | **Kustomization** (`platform-shared`)   | Syncs the `platform-shared/` directory                              |
 | **Kustomization** (`platform`)          | Syncs platform resources; depends on namespaces and platform-shared |
@@ -126,7 +126,7 @@ This creates the following resources:
 
 | File                                                                       | Resource                         | Description                                                                       |
 |----------------------------------------------------------------------------|----------------------------------|-----------------------------------------------------------------------------------|
-| [`rbac.yaml`](rbac.yaml)                                                   | ClusterRole + ClusterRoleBinding | Grants Flux permissions for OpenChoreo and Argo Workflow CRDs                     |
+| [`rbac.yaml`](rbac.yaml)                                                   | ClusterRole + ClusterRoleBinding | Grants Flux permissions for OpenRiti and Argo Workflow CRDs                     |
 | [`gitrepository.yaml`](gitrepository.yaml)                                 | GitRepository                    | Flux source pointing to your GitOps repository                                    |
 | [`namespaces-kustomization.yaml`](namespaces-kustomization.yaml)           | Kustomization                    | Syncs namespace definitions                                                       |
 | [`platform-shared-kustomization.yaml`](platform-shared-kustomization.yaml) | Kustomization                    | Syncs cluster-scoped resources (ClusterComponentType, ClusterTrait, etc.)         |
@@ -155,7 +155,7 @@ spec:
 
 ## Repository Layout
 
-This module works with the standard OpenChoreo GitOps repository layout. See the [GitOps overview](https://openchoreo.dev/docs/platform-engineer-guide/gitops/overview/) for full details.
+This module works with the standard OpenRiti GitOps repository layout. See the [GitOps overview](https://openriti.dev/docs/platform-engineer-guide/gitops/overview/) for full details.
 
 ### Mono Repository
 
@@ -259,7 +259,7 @@ spec:
   targetNamespace: team-a
   sourceRef:
     kind: GitRepository
-    name: openchoreo-gitops
+    name: openriti-gitops
   dependsOn:
     - name: namespaces
     - name: platform-shared
@@ -277,7 +277,7 @@ spec:
   targetNamespace: team-a
   sourceRef:
     kind: GitRepository
-    name: openchoreo-gitops
+    name: openriti-gitops
   dependsOn:
     - name: team-a-platform
 ```
@@ -286,7 +286,7 @@ spec:
 
 ## Private Repositories
 
-OpenChoreo uses the External Secrets Operator to manage secrets. Store your Git credentials in OpenBao and use an `ExternalSecret` to generate the Kubernetes secret that Flux references. Refer to the [secret management guide](https://openchoreo.dev/docs/platform-engineer-guide/secret-management/) for more details.
+OpenRiti uses the External Secrets Operator to manage secrets. Store your Git credentials in OpenBao and use an `ExternalSecret` to generate the Kubernetes secret that Flux references. Refer to the [secret management guide](https://openriti.dev/docs/platform-engineer-guide/secret-management/) for more details.
 
 ### HTTPS with Personal Access Token
 
@@ -409,7 +409,7 @@ kubectl get deployments -n flux-system -o wide
 kubectl get gitrepository -n flux-system
 
 # Get detailed status
-kubectl describe gitrepository openchoreo-gitops -n flux-system
+kubectl describe gitrepository openriti-gitops -n flux-system
 ```
 
 ### Check Kustomization Status
@@ -422,10 +422,10 @@ kubectl get kustomizations -n flux-system
 kubectl describe kustomization projects -n flux-system
 ```
 
-### Check OpenChoreo Resources
+### Check OpenRiti Resources
 
 ```bash
-# Verify OpenChoreo resources are synced from Git
+# Verify OpenRiti resources are synced from Git
 kubectl get components -A
 kubectl get releasebindings -A
 kubectl get environments -A
@@ -434,7 +434,7 @@ kubectl get environments -A
 ### Trigger Immediate Sync
 
 ```bash
-kubectl annotate gitrepository -n flux-system openchoreo-gitops \
+kubectl annotate gitrepository -n flux-system openriti-gitops \
   reconcile.fluxcd.io/requestedAt="$(date +%s)" --overwrite
 ```
 
@@ -477,4 +477,4 @@ kubectl delete -f projects-kustomization.yaml \
 ```
 
 > [!WARNING]
-> Removing Flux Kustomization resources with `prune: true` will cause Flux to delete the managed OpenChoreo resources from the cluster. To keep the resources, set `prune: false` before deleting the Kustomizations, or delete only the GitRepository (which stops syncing without pruning).
+> Removing Flux Kustomization resources with `prune: true` will cause Flux to delete the managed OpenRiti resources from the cluster. To keep the resources, set `prune: false` before deleting the Kustomizations, or delete only the GitRepository (which stops syncing without pruning).

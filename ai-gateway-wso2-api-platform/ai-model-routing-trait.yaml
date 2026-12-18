@@ -52,7 +52,7 @@
 #   - "ai-model-routing" is listed in the ComponentType's allowedTraits.
 #
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: ai-model-routing
@@ -68,7 +68,7 @@ spec:
           description: "Name of the Choreo API Platform gateway-runtime Service in the data plane"
         gatewayRuntimeNamespace:
           type: string
-          default: "openchoreo-data-plane"
+          default: "openriti-data-plane"
           description: "Namespace of the Choreo API Platform gateway-runtime Service"
         gatewayRuntimePort:
           type: integer

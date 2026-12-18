@@ -1,12 +1,12 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# An AdvancedPostgresInstance as OpenChoreo renders it into a cell namespace.
+# An AdvancedPostgresInstance as OpenRiti renders it into a cell namespace.
 # Used with `crossplane composition render` to check the Azure Composition
 # without a cluster. See azure/README.md, "PostgreSQL (advanced)".
 #
 # It sets every setting, so a render shows how each one is built.
-apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+apiVersion: crossplane.community.openriti.dev/v1alpha1
 kind: AdvancedPostgresInstance
 metadata:
   name: r-orders-db-development-1a2b3c4d

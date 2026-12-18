@@ -1,13 +1,13 @@
 {{- if .Values.componentTypes.enabled }}
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: ai-agent-copilot
   annotations:
-    openchoreo.dev/display-name: "AI Agent — GitHub Copilot CLI"
-    openchoreo.dev/description: "GitHub Copilot CLI running in a kernel-isolated sandbox."
+    openriti.dev/display-name: "AI Agent — GitHub Copilot CLI"
+    openriti.dev/description: "GitHub Copilot CLI running in a kernel-isolated sandbox."
     # Portal fetches this custom scaffolder template instead of auto-generating Build & Deploy steps.
-    scaffolder.openchoreo.dev/backstage-template-url: "https://github.com/openchoreo/community-modules/blob/main/agent-sandbox/templates/create-ai-agent-copilot.yaml"
+    scaffolder.openriti.dev/backstage-template-url: "https://github.com/openriti-platform/community-modules/blob/main/agent-sandbox/templates/create-ai-agent-copilot.yaml"
 spec:
   # Fixed image, kata isolation, terminal-only — no user-tunable parameters.
   workloadType: proxy
@@ -61,7 +61,7 @@ spec:
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
           annotations:
-            openchoreo.dev/sandbox-policy: development
+            openriti.dev/sandbox-policy: development
         spec:
           podTemplate:
             metadata:
@@ -104,7 +104,7 @@ spec:
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
           annotations:
-            openchoreo.dev/sandbox-policy: development
+            openriti.dev/sandbox-policy: development
         spec:
           sandboxTemplateRef:
             name: ${metadata.name}

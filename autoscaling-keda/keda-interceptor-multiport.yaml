@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Multi-port front for the keda-add-ons-http interceptor, in the `keda` namespace.
@@ -16,7 +16,7 @@ metadata:
   namespace: keda
   labels:
     app.kubernetes.io/name: autoscaling-keda
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
     app.kubernetes.io/component: keda-http-interceptor-multiport
 spec:
   type: ClusterIP

@@ -1,8 +1,8 @@
 # Hello World MI
 
-A minimal REST API that responds with `{"Hello": "World"}` — a good starting point for deploying Choreo Integrator projects on OpenChoreo.
+A minimal REST API that responds with `{"Hello": "World"}` — a good starting point for deploying Choreo Integrator projects on OpenRiti.
 
-**Source:** [openchoreo/community-modules — hello-world-mi](https://github.com/openchoreo/community-modules/tree/main/componenttype-micro-integrator/hello-world-mi)
+**Source:** [openriti/community-modules — hello-world-mi](https://github.com/openriti-platform/community-modules/tree/main/componenttype-micro-integrator/hello-world-mi)
 
 ## Endpoint
 
@@ -12,7 +12,7 @@ GET /HelloWorld  →  {"Hello": "World"}
 
 ## Prerequisites
 
-- OpenChoreo cluster running with control plane, data plane, and workflow plane installed.
+- OpenRiti cluster running with control plane, data plane, and workflow plane installed.
 - The `deployment/micro-integrator` component type and `micro-integrator-builder` workflow applied from the parent directory:
 
 ```bash
@@ -37,7 +37,7 @@ kubectl apply \
    ![Create component form](./step-03-create-form.png)
 
 4. Set the deployment source to **Build from Source**, select **wso2-micro-integrator** as the build workflow, then provide the Git repository URL, branch, and application path.
-   - Repository URL: `https://github.com/openchoreo/community-modules`
+   - Repository URL: `https://github.com/openriti-platform/community-modules`
    - Branch: `main`
    - Application path: `./componenttype-micro-integrator/hello-world-mi`
 
@@ -55,7 +55,7 @@ kubectl apply \
 
 ```bash
 kubectl apply -f - <<EOF
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: hello-world-mi
@@ -72,25 +72,25 @@ spec:
     name: micro-integrator-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/community-modules"
+        url: "https://github.com/openriti-platform/community-modules"
         revision:
           branch: "main"
         appPath: "./componenttype-micro-integrator/hello-world-mi"
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: hello-world-mi-build-01
   labels:
-    openchoreo.dev/project: "default"
-    openchoreo.dev/component: "hello-world-mi"
+    openriti.dev/project: "default"
+    openriti.dev/component: "hello-world-mi"
 spec:
   workflow:
     kind: ClusterWorkflow
     name: micro-integrator-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/community-modules"
+        url: "https://github.com/openriti-platform/community-modules"
         revision:
           branch: "main"
         appPath: "./componenttype-micro-integrator/hello-world-mi"
@@ -108,7 +108,7 @@ The build runs four steps: `checkout-source` → `build-image` → `publish-imag
 #### 3. Verify the deployment
 
 ```bash
-kubectl get deployment -A -l openchoreo.dev/component=hello-world-mi
+kubectl get deployment -A -l openriti.dev/component=hello-world-mi
 ```
 
 #### 4. Get the URL and invoke
@@ -119,15 +119,15 @@ Read the host, path, and port from the ReleaseBinding endpoint status. Use eithe
 
 ```bash
 HOSTNAME=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=hello-world-mi \
+  -l openriti.dev/component=hello-world-mi \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.http.host}')
 
 PATH_PREFIX=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=hello-world-mi \
+  -l openriti.dev/component=hello-world-mi \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.http.path}')
 
 PORT=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=hello-world-mi \
+  -l openriti.dev/component=hello-world-mi \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.http.port}')
 
 curl "http://${HOSTNAME}:${PORT}${PATH_PREFIX}/HelloWorld"
@@ -137,15 +137,15 @@ curl "http://${HOSTNAME}:${PORT}${PATH_PREFIX}/HelloWorld"
 
 ```bash
 HOSTNAME=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=hello-world-mi \
+  -l openriti.dev/component=hello-world-mi \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.https.host}')
 
 PATH_PREFIX=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=hello-world-mi \
+  -l openriti.dev/component=hello-world-mi \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.https.path}')
 
 PORT=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=hello-world-mi \
+  -l openriti.dev/component=hello-world-mi \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.https.port}')
 
 curl "https://${HOSTNAME}:${PORT}${PATH_PREFIX}/HelloWorld"

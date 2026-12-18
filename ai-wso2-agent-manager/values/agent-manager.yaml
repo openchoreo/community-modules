@@ -1,5 +1,5 @@
 # Deployment values for oci://ghcr.io/wso2/wso2-agent-manager 1.0.0 on an
-# existing OpenChoreo v1.3.x installation.
+# existing OpenRiti v1.3.x installation.
 #
 # Pass this file BEFORE the identity values rendered by IDENTITY.md, so the
 # rendered identity settings take precedence:
@@ -28,7 +28,7 @@ agentManagerService:
       existingSecret: amp-openbao-token
       existingSecretKey: workflow-plane-openbao-token
     openChoreo:
-      baseURL: "http://openchoreo-api.openchoreo-control-plane.svc.cluster.local:8080"
+      baseURL: "http://openriti-api.openriti-control-plane.svc.cluster.local:8080"
 
 console:
   replicaCount: 2

@@ -3,13 +3,13 @@
 # =============================================================================
 #
 # The following resources demonstrate how to use the kong-api-management trait
-# with the standard OpenChoreo service ComponentType. The ComponentType at
+# with the standard OpenRiti service ComponentType. The ComponentType at
 # samples/getting-started/component-types/service.yaml already includes
 # "kong-api-management" in its allowedTraits.
 
 # --- Component: Using all three Kong API management features ---
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: greeter-service
@@ -38,11 +38,11 @@ spec:
           enabled: true
           headers:
             - "X-Gateway:Kong"
-            - "X-Managed-By:OpenChoreo"
+            - "X-Managed-By:OpenRiti"
 
 ---
 # --- Workload ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: greeter-service-workload
@@ -59,7 +59,7 @@ spec:
       visibility: [external]
 
   container:
-    image: "cr.openchoreo.dev/openchoreo/samples/greeter-service:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/greeter-service:latest"
     args:
       - --port
       - "9090"
@@ -100,7 +100,7 @@ spec:
 #      add:
 #        headers:
 #          - "X-Gateway:Kong"
-#          - "X-Managed-By:OpenChoreo"
+#          - "X-Managed-By:OpenRiti"
 #    plugin: response-transformer
 #
 # 4. Patched HTTPRoute (annotation added):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 """Render, validate, and import AMP 1.0.0 identities into ThunderID 1.0.0."""
 import argparse
@@ -95,7 +95,7 @@ def variables_for(config):
         "thunderPublicUrl": "THUNDER_URL", "consolePublicUrl": "CONSOLE_URL",
         "apiPublicUrl": "API_URL", "observerPublicUrl": "OBSERVER_URL",
         "instrumentationUrl": "INSTRUMENTATION_URL", "thunderTokenUrl": "TOKEN_URL",
-        "thunderJwksUrl": "JWKS_URL", "openChoreoApiUrl": "OPENCHOREO_URL",
+        "thunderJwksUrl": "JWKS_URL", "openChoreoApiUrl": "OPENRITI_URL",
     }.items():
         variables[variable] = url(required_text(config, key))
     for variable in ("THUNDER_URL", "CONSOLE_URL", "API_URL", "OBSERVER_URL"):
@@ -160,7 +160,7 @@ class Thunder:
         self.token = token
         handlers = [NoRedirect()]
         if ca_file:
-            # Trust a private CA, such as the self-signed CA of OpenChoreo's reference
+            # Trust a private CA, such as the self-signed CA of OpenRiti's reference
             # installation, in addition to the system trust store.
             require(Path(ca_file).is_file(), f"CA file {ca_file} does not exist.")
             context = ssl.create_default_context()
@@ -249,7 +249,7 @@ def check_readiness(client, config):
     user_types = client.request("/user-types?limit=100").get("types", [])
     require(any(t.get("name") == AMP_USER_TYPE and t.get("ouId") == config["organizationUnitId"] for t in user_types),
             f"Thunder has no {AMP_USER_TYPE} user type in the AMP organization. The AMP console creates users with it; import the AMP identities.")
-    print("Organization, System resource identifier, default resource server, console CORS, and user type checks passed. Test login, token claims, and OpenChoreo authorization separately.")
+    print("Organization, System resource identifier, default resource server, console CORS, and user type checks passed. Test login, token claims, and OpenRiti authorization separately.")
 
 
 def configure_shared_settings(client, config, apply=False):

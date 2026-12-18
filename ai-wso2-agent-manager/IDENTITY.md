@@ -1,14 +1,14 @@
 # Configure identities for Agent Manager v1.0.0
 
-Use this procedure to add Agent Manager identities to an existing ThunderID 1.0.x installation. It creates AMP-specific clients, resource servers, roles, and an administrators group. It preserves OpenChoreo clients, users, signing keys, and Thunder's built-in Administrator role. The only shared settings it changes are the two in [step 5](#5-configure-shared-settings), and only after you confirm them.
+Use this procedure to add Agent Manager identities to an existing ThunderID 1.0.x installation. It creates AMP-specific clients, resource servers, roles, and an administrators group. It preserves OpenRiti clients, users, signing keys, and Thunder's built-in Administrator role. The only shared settings it changes are the two in [step 5](#5-configure-shared-settings), and only after you confirm them.
 
 Run the commands from the folder where you downloaded the [module tools](README.md#download-the-module-tools). Python 3.10+ and access to Thunder's administration API are required. This is a fresh provisioning procedure: it refuses to overwrite an existing AMP resource. For existing registrations, inventory and reconcile their IDs, permissions, and credentials separately.
 
 ## Compatibility
 
-The procedure uses the ThunderID 1.0 import and server-configuration APIs, so it depends on the Thunder version your OpenChoreo installation runs:
+The procedure uses the ThunderID 1.0 import and server-configuration APIs, so it depends on the Thunder version your OpenRiti installation runs:
 
-| OpenChoreo version | Bundled Thunder | Supported |
+| OpenRiti version | Bundled Thunder | Supported |
 |---|---|---|
 | v1.3.x | ThunderID `1.0.1` (`oci://ghcr.io/thunder-id/helm-charts/thunderid`) | Yes |
 | v1.2.x | Thunder `0.28.0` (`oci://ghcr.io/asgardeo/helm-charts/thunder`) | No. Upgrade Thunder to ThunderID 1.0.x first, through a separately validated path |
@@ -19,7 +19,7 @@ Check the running version before you start:
 helm list -A | grep -iE 'thunder'
 ```
 
-The tool was verified against the ThunderID v1.0.0 API definitions. The upstream Agent Manager v1.0.0 guide installs its own ThunderID 1.0.0 on OpenChoreo 1.2.0. This module runs AMP v1.0.0 against the Thunder bundled with OpenChoreo v1.3.x instead, and that setup has been validated end to end on a local k3d cluster: sign-in, agent builds and deployments, MCP access with API keys and OAuth, traces, monitors, and an additional environment.
+The tool was verified against the ThunderID v1.0.0 API definitions. The upstream Agent Manager v1.0.0 guide installs its own ThunderID 1.0.0 on OpenRiti 1.2.0. This module runs AMP v1.0.0 against the Thunder bundled with OpenRiti v1.3.x instead, and that setup has been validated end to end on a local k3d cluster: sign-in, agent builds and deployments, MCP access with API keys and OAuth, traces, monitors, and an additional environment.
 
 ## 1. Collect the existing identity configuration
 
@@ -29,41 +29,41 @@ Resolve these values from Thunder's administration console or API:
 |---|---|
 | Actual UUID of the `default` organization unit | All AMP identities; do not copy a UUID from a different installation |
 | Existing login flow ID | Console, CLI, and MCP login |
-| Existing user types, plus `engineer` | Interactive clients' `allowedUserTypes`. OpenChoreo's reference setup uses `openchoreo-user`. Keep `engineer` in the list: the AMP console creates users with that type, and the tool refuses a configuration without it |
+| Existing user types, plus `engineer` | Interactive clients' `allowedUserTypes`. OpenRiti's reference setup uses `openriti-user`. Keep `engineer` in the list: the AMP console creates users with that type, and the tool refuses a configuration without it |
 | IDs of users who should administer AMP | Membership of the new AMP administrators group |
 | Existing System resource server ID | AMP's separate system-access role |
 | Thunder public issuer URL | JWT validation and System resource identifier |
 | AMP console, API, observer, and instrumentation URLs | Redirects, routing, MCP resource identifiers, and agent instrumentation |
-| Reachable token, JWKS, and OpenChoreo API endpoints | Service-to-service calls |
+| Reachable token, JWKS, and OpenRiti API endpoints | Service-to-service calls |
 
-The documented AMP setup uses the `default` organization. Its UUID may differ between installations. Users selected as AMP administrators must belong to that organization and have a user type allowed by the interactive clients. Preserve their existing accounts and OpenChoreo permissions.
+The documented AMP setup uses the `default` organization. Its UUID may differ between installations. Users selected as AMP administrators must belong to that organization and have a user type allowed by the interactive clients. Preserve their existing accounts and OpenRiti permissions.
 
 Thunder's System resource identifier must be `<thunder-public-url>/mcp`, matching the resource parameter AMP's system client sends. The provisioning tool checks this but does not change it.
 
 Back up existing identity configuration and keep the same issuer and signing keys. The tool needs a system-scoped administrative token in `THUNDER_ADMIN_TOKEN`. Do not place tokens in Git or command-line arguments.
 
-OpenChoreo v1.3.x registers an `openchoreo-system-app` client for this purpose: it uses client credentials and holds the `system` permission on the System resource server. Request a token from it with the System resource identifier as the `resource`. Set `THUNDER_PUBLIC_URL` to the issuer.
+OpenRiti v1.3.x registers an `openriti-system-app` client for this purpose: it uses client credentials and holds the `system` permission on the System resource server. Request a token from it with the System resource identifier as the `resource`. Set `THUNDER_PUBLIC_URL` to the issuer.
 
-The client and its secret belong to OpenChoreo, not to Agent Manager: whoever installed OpenChoreo set the secret in the Thunder Helm values (the `55-system-app.yaml` bootstrap file). Helm keeps those values in the cluster, so read the secret from the Thunder release. This does not print it:
+The client and its secret belong to OpenRiti, not to Agent Manager: whoever installed OpenRiti set the secret in the Thunder Helm values (the `55-system-app.yaml` bootstrap file). Helm keeps those values in the cluster, so read the secret from the Thunder release. This does not print it:
 
 ```bash
-export OPENCHOREO_SYSTEM_APP_SECRET="$(helm get values thunder -n "${THUNDER_NAMESPACE}" -a -o json | python3 -c '
+export OPENRITI_SYSTEM_APP_SECRET="$(helm get values thunder -n "${THUNDER_NAMESPACE}" -a -o json | python3 -c '
 import json, re, sys
 scripts = (json.load(sys.stdin).get("bootstrap") or {}).get("scripts") or {}
 for text in scripts.values():
-    m = re.search(r"clientId:\s*openchoreo-system-app\s*\n\s*clientSecret:\s*\"?([^\s\"]+)", text)
+    m = re.search(r"clientId:\s*openriti-system-app\s*\n\s*clientSecret:\s*\"?([^\s\"]+)", text)
     if m:
         print(m.group(1)); break
 else:
-    sys.exit("openchoreo-system-app is not in the Thunder bootstrap values; set OPENCHOREO_SYSTEM_APP_SECRET by hand")')"
+    sys.exit("openriti-system-app is not in the Thunder bootstrap values; set OPENRITI_SYSTEM_APP_SECRET by hand")')"
 ```
 
-If your Thunder was installed without the bootstrap files, ask whoever installed OpenChoreo for the secret and export it instead. The reference installation uses `openchoreo-system-app-secret`. An empty or wrong value makes the token request below fail with HTTP 401.
+If your Thunder was installed without the bootstrap files, ask whoever installed OpenRiti for the secret and export it instead. The reference installation uses `openriti-system-app-secret`. An empty or wrong value makes the token request below fail with HTTP 401.
 
 ```bash
 export THUNDER_ADMIN_TOKEN=$(curl -fsS -X POST "${THUNDER_PUBLIC_URL}/oauth2/token" \
-  -d grant_type=client_credentials -d client_id=openchoreo-system-app \
-  -d client_secret="${OPENCHOREO_SYSTEM_APP_SECRET}" -d scope=system \
+  -d grant_type=client_credentials -d client_id=openriti-system-app \
+  -d client_secret="${OPENRITI_SYSTEM_APP_SECRET}" -d scope=system \
   --data-urlencode "resource=${THUNDER_PUBLIC_URL}/mcp" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 ```
@@ -93,14 +93,14 @@ thunder_get '/users?limit=100' | python3 -c 'import json,sys; [print(" ", u["id"
 
 Then choose two things from the listings, and let the next block turn them into IDs:
 
-- `AMP_CONSOLE_CLIENT_NAME`: the client OpenChoreo's console signs in with. On OpenChoreo's reference installation, that is `Backstage`. Its login flow and allowed user types become AMP's.
-- `AMP_ADMIN_USERNAMES`: the usernames of the users who should administer AMP, separated by spaces. On the reference installation, `admin@openchoreo.dev` is an existing administrator.
+- `AMP_CONSOLE_CLIENT_NAME`: the client OpenRiti's console signs in with. On OpenRiti's reference installation, that is `Backstage`. Its login flow and allowed user types become AMP's.
+- `AMP_ADMIN_USERNAMES`: the usernames of the users who should administer AMP, separated by spaces. On the reference installation, `admin@openriti.dev` is an existing administrator.
 
 The block exports `AMP_AUTH_FLOW_ID`, `AMP_ALLOWED_USER_TYPES`, and `AMP_ADMIN_USER_IDS`, and prints them. It stops with a message if the client or a username does not exist; correct the name and run it again:
 
 ```bash
 export AMP_CONSOLE_CLIENT_NAME="Backstage"
-export AMP_ADMIN_USERNAMES="admin@openchoreo.dev"
+export AMP_ADMIN_USERNAMES="admin@openriti.dev"
 
 AMP_CONSOLE_CLIENT_ID="$(thunder_get '/applications?limit=100' | python3 -c '
 import json, os, sys
@@ -145,11 +145,11 @@ env = os.environ.get
 required = ["AMP_OU_ID", "AMP_AUTH_FLOW_ID", "AMP_ADMIN_USER_IDS", "AMP_SYSTEM_RS_ID",
             "THUNDER_PUBLIC_URL", "AMP_CONSOLE_URL", "AMP_API_URL", "AMP_OBSERVER_URL",
             "INSTRUMENTATION_URL", "THUNDER_INTERNAL_URL", "THUNDER_INTERNAL_HOST",
-            "THUNDER_PORT", "OPENCHOREO_API_URL"]
+            "THUNDER_PORT", "OPENRITI_API_URL"]
 missing = [name for name in required if not env(name)]
 if missing:
     sys.exit("Nothing written. Export first: " + ", ".join(missing))
-user_types = (env("AMP_ALLOWED_USER_TYPES") or "openchoreo-user").replace(",", " ").split()
+user_types = (env("AMP_ALLOWED_USER_TYPES") or "openriti-user").replace(",", " ").split()
 if "engineer" not in user_types:
     user_types.append("engineer")
 config = {
@@ -167,7 +167,7 @@ config = {
     "thunderTokenUrl": env("THUNDER_INTERNAL_URL") + "/oauth2/token",
     "thunderJwksUrl": env("THUNDER_INTERNAL_URL") + "/oauth2/jwks",
     "thunderResolveToHost": env("THUNDER_INTERNAL_HOST") + ":" + env("THUNDER_PORT"),
-    "openChoreoApiUrl": env("OPENCHOREO_API_URL"),
+    "openChoreoApiUrl": env("OPENRITI_API_URL"),
 }
 with open(sys.argv[1], "w") as stream:
     stream.writelines(f"{key}: {json.dumps(value)}\n" for key, value in config.items())
@@ -210,27 +210,27 @@ The directory is mode `0700`, and its files are mode `0600`. Existing output dir
 
 The bundle includes eight clients, three resource servers, four AMP roles, one administrators group, one AMP-owned Thunder system-access role, and the `engineer` user type. It includes the complete release permission catalog. CLI and MCP clients are included so those entry points can use the same identity configuration.
 
-The AMP console creates users with the `engineer` user type, so the bundle creates it in the AMP organization with Agent Manager's schema; without it, **Create User** fails with `Failed to create user` (Thunder `USR-1021 User type not found`). It does not create sample users, other user types, OpenChoreo clients, branding, or shared server configuration. It uses a separate role granting the existing System resource server's `system` permission to `amp-system-client`, rather than rewriting Thunder's built-in Administrator role.
+The AMP console creates users with the `engineer` user type, so the bundle creates it in the AMP organization with Agent Manager's schema; without it, **Create User** fails with `Failed to create user` (Thunder `USR-1021 User type not found`). It does not create sample users, other user types, OpenRiti clients, branding, or shared server configuration. It uses a separate role granting the existing System resource server's `system` permission to `amp-system-client`, rather than rewriting Thunder's built-in Administrator role.
 
 ## 4. Validate and import
 
-### Trust OpenChoreo's CA
+### Trust OpenRiti's CA
 
-The tool verifies Thunder's HTTPS certificate. OpenChoreo's reference installation issues it from a self-signed CA (`openchoreo-ca`), which your machine does not trust. Export that CA before the first command when it exists; otherwise the variable stays empty and the system trust store is used:
+The tool verifies Thunder's HTTPS certificate. OpenRiti's reference installation issues it from a self-signed CA (`openriti-ca`), which your machine does not trust. Export that CA before the first command when it exists; otherwise the variable stays empty and the system trust store is used:
 
 ```bash
-export OPENCHOREO_CA_FILE=""
-if kubectl get secret openchoreo-ca-secret -n cert-manager >/dev/null 2>&1; then
-  export OPENCHOREO_CA_FILE="${AMP_IDENTITY_WORK}/openchoreo-ca.crt"
-  kubectl get secret openchoreo-ca-secret -n cert-manager \
-    -o jsonpath='{.data.ca\.crt}' | base64 -d > "${OPENCHOREO_CA_FILE}"
+export OPENRITI_CA_FILE=""
+if kubectl get secret openriti-ca-secret -n cert-manager >/dev/null 2>&1; then
+  export OPENRITI_CA_FILE="${AMP_IDENTITY_WORK}/openriti-ca.crt"
+  kubectl get secret openriti-ca-secret -n cert-manager \
+    -o jsonpath='{.data.ca\.crt}' | base64 -d > "${OPENRITI_CA_FILE}"
 fi
-echo "OPENCHOREO_CA_FILE=${OPENCHOREO_CA_FILE:-<system trust store>}"
+echo "OPENRITI_CA_FILE=${OPENRITI_CA_FILE:-<system trust store>}"
 ```
 
-Skip this block if you already set `OPENCHOREO_CA_FILE` while following the README. Every command below passes it with `--ca-file`, in addition to the system trust store. If your certificates come from another private CA, set `OPENCHOREO_CA_FILE` to that CA's PEM file. The tool is Python, so `CURL_CA_BUNDLE` has no effect on it.
+Skip this block if you already set `OPENRITI_CA_FILE` while following the README. Every command below passes it with `--ca-file`, in addition to the system trust store. If your certificates come from another private CA, set `OPENRITI_CA_FILE` to that CA's PEM file. The tool is Python, so `CURL_CA_BUNDLE` has no effect on it.
 
-If Thunder is served over plain HTTP, as in OpenChoreo's local k3d setup, no CA is involved: leave `OPENCHOREO_CA_FILE` empty and add `--allow-http` to every command below.
+If Thunder is served over plain HTTP, as in OpenRiti's local k3d setup, no CA is involved: leave `OPENRITI_CA_FILE` empty and add `--allow-http` to every command below.
 
 ### Run the import
 
@@ -243,7 +243,7 @@ export THUNDER_ADMIN_URL="${THUNDER_ADMIN_URL:-${THUNDER_PUBLIC_URL}}"
 .venv/bin/python scripts/provision-thunder-identities.py dry-run \
   --bundle-dir "${AMP_IDENTITY_WORK}/rendered" \
   --thunder-url "${THUNDER_ADMIN_URL}" \
-  --ca-file "${OPENCHOREO_CA_FILE}"
+  --ca-file "${OPENRITI_CA_FILE}"
 ```
 
 Review the rendered definitions privately, then apply:
@@ -252,7 +252,7 @@ Review the rendered definitions privately, then apply:
 .venv/bin/python scripts/provision-thunder-identities.py apply \
   --bundle-dir "${AMP_IDENTITY_WORK}/rendered" \
   --thunder-url "${THUNDER_ADMIN_URL}" \
-  --ca-file "${OPENCHOREO_CA_FILE}"
+  --ca-file "${OPENRITI_CA_FILE}"
 ```
 
 For an explicitly trusted local HTTP connection, add `--allow-http`. HTTPS certificates are verified, and redirects are refused so credentials are not forwarded to another endpoint.
@@ -270,13 +270,13 @@ AMP needs two shared Thunder settings that the identity bundle does not create:
 | Default resource server set to `urn:wso2:amp` | AMP v1.0.0 makes scoped client-credentials requests without an OAuth `resource` parameter |
 | AMP console origin in the CORS allowed origins | The console exchanges its login code for a token from the browser |
 
-A stock OpenChoreo v1.3.x installation sets neither. Run this after `apply`, because the default must point at the imported `amp-resource-server`. Without `--apply` it only reports what it would change:
+A stock OpenRiti v1.3.x installation sets neither. Run this after `apply`, because the default must point at the imported `amp-resource-server`. Without `--apply` it only reports what it would change:
 
 ```bash
 .venv/bin/python scripts/provision-thunder-identities.py configure-shared-settings \
   --bundle-dir "${AMP_IDENTITY_WORK}/rendered" \
   --thunder-url "${THUNDER_ADMIN_URL}" \
-  --ca-file "${OPENCHOREO_CA_FILE}"
+  --ca-file "${OPENRITI_CA_FILE}"
 ```
 
 Review the output, then make the changes:
@@ -285,7 +285,7 @@ Review the output, then make the changes:
 .venv/bin/python scripts/provision-thunder-identities.py configure-shared-settings \
   --bundle-dir "${AMP_IDENTITY_WORK}/rendered" \
   --thunder-url "${THUNDER_ADMIN_URL}" \
-  --ca-file "${OPENCHOREO_CA_FILE}" \
+  --ca-file "${OPENRITI_CA_FILE}" \
   --apply
 ```
 
@@ -300,10 +300,10 @@ Do not proceed with AMP installation while the following check fails:
 .venv/bin/python scripts/provision-thunder-identities.py check-readiness \
   --bundle-dir "${AMP_IDENTITY_WORK}/rendered" \
   --thunder-url "${THUNDER_ADMIN_URL}" \
-  --ca-file "${OPENCHOREO_CA_FILE}"
+  --ca-file "${OPENRITI_CA_FILE}"
 ```
 
-This checks the effective `merged` server configuration, rather than assuming a Helm value took effect. It verifies the organization, System identifier, AMP default resource server, and console CORS origin. It does not validate login flows or prove that all existing OpenChoreo consumers remain compatible, so test existing OpenChoreo login, builds, and observer requests after this step.
+This checks the effective `merged` server configuration, rather than assuming a Helm value took effect. It verifies the organization, System identifier, AMP default resource server, and console CORS origin. It does not validate login flows or prove that all existing OpenRiti consumers remain compatible, so test existing OpenRiti login, builds, and observer requests after this step.
 
 ## 6. Connect the AMP services
 
@@ -313,7 +313,7 @@ There is nothing to run in this step. When you follow the README, its installati
 |---|---|
 | [Step 2](README.md#store-agent-manager-secrets-in-openbao) | Stores the `amp-publisher-client` and `amp-system-client` secrets in OpenBao |
 | [Step 4](README.md#step-4-install-agent-manager-core) | Installs the Agent Manager API and console with the rendered `agent-manager.yaml` |
-| [Step 6](README.md#step-6-install-platform-resources) | Adds the OpenChoreo authorization bindings for `amp-api-client`, `am-observer-client`, and the workload publisher |
+| [Step 6](README.md#step-6-install-platform-resources) | Adds the OpenRiti authorization bindings for `amp-api-client`, `am-observer-client`, and the workload publisher |
 | [Step 7](README.md#step-7-install-observability-extension) | Configures the observer with `am-observer-client` |
 | [Step 9](README.md#step-9-install-api-platform-gateway-extension) | Gives the gateway bootstrap the `amp-api-client` credentials |
 
@@ -340,11 +340,11 @@ Wire the other clients using `extension-credentials.json`:
 | AMP observer | `amObserver.observer.idpClientId`, token endpoint, and matching secret or `existingSecret` |
 | Gateway bootstrap | The same `amp-api-client` credentials used by the AMP API; configure its existing-secret reference |
 
-Reuse `openchoreo-workload-publisher-client` for builds and preserve `openchoreo-observer-resource-reader-client` for OpenChoreo's observer. Add the v1.0.0 OpenChoreo authorization bindings for AMP API access, AMP observer reads, and the workload publisher's additional deployment actions. Identity registration alone does not grant OpenChoreo API access.
+Reuse `openriti-workload-publisher-client` for builds and preserve `openriti-observer-resource-reader-client` for OpenRiti's observer. Add the v1.0.0 OpenRiti authorization bindings for AMP API access, AMP observer reads, and the workload publisher's additional deployment actions. Identity registration alone does not grant OpenRiti API access.
 
-When OpenChoreo extracts service-account identities from token claims, its configuration and bindings must agree with the actual `client_id` claim. Do not rewrite every existing binding without checking the other clients.
+When OpenRiti extracts service-account identities from token claims, its configuration and bindings must agree with the actual `client_id` claim. Do not rewrite every existing binding without checking the other clients.
 
-Verify console login, issued `iss`/`aud`/`scope` and organization claims, a system-client administration request, observer reads, and evaluation score publishing. Check that existing OpenChoreo login, builds, and observer requests still work. Do not share tokens or secrets in test reports.
+Verify console login, issued `iss`/`aud`/`scope` and organization claims, a system-client administration request, observer reads, and evaluation score publishing. Check that existing OpenRiti login, builds, and observer requests still work. Do not share tokens or secrets in test reports.
 
 ## Remove the identities
 
@@ -356,7 +356,7 @@ Run this after Agent Manager is uninstalled (see the README's Uninstallation sec
 .venv/bin/python scripts/provision-thunder-identities.py remove \
   --config "${AMP_IDENTITY_WORK}/configuration.yaml" \
   --thunder-url "${THUNDER_ADMIN_URL}" \
-  --ca-file "${OPENCHOREO_CA_FILE}"
+  --ca-file "${OPENRITI_CA_FILE}"
 ```
 
 It reports only what exists, in this order:
@@ -365,13 +365,13 @@ It reports only what exists, in this order:
 2. Deletes users of the `engineer` type, which were created from the AMP console, and the `amp-publisher-<organization-id>` and `amp-scheduler-<organization-id>` clients Agent Manager created at runtime.
 3. Deletes the AMP roles, the administrators group, the AMP clients, the AMP resource servers, and the `engineer` user type.
 
-OpenChoreo's clients, users of other types, signing keys, and built-in roles are not touched. Review the list, then remove:
+OpenRiti's clients, users of other types, signing keys, and built-in roles are not touched. Review the list, then remove:
 
 ```bash
 .venv/bin/python scripts/provision-thunder-identities.py remove \
   --config "${AMP_IDENTITY_WORK}/configuration.yaml" \
   --thunder-url "${THUNDER_ADMIN_URL}" \
-  --ca-file "${OPENCHOREO_CA_FILE}" \
+  --ca-file "${OPENRITI_CA_FILE}" \
   --apply
 ```
 

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # This data plane's GCP settings, read by every GCP Composition in the module.
@@ -18,7 +18,7 @@ metadata:
   name: gcp
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 data:
   # GCP region for new resources: the region of the data plane's cluster, for
   # example us-central1.

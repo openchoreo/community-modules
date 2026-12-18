@@ -23,7 +23,7 @@
 #       kubectl exec -it -n openbao openbao-0 -- bao kv put secret/groq-api-key value='gsk_...'
 # =============================================================================
 
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: ai-chat-service
@@ -65,7 +65,7 @@ spec:
     name: dockerfile-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/sample-workloads"
+        url: "https://github.com/openriti-platform/sample-workloads"
         revision:
           branch: "main"
         appPath: "/service-go-ai-chat"
@@ -75,21 +75,21 @@ spec:
 
 ---
 
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: ai-chat-service-build-01
   namespace: default
   labels:
-    openchoreo.dev/project: "default"
-    openchoreo.dev/component: "ai-chat-service"
+    openriti.dev/project: "default"
+    openriti.dev/component: "ai-chat-service"
 spec:
   workflow:
     kind: ClusterWorkflow
     name: dockerfile-builder
     parameters:
       repository:
-        url: "https://github.com/openchoreo/sample-workloads"
+        url: "https://github.com/openriti-platform/sample-workloads"
         revision:
           branch: "main"
         appPath: "/service-go-ai-chat"

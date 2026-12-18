@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds a RedisInstance as a Memorystore for Redis instance.
@@ -22,10 +22,10 @@ metadata:
   name: redis-gcp
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   compositeTypeRef:
-    apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+    apiVersion: crossplane.community.openriti.dev/v1alpha1
     kind: RedisInstance
   mode: Pipeline
   pipeline:
@@ -60,7 +60,7 @@ spec:
                    1-40 lowercase letters, digits and hyphens, starting with a
                    letter and ending with a letter or digit. The RedisInstance
                    name only covers the Resource and the environment, so add a
-                   hash of its namespace, which differs per OpenChoreo namespace
+                   hash of its namespace, which differs per OpenRiti namespace
                    and project. If the result is too long, or had characters to
                    replace or hyphens to collapse, keep it unique with a hash
                    of the full name. A cache that already exists keeps its
@@ -155,7 +155,7 @@ spec:
             ---
             {{- /* No resource-name annotation: this updates the
                    RedisInstance's own status instead of composing one. */}}
-            apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+            apiVersion: crossplane.community.openriti.dev/v1alpha1
             kind: RedisInstance
             status:
               address: {{ $address | quote }}

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # A Postgres database for the `shop` project that can be maintained once
@@ -9,7 +9,7 @@
 # raising `version`, cuts a new ResourceRelease, which each environment picks
 # up when its binding is promoted. Everything else is per environment, on the
 # ResourceReleaseBinding; see resource-release-binding.yaml.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Resource
 metadata:
   name: orders-db

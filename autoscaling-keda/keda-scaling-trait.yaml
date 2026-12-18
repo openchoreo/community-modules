@@ -1,12 +1,12 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: keda-scaling
   labels:
     app.kubernetes.io/name: autoscaling-keda
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   parameters:
     openAPIV3Schema:
@@ -229,7 +229,7 @@ spec:
         group: gateway.networking.k8s.io
         version: v1
         kind: HTTPRoute
-        where: '${parameters.trigger.type == "" && has(resource.metadata.labels) && resource.metadata.labels["openchoreo.dev/endpoint-visibility"] == "external" && resource.spec.rules.exists(r, has(r.backendRefs) && r.backendRefs.exists(b, b.name == (metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName))) && has(resource.spec.rules[0].filters) && resource.spec.rules[0].filters.exists(f, f.type == "URLRewrite")}'
+        where: '${parameters.trigger.type == "" && has(resource.metadata.labels) && resource.metadata.labels["openriti.dev/endpoint-visibility"] == "external" && resource.spec.rules.exists(r, has(r.backendRefs) && r.backendRefs.exists(b, b.name == (metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName))) && has(resource.spec.rules[0].filters) && resource.spec.rules[0].filters.exists(f, f.type == "URLRewrite")}'
       operations:
         - op: add
           path: /spec/rules/[*]/filters/[?(@.type=='URLRewrite')]/urlRewrite/hostname
@@ -239,7 +239,7 @@ spec:
         group: gateway.networking.k8s.io
         version: v1
         kind: HTTPRoute
-        where: '${parameters.trigger.type == "" && has(resource.metadata.labels) && resource.metadata.labels["openchoreo.dev/endpoint-visibility"] == "external" && resource.spec.rules.exists(r, has(r.backendRefs) && r.backendRefs.exists(b, b.name == (metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName))) && !(has(resource.spec.rules[0].filters) && resource.spec.rules[0].filters.exists(f, f.type == "URLRewrite"))}'
+        where: '${parameters.trigger.type == "" && has(resource.metadata.labels) && resource.metadata.labels["openriti.dev/endpoint-visibility"] == "external" && resource.spec.rules.exists(r, has(r.backendRefs) && r.backendRefs.exists(b, b.name == (metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName))) && !(has(resource.spec.rules[0].filters) && resource.spec.rules[0].filters.exists(f, f.type == "URLRewrite"))}'
       operations:
         - op: add
           path: /spec/rules/[*]/filters/-
@@ -252,7 +252,7 @@ spec:
         group: gateway.networking.k8s.io
         version: v1
         kind: HTTPRoute
-        where: '${parameters.trigger.type == "" && has(resource.metadata.labels) && resource.metadata.labels["openchoreo.dev/endpoint-visibility"] == "external" && resource.spec.rules.exists(r, has(r.backendRefs) && r.backendRefs.exists(b, b.name == (metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName)))}'
+        where: '${parameters.trigger.type == "" && has(resource.metadata.labels) && resource.metadata.labels["openriti.dev/endpoint-visibility"] == "external" && resource.spec.rules.exists(r, has(r.backendRefs) && r.backendRefs.exists(b, b.name == (metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName)))}'
       operations:
         - op: replace
           path: '/spec/rules/[*]/backendRefs/[?(@.name==''${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'')]'

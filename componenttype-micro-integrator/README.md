@@ -1,6 +1,6 @@
-# Choreo Integrator — OpenChoreo Platform Resources
+# Choreo Integrator — OpenRiti Platform Resources
 
-This directory contains the OpenChoreo platform resources for building and deploying Choreo Integrator projects from source. Apply these once per cluster before deploying any MI component.
+This directory contains the OpenRiti platform resources for building and deploying Choreo Integrator projects from source. Apply these once per cluster before deploying any MI component.
 
 ## Platform resources
 
@@ -57,4 +57,4 @@ The `deployment/micro-integrator` component type exposes these per-environment s
 
 ## Compatibility
 
-The `micro-integrator` component type gives each release line its own Service and routes, which needs OpenChoreo v1.4.0 or later. For OpenChoreo v1.3.x and earlier, apply `micro-integrator.yaml` from commit [`a87c195`](https://github.com/openchoreo/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/componenttype-micro-integrator/micro-integrator.yaml).
+The `micro-integrator` component type gives each release line its own Service and routes, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `micro-integrator.yaml` from commit [`a87c195`](https://github.com/openriti-platform/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/componenttype-micro-integrator/micro-integrator.yaml).

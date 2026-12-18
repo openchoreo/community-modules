@@ -1,6 +1,6 @@
-# Envoy Gateway Module for OpenChoreo Data Plane
+# Envoy Gateway Module for OpenRiti Data Plane
 
-This document provides comprehensive documentation for integrating Envoy Gateway as the API gateway in the OpenChoreo data plane, replacing the default kgateway (Envoy-based) implementation.
+This document provides comprehensive documentation for integrating Envoy Gateway as the API gateway in the OpenRiti data plane, replacing the default kgateway (Envoy-based) implementation.
 
 ## Table of Contents
 
@@ -16,13 +16,13 @@ This document provides comprehensive documentation for integrating Envoy Gateway
 
 ## Overview
 
-OpenChoreo uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenChoreo ComponentTypes.
+OpenRiti uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenRiti ComponentTypes.
 
 The Envoy Gateway module replaces the default kgateway with [Envoy Gateway](https://gateway.envoyproxy.io/), an open-source implementation of the Kubernetes Gateway API built on top of [Envoy Proxy](https://www.envoyproxy.io/). It provides advanced API management capabilities such as rate limiting, JWT authentication, response header injection, and observability — all through Kubernetes-native CRDs that extend the standard Gateway API.
 
 ### Key Design Decisions
 
-- **Standard Gateway API as the contract**: OpenChoreo components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
+- **Standard Gateway API as the contract**: OpenRiti components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
 - **Helm-driven configuration**: The `gatewayClassName` in the data plane Helm chart determines which gateway controller processes the `Gateway` CR and its routes.
 - **No control plane changes required**: Switching gateways only requires data plane reconfiguration. The rendering pipeline, endpoint resolution, and release controllers work unchanged.
 - **Policy attachment model**: Unlike Kong's annotation-driven plugin system, Envoy Gateway uses `BackendTrafficPolicy` and `SecurityPolicy` resources that reference HTTPRoutes via `targetRefs`. No annotations are required on HTTPRoutes.
@@ -31,24 +31,24 @@ The Envoy Gateway module replaces the default kgateway with [Envoy Gateway](http
 
 ## Compatibility
 
-Envoy Gateway is a pluggable replacement for the default kgateway in the OpenChoreo data plane. It is built on the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/), and **each Envoy Gateway release compiles in support for a specific Gateway API version**. Because OpenChoreo installs its own Gateway API CRDs, install the Envoy Gateway version whose bundled Gateway API matches the version shipped by your OpenChoreo release.
+Envoy Gateway is a pluggable replacement for the default kgateway in the OpenRiti data plane. It is built on the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/), and **each Envoy Gateway release compiles in support for a specific Gateway API version**. Because OpenRiti installs its own Gateway API CRDs, install the Envoy Gateway version whose bundled Gateway API matches the version shipped by your OpenRiti release.
 
-| OpenChoreo version | Kubernetes Gateway API | Envoy Gateway |
+| OpenRiti version | Kubernetes Gateway API | Envoy Gateway |
 | ------------------ | ---------------------- | ------------- |
 | v0.x.x             | v1.4.1                 | v1.7.x        |
 | v1.0.x             | v1.4.1                 | v1.7.x        |
 | v1.1.x             | v1.4.1                 | v1.7.x        |
 | v1.2.x             | v1.5.1                 | v1.8.x        |
 
-> **Note:** The Gateway API version is the one OpenChoreo installs with its data plane; the Envoy Gateway version is the one this module installs (see [Installation](#installation)). This mapping follows the official [Envoy Gateway compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/) — e.g. Envoy Gateway v1.7 compiles in Gateway API v1.4.1, and v1.8 compiles in v1.5.1. Installing a mismatched Envoy Gateway version risks CRD schema conflicts with the Gateway API CRDs already present in the cluster. The trait's `BackendTLSPolicy` uses `gateway.networking.k8s.io/v1`, which is served on Gateway API v1.4.0+ (all supported OpenChoreo releases).
+> **Note:** The Gateway API version is the one OpenRiti installs with its data plane; the Envoy Gateway version is the one this module installs (see [Installation](#installation)). This mapping follows the official [Envoy Gateway compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/) — e.g. Envoy Gateway v1.7 compiles in Gateway API v1.4.1, and v1.8 compiles in v1.5.1. Installing a mismatched Envoy Gateway version risks CRD schema conflicts with the Gateway API CRDs already present in the cluster. The trait's `BackendTLSPolicy` uses `gateway.networking.k8s.io/v1`, which is served on Gateway API v1.4.0+ (all supported OpenRiti releases).
 >
-> **Release lines:** the `envoy-gateway-api-configuration` trait attaches its policies to each release line's own HTTPRoute, which needs OpenChoreo v1.4.0 or later. For OpenChoreo v1.3.x and earlier, apply `envoy-gateway-api-configuration-trait.yaml` from commit [`a87c195`](https://github.com/openchoreo/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-envoy-gateway/envoy-gateway-api-configuration-trait.yaml).
+> **Release lines:** the `envoy-gateway-api-configuration` trait attaches its policies to each release line's own HTTPRoute, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `envoy-gateway-api-configuration-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-envoy-gateway/envoy-gateway-api-configuration-trait.yaml).
 
 ---
 
 ## High-Level Architecture
 
-### Gateway Integration in OpenChoreo
+### Gateway Integration in OpenRiti
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -140,7 +140,7 @@ Envoy Gateway is a pluggable replacement for the default kgateway in the OpenCho
 | **Envoy Proxy**              | Processes ingress traffic, terminates TLS, enforces rate limits and JWT auth, and routes to backend services                   |
 | **Gateway CR**               | Kubernetes Gateway API resource that defines listeners (ports, protocols, TLS). Created by Helm during data plane installation |
 | **GatewayClass**             | Declares that `gateway.envoyproxy.io/gatewayclass-controller` handles Gateway CRs with class `envoy-gateway`                   |
-| **HTTPRoute**                | Gateway API route resource. Created by OpenChoreo release pipeline per component. References the Gateway CR via `parentRefs`   |
+| **HTTPRoute**                | Gateway API route resource. Created by OpenRiti release pipeline per component. References the Gateway CR via `parentRefs`   |
 | **BackendTrafficPolicy**     | Envoy Gateway CRD for traffic management (rate limiting, circuit breaking, health checks). Targets HTTPRoutes via `targetRefs` |
 | **SecurityPolicy**           | Envoy Gateway CRD for authentication/authorization (JWT, OIDC, ExtAuth). Targets HTTPRoutes via `targetRefs`                   |
 | **Backend**                  | Envoy Gateway CRD for defining external backend endpoints (e.g., JWKS endpoint for JWT validation)                             |
@@ -187,7 +187,7 @@ Pod (application container)
 
 ### Prerequisites
 
-- An existing OpenChoreo deployment, with or without the default kgateway installed
+- An existing OpenRiti deployment, with or without the default kgateway installed
 - Helm 3.x
 - kubectl configured with cluster access
 - cert-manager installed (for TLS certificate management)
@@ -198,7 +198,7 @@ If the data plane was previously deployed with kgateway, remove the existing Gat
 
 ```bash
 # Delete the existing data plane Gateway CR
-kubectl delete gateway gateway-default -n openchoreo-data-plane
+kubectl delete gateway gateway-default -n openriti-data-plane
 ```
 
 > **Single cluster mode:** Do not remove the kgateway controller, GatewayClass, or its deployments. The control plane and observability plane gateways depend on kgateway. Only the data plane gateway is pluggable.
@@ -208,25 +208,25 @@ In multi-cluster deployments where the data plane runs on a separate cluster, kg
 ```bash
 # Multi-cluster only: remove kgateway entirely from the data plane cluster
 kubectl delete gatewayclass kgateway
-kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
-kubectl delete svc -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
+kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openriti-data-plane
+kubectl delete svc -l app.kubernetes.io/name=kgateway -n openriti-data-plane
 ```
 
 ### Step 2: Install Envoy Gateway
 
-> **Choose the version for your OpenChoreo release.** See the [Compatibility](#compatibility) matrix. The commands below use `v1.8.1`, which matches OpenChoreo v1.2.x (Gateway API v1.5.1). For OpenChoreo v0.x–v1.1.x (Gateway API v1.4.1), use the latest `v1.7.x` instead.
+> **Choose the version for your OpenRiti release.** See the [Compatibility](#compatibility) matrix. The commands below use `v1.8.1`, which matches OpenRiti v1.2.x (Gateway API v1.5.1). For OpenRiti v0.x–v1.1.x (Gateway API v1.4.1), use the latest `v1.7.x` instead.
 
 ```bash
 # Install Envoy Gateway using Helm
 helm install envoy-gateway oci://docker.io/envoyproxy/gateway-helm \
   --version v1.8.1 \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --create-namespace \
   --set config.envoyGateway.extensionApis.enableBackend=true
 
 # Wait for Envoy Gateway to be ready
 kubectl wait --for=condition=available deployment/envoy-gateway \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -254,11 +254,11 @@ kubectl get gatewayclass envoy-gateway
 
 ### Step 4: Deploy the Data Plane with Envoy Gateway
 
-Install or upgrade the OpenChoreo data plane Helm chart with the Envoy Gateway `gatewayClassName`:
+Install or upgrade the OpenRiti data plane Helm chart with the Envoy Gateway `gatewayClassName`:
 
 ```bash
-helm upgrade openchoreo-data-plane oci://cr.openchoreo.dev/openchoreo/helm-charts/openchoreo-data-plane \
-  --version 0.0.0-latest-dev --namespace openchoreo-data-plane \
+helm upgrade openriti-data-plane oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-data-plane \
+  --version 0.0.0-latest-dev --namespace openriti-data-plane \
   --set gateway.gatewayClassName=envoy-gateway \
   --set gateway.httpPort=19080 --reuse-values
 ```
@@ -269,24 +269,24 @@ This creates the `gateway-default` Gateway CR referencing the `envoy-gateway` Ga
 
 ```bash
 # Check Envoy Gateway controller pod
-kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/instance=envoy-gateway
+kubectl get pods -n openriti-data-plane -l app.kubernetes.io/instance=envoy-gateway
 
 # Check the Gateway CR status (PROGRAMMED should be True)
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 
 # Check Gateway listeners
-kubectl describe gateway gateway-default -n openchoreo-data-plane
+kubectl describe gateway gateway-default -n openriti-data-plane
 
 # Check the Envoy proxy pod deployed for the Gateway
-kubectl get pods -n openchoreo-data-plane -l gateway.envoyproxy.io/owning-gateway-name=gateway-default
+kubectl get pods -n openriti-data-plane -l gateway.envoyproxy.io/owning-gateway-name=gateway-default
 ```
 
-Expected pods in `openchoreo-data-plane`:
+Expected pods in `openriti-data-plane`:
 
 | Pod                                             | Role                                                       |
 | ----------------------------------------------- | ---------------------------------------------------------- |
 | `envoy-gateway-*`                               | Envoy Gateway controller — watches Gateway API and EG CRDs |
-| `envoy-openchoreo-data-plane-gateway-default-*`  | Envoy proxy instance managed by Envoy Gateway              |
+| `envoy-openriti-data-plane-gateway-default-*`  | Envoy proxy instance managed by Envoy Gateway              |
 
 ### Step 6: Grant RBAC for Envoy Gateway CRDs
 
@@ -317,7 +317,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane
 EOF
 ```
 
@@ -368,13 +368,13 @@ kubectl get securitypolicy -A
 If `jwt.enabled` is `false`:
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenChoreo -v
+curl http://development-default.openritiapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenRiti -v
 ```
 
 Expected response:
 
 ```
-Hello, OpenChoreo!
+Hello, OpenRiti!
 ```
 
 The response headers will include Envoy proxy metadata such as `server: envoy` and any custom response headers configured via `addResponseHeaders`.
@@ -388,7 +388,7 @@ TOKEN=$(curl -s -X POST https://your-idp.example.com/token \
   -d "grant_type=client_credentials&client_id=...&client_secret=..." \
   | jq -r '.access_token')
 
-curl http://development-default.openchoreoapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenChoreo \
+curl http://development-default.openritiapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenRiti \
   -H "Authorization: Bearer $TOKEN" -v
 ```
 
@@ -441,7 +441,7 @@ The `rateLimiting.requestsPerUnit` parameter can be overridden per environment v
 
 #### How It Works
 
-The trait uses OpenChoreo's template rendering pipeline to:
+The trait uses OpenRiti's template rendering pipeline to:
 
 1. **Create Backend** — Conditionally created when `jwt.enabled` is true. Defines the external JWKS endpoint for the identity provider.
 
@@ -460,7 +460,7 @@ In Kong, plugins are applied to HTTPRoutes via annotations (`konghq.com/plugins`
 #### Example Usage
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-service
@@ -490,7 +490,7 @@ spec:
             - name: X-Gateway
               value: Envoy
             - name: X-Managed-By
-              value: OpenChoreo
+              value: OpenRiti
 ```
 
 The rate limit can be overridden per environment via ReleaseBinding `traitOverrides`:
@@ -515,8 +515,8 @@ The following values control gateway behavior in the data plane Helm chart:
 | `gateway.gatewayClassName`    | string | `"kgateway"`                   | GatewayClass name referenced by the Gateway CR. Set to `"envoy-gateway"` for EG |
 | `gateway.httpPort`            | int    | `9080`                         | HTTP listener port                                                              |
 | `gateway.httpsPort`           | int    | `9443`                         | HTTPS listener port                                                             |
-| `gateway.tls.hostname`        | string | `"*.openchoreoapis.localhost"` | Wildcard hostname for TLS certificate                                           |
-| `gateway.tls.certificateRefs` | string | `"openchoreo-gateway-tls"`     | Secret name for the TLS certificate                                             |
+| `gateway.tls.hostname`        | string | `"*.openritiapis.localhost"` | Wildcard hostname for TLS certificate                                           |
+| `gateway.tls.certificateRefs` | string | `"openriti-gateway-tls"`     | Secret name for the TLS certificate                                             |
 | `gateway.infrastructure`      | object | `{}`                           | Cloud provider load balancer annotations                                        |
 
 ### Envoy Gateway Helm Values
@@ -540,9 +540,9 @@ kubectl patch clusterdataplane default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-default",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 19080
           }
@@ -561,7 +561,7 @@ kubectl patch clusterdataplane default --type merge -p '{
 | `http.listenerName`    | Named listener on the Gateway CR (e.g., `http`)                                                         |
 | `http.port`            | Port the gateway service listens on                                                                     |
 
-> **Note:** For internal (ClusterIP) gateways, set `http.host` to the in-cluster DNS name of the gateway service (e.g., `gateway-internal.openchoreo-data-plane`). For LoadBalancer gateways, use the external hostname or IP assigned by the cloud provider.
+> **Note:** For internal (ClusterIP) gateways, set `http.host` to the in-cluster DNS name of the gateway service (e.g., `gateway-internal.openriti-data-plane`). For LoadBalancer gateways, use the external hostname or IP assigned by the cloud provider.
 
 ### Environment-Level Overrides
 
@@ -574,10 +574,10 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: gateway-production
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
   labels:
     app.kubernetes.io/component: gateway
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   gatewayClassName: envoy-gateway
   listeners:
@@ -598,9 +598,9 @@ kubectl patch environment production -n default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-production",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 19081
           }
@@ -683,19 +683,19 @@ spec:
 
 ```bash
 # Check Envoy Gateway controller pod
-kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/instance=envoy-gateway
+kubectl get pods -n openriti-data-plane -l app.kubernetes.io/instance=envoy-gateway
 
 # Check Gateway CR programmed status
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 
 # Check Envoy proxy pods (created per Gateway)
-kubectl get pods -n openchoreo-data-plane -l gateway.envoyproxy.io/owning-gateway-name=gateway-default
+kubectl get pods -n openriti-data-plane -l gateway.envoyproxy.io/owning-gateway-name=gateway-default
 
 # View Envoy Gateway controller logs
-kubectl logs -n openchoreo-data-plane deployment/envoy-gateway -f
+kubectl logs -n openriti-data-plane deployment/envoy-gateway -f
 
 # View Envoy proxy logs
-kubectl logs -n openchoreo-data-plane \
+kubectl logs -n openriti-data-plane \
   -l gateway.envoyproxy.io/owning-gateway-name=gateway-default -f
 ```
 
@@ -705,8 +705,8 @@ The Envoy admin interface provides runtime visibility into proxy configuration:
 
 ```bash
 # Port-forward to Envoy admin interface (port 19000 by default)
-kubectl port-forward -n openchoreo-data-plane \
-  $(kubectl get pod -n openchoreo-data-plane \
+kubectl port-forward -n openriti-data-plane \
+  $(kubectl get pod -n openriti-data-plane \
     -l gateway.envoyproxy.io/owning-gateway-name=gateway-default \
     -o jsonpath='{.items[0].metadata.name}') 19000:19000 &
 
@@ -748,16 +748,16 @@ kubectl get backend -A
 # Upgrade Envoy Gateway release
 helm upgrade envoy-gateway oci://docker.io/envoyproxy/gateway-helm \
   --version v1.8.1 \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --reuse-values
 
 # Verify controller is restarted
-kubectl rollout status deployment/envoy-gateway -n openchoreo-data-plane
+kubectl rollout status deployment/envoy-gateway -n openriti-data-plane
 
 # Verify Envoy proxy pods are restarted
 kubectl rollout status deployment \
   -l gateway.envoyproxy.io/owning-gateway-name=gateway-default \
-  -n openchoreo-data-plane
+  -n openriti-data-plane
 ```
 
 ### TLS Certificate Renewal
@@ -766,10 +766,10 @@ If using cert-manager, certificates are renewed automatically. To check certific
 
 ```bash
 # Check certificate status
-kubectl get certificate -n openchoreo-data-plane
+kubectl get certificate -n openriti-data-plane
 
 # Check secret expiry
-kubectl get secret openchoreo-gateway-tls -n openchoreo-data-plane \
+kubectl get secret openriti-gateway-tls -n openriti-data-plane \
   -o jsonpath='{.metadata.annotations}'
 ```
 
@@ -777,12 +777,12 @@ For manual certificate rotation:
 
 ```bash
 # Delete the secret to trigger re-issuance (cert-manager)
-kubectl delete secret openchoreo-gateway-tls -n openchoreo-data-plane
+kubectl delete secret openriti-gateway-tls -n openriti-data-plane
 
 # Or update the secret directly
-kubectl create secret tls openchoreo-gateway-tls \
+kubectl create secret tls openriti-gateway-tls \
   --cert=tls.crt --key=tls.key \
-  -n openchoreo-data-plane --dry-run=client -o yaml | kubectl apply -f -
+  -n openriti-data-plane --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 ### Enabling Debug Logs
@@ -797,7 +797,7 @@ apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy
 metadata:
   name: gateway-default-proxy-config
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
 spec:
   logging:
     level:
@@ -812,7 +812,7 @@ Available log levels: `debug`, `info`, `warn`, `error`. The `default` key sets t
 Patch the `gateway-default` Gateway CR to add the `infrastructure.parametersRef`:
 
 ```bash
-kubectl patch gateway gateway-default -n openchoreo-data-plane --type=merge -p '{
+kubectl patch gateway gateway-default -n openriti-data-plane --type=merge -p '{
   "spec": {
     "infrastructure": {
       "parametersRef": {
@@ -825,16 +825,16 @@ kubectl patch gateway gateway-default -n openchoreo-data-plane --type=merge -p '
 }'
 ```
 
-> **Note:** The `EnvoyProxy` CR must be in the same namespace as the Gateway CR (`openchoreo-data-plane`).
+> **Note:** The `EnvoyProxy` CR must be in the same namespace as the Gateway CR (`openriti-data-plane`).
 
 Envoy Gateway will reconcile the proxy deployment within seconds. Verify the change took effect:
 
 ```bash
 # Check that the EnvoyProxy CR is accepted
-kubectl get envoyproxy gateway-default-proxy-config -n openchoreo-data-plane
+kubectl get envoyproxy gateway-default-proxy-config -n openriti-data-plane
 
 # View debug logs from the Envoy proxy pod
-kubectl logs -n openchoreo-data-plane \
+kubectl logs -n openriti-data-plane \
   -l gateway.envoyproxy.io/owning-gateway-name=gateway-default -f
 ```
 
@@ -843,7 +843,7 @@ kubectl logs -n openchoreo-data-plane \
 When debug logging is no longer needed, patch the EnvoyProxy CR back to `info`:
 
 ```bash
-kubectl patch envoyproxy gateway-default-proxy-config -n openchoreo-data-plane \
+kubectl patch envoyproxy gateway-default-proxy-config -n openriti-data-plane \
   --type=merge -p '{"spec":{"logging":{"level":{"default":"info"}}}}'
 ```
 
@@ -856,13 +856,13 @@ Or delete the `EnvoyProxy` CR entirely and remove the `parametersRef` from the G
 **Gateway not PROGRAMMED**
 
 ```bash
-kubectl describe gateway gateway-default -n openchoreo-data-plane
+kubectl describe gateway gateway-default -n openriti-data-plane
 ```
 
 Common causes:
 
 - GatewayClass not found or not accepted. Verify `kubectl get gatewayclass envoy-gateway`.
-- Envoy Gateway controller not running. Check `kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/instance=envoy-gateway`.
+- Envoy Gateway controller not running. Check `kubectl get pods -n openriti-data-plane -l app.kubernetes.io/instance=envoy-gateway`.
 - Missing permissions for Envoy Gateway controller to create resources in the data plane namespace.
 
 **HTTPRoutes not taking effect**
@@ -896,7 +896,7 @@ kubectl describe securitypolicy <name> -n <namespace>
 
 Common causes:
 
-- Backend extension API not enabled. Upgrade the Envoy Gateway Helm release with `--set config.envoyGateway.extensionApis.enableBackend=true` and restart the controller: `kubectl rollout restart deployment/envoy-gateway -n openchoreo-data-plane`.
+- Backend extension API not enabled. Upgrade the Envoy Gateway Helm release with `--set config.envoyGateway.extensionApis.enableBackend=true` and restart the controller: `kubectl rollout restart deployment/envoy-gateway -n openriti-data-plane`.
 - Backend resource does not exist in the same namespace as the SecurityPolicy.
 - Missing RBAC for the cluster agent to create `gateway.envoyproxy.io` Backend resources (see Step 6).
 
@@ -907,7 +907,7 @@ Common causes:
 kubectl describe securitypolicy <name> -n <namespace>
 
 # Check Envoy proxy logs for JWKS fetch errors
-kubectl logs -n openchoreo-data-plane \
+kubectl logs -n openriti-data-plane \
   -l gateway.envoyproxy.io/owning-gateway-name=gateway-default --tail=50 | grep -i jwks
 ```
 
@@ -982,9 +982,9 @@ kubectl patch clusterdataplane default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-default",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 80
           }
@@ -1017,7 +1017,7 @@ apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy
 metadata:
   name: custom-proxy-config
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
 spec:
   provider:
     type: Kubernetes
@@ -1040,7 +1040,7 @@ spec:
     group: gateway.envoyproxy.io
     kind: EnvoyProxy
     name: custom-proxy-config
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane
 ```
 
 ### Proxy Log Level
@@ -1051,10 +1051,10 @@ The `EnvoyProxy` CR also controls the Envoy proxy log verbosity. See [Enabling D
 
 ```bash
 # Scale the Envoy Gateway controller (supports multiple replicas for HA)
-kubectl scale deployment envoy-gateway -n openchoreo-data-plane --replicas=2
+kubectl scale deployment envoy-gateway -n openriti-data-plane --replicas=2
 
 # Scale the Envoy proxy (managed via EnvoyProxy CRD)
-kubectl patch envoyproxy custom-proxy-config -n openchoreo-data-plane \
+kubectl patch envoyproxy custom-proxy-config -n openriti-data-plane \
   --type=merge -p '{"spec":{"provider":{"kubernetes":{"envoyDeployment":{"replicas":3}}}}}'
 ```
 

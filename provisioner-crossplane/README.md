@@ -1,6 +1,6 @@
-# Crossplane Provisioner for OpenChoreo
+# Crossplane Provisioner for OpenRiti
 
-This module provisions managed infrastructure for OpenChoreo Resources using
+This module provisions managed infrastructure for OpenRiti Resources using
 [Crossplane](https://www.crossplane.io/) v2. Each ResourceType in it creates a Crossplane composite
 resource (XR) in the cell namespace, and the data plane that receives it builds the actual
 infrastructure through the Composition installed there.
@@ -11,7 +11,7 @@ changing the ResourceTypes or the Resources that use them.
 
 > [!NOTE]
 > These ResourceTypes and Compositions are working examples designed to demonstrate the integration
-> between OpenChoreo and Crossplane. Before using them in production, adapt them to your environment
+> between OpenRiti and Crossplane. Before using them in production, adapt them to your environment
 > and requirements, such as resource sizing, high availability, networking, and backup settings.
 
 ## Resources
@@ -52,7 +52,7 @@ flowchart TB
   end
   infra[("Cloud or in-cluster<br/>infrastructure")]
 
-  res -->|OpenChoreo renders| xr
+  res -->|OpenRiti renders| xr
   xr -->|Crossplane selects| comp
   comp --> mrs
   mrs -->|Crossplane provider| infra
@@ -82,7 +82,7 @@ In a single-cluster setup, such as the k3d quick start, all of it goes on the sa
 
 ## Install
 
-All steps except the last run against the cluster running the OpenChoreo **data plane**.
+All steps except the last run against the cluster running the OpenRiti **data plane**.
 
 ### 1. Install Crossplane
 
@@ -111,13 +111,13 @@ kubectl wait function --all --for=condition=Healthy --timeout=5m
 
 ### 3. Grant the data-plane agent access
 
-The OpenChoreo data-plane agent has no permission on the module's composite resources by default.
+The OpenRiti data-plane agent has no permission on the module's composite resources by default.
 
 ```bash
 kubectl apply -f cluster-agent-crossplane-rbac.yaml
 ```
 
-The grant covers every kind in the module's API group, `crossplane.community.openchoreo.dev`, and
+The grant covers every kind in the module's API group, `crossplane.community.openriti.dev`, and
 nothing else. Crossplane creates the cloud resources under its own permissions.
 
 ### 4. Install the APIs
@@ -128,15 +128,15 @@ table:
 ```bash
 # PostgreSQL
 kubectl apply -f apis/postgres/definition.yaml
-kubectl wait xrd postgresinstances.crossplane.community.openchoreo.dev --for=condition=Established
+kubectl wait xrd postgresinstances.crossplane.community.openriti.dev --for=condition=Established
 
 # PostgreSQL (advanced)
 kubectl apply -f apis/pg-advanced/definition.yaml
-kubectl wait xrd advancedpostgresinstances.crossplane.community.openchoreo.dev --for=condition=Established
+kubectl wait xrd advancedpostgresinstances.crossplane.community.openriti.dev --for=condition=Established
 
 # Redis
 kubectl apply -f apis/redis/definition.yaml
-kubectl wait xrd redisinstances.crossplane.community.openchoreo.dev --for=condition=Established
+kubectl wait xrd redisinstances.crossplane.community.openriti.dev --for=condition=Established
 ```
 
 ### 5. Set up a backing
@@ -146,7 +146,7 @@ installs the Crossplane providers, their credentials and the Compositions.
 
 ### 6. Add the ResourceTypes
 
-Apply these on the cluster running the OpenChoreo **control plane**, for each resource the data
+Apply these on the cluster running the OpenRiti **control plane**, for each resource the data
 planes offer:
 
 ```bash
@@ -173,7 +173,7 @@ If your platform team already has Crossplane XRDs, a ResourceType can create tho
 
 A resource is a directory under [`apis/`](apis), like [`apis/postgres/`](apis/postgres), with:
 
-- an XRD in the `crossplane.community.openchoreo.dev` group, namespaced, that states in its status
+- an XRD in the `crossplane.community.openriti.dev` group, namespaced, that states in its status
   schema what every Composition must publish
 - a ClusterResourceType that creates it, following the outputs rule in
   [How it works](#how-it-works)
@@ -236,6 +236,6 @@ kubectl get crd -o name | grep -E 'crossplane\.io$'
 | :-------- | :----------------- | :---- |
 | **Crossplane** | `2.4.x` | Verified against 2.4.2. Requires v2 for namespaced XRs and managed resources. |
 | **Composition functions** | see [`functions.yaml`](functions.yaml) | `function-environment-configs` v0.8.0, `function-go-templating` v0.13.0, `function-auto-ready` v0.6.9 |
-| **OpenChoreo** | `1.3.x` | Verified against 1.3.0 (Azure) and 1.3.1 (AWS, GCP). |
+| **OpenRiti** | `1.3.x` | Verified against 1.3.0 (Azure) and 1.3.1 (AWS, GCP). |
 
 Each backing's guide lists the provider versions it was verified with.

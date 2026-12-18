@@ -1,12 +1,12 @@
-# Choreo AI Gateway Module for OpenChoreo Data Plane
+# Choreo AI Gateway Module for OpenRiti Data Plane
 
 This module integrates the [Choreo API Platform](https://github.com/wso2/api-platform)
-as an **AI gateway** in the OpenChoreo data plane, providing AI-native API
+as an **AI gateway** in the OpenRiti data plane, providing AI-native API
 management capabilities — model-aware routing, LLM token/cost control, and
 provider abstraction for components that consume LLM APIs.
 
 It runs on the **same runtime** as the
-[Choreo API Platform Gateway module](https://openchoreo.dev/ecosystem/choreo-api-platform-gateway): the
+[Choreo API Platform Gateway module](https://openriti.dev/ecosystem/choreo-api-platform-gateway): the
 same operator and the same gateway components. The difference is the set of **Traits** layered on
 top. Where the gateway module exposes the `api-management` trait for standard
 REST API management, this module adds **AI gateway traits**, such as **model-aware routing**, **guardrails**, **MCP gateway** etc.
@@ -15,7 +15,7 @@ REST API management, this module adds **AI gateway traits**, such as **model-awa
 
 ## Overview
 
-OpenChoreo uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/)
+OpenRiti uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/)
 as the standard API for exposing component endpoints. The Choreo API Platform
 gateway runs behind the default kgateway and provides enterprise API management,
 including AI-specific governance for traffic to Large Language Model (LLM)
@@ -91,7 +91,7 @@ Depending on the trait, the proxy either forwards the request unchanged
 (`ai-llm-proxy`) or applies a model-routing policy (`ai-model-routing`) before
 forwarding through the shared `LlmProvider` to the upstream. (The underlying
 gateway runtime is the same one the
-[Choreo API Platform gateway module](https://openchoreo.dev/ecosystem/choreo-api-platform-gateway)
+[Choreo API Platform gateway module](https://openriti.dev/ecosystem/choreo-api-platform-gateway)
 installs.)
 
 ---
@@ -99,13 +99,13 @@ installs.)
 ## Installation
 
 The installation is identical to the
-[Choreo API Platform Gateway module](https://openchoreo.dev/ecosystem/choreo-api-platform-gateway).
+[Choreo API Platform Gateway module](https://openriti.dev/ecosystem/choreo-api-platform-gateway).
 If that module is already installed in your data plane, the runtime is ready —
 skip to [Using the `ai-model-routing` Trait](#using-the-ai-model-routing-trait).
 
 ### Prerequisites
 
-- An existing OpenChoreo deployment with kgateway installed (default)
+- An existing OpenRiti deployment with kgateway installed (default)
 - Helm 3.x
 - kubectl configured with cluster access
 
@@ -119,7 +119,7 @@ components (router, policy engine) based on the `gateway.helm.*` values:
 helm install api-platform-operator \
     oci://ghcr.io/wso2/api-platform/helm-charts/gateway-operator \
     --version 0.8.0 \
-    --namespace openchoreo-data-plane \
+    --namespace openriti-data-plane \
     --set gatewayApi.installStandardCRDs=false
 ```
 
@@ -128,7 +128,7 @@ Wait for the operator pod to be ready:
 ```bash
 kubectl wait --for=condition=ready pod \
   -l app.kubernetes.io/name=gateway-operator \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -156,7 +156,7 @@ Then, create an `APIGateway` CR (Choreo's CRD —
 references the ConfigMap created above via `configRef`:
 
 ```bash
-kubectl apply -n openchoreo-data-plane -f - <<EOF
+kubectl apply -n openriti-data-plane -f - <<EOF
 apiVersion: gateway.api-platform.wso2.com/v1alpha1
 kind: APIGateway
 metadata:
@@ -191,7 +191,7 @@ Wait for the gateway pods to be ready:
 ```bash
 kubectl wait --for=condition=ready pod \
   -l app.kubernetes.io/instance=api-platform-default-gateway \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -200,7 +200,7 @@ kubectl wait --for=condition=ready pod \
 Confirm all Choreo API Platform components are operational:
 
 ```bash
-kubectl get pods -n openchoreo-data-plane \
+kubectl get pods -n openriti-data-plane \
   --selector="app.kubernetes.io/instance=api-platform-default-gateway"
 ```
 
@@ -217,7 +217,7 @@ The AI gateway traits (`ai-llm-proxy`, `ai-model-routing`) each create a
 `LlmProxy` (`gateway.api-platform.wso2.com`) per component, so the data plane
 service account needs permission to manage that resource for the Release
 controller to apply it. (The traits also patch the component `Deployment`, which
-is already covered by OpenChoreo's base RBAC — no extra rule needed.) Create a
+is already covered by OpenRiti's base RBAC — no extra rule needed.) Create a
 dedicated ClusterRole and bind it to the data plane service account:
 
 ```bash
@@ -243,7 +243,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane
 EOF
 ```
 
@@ -271,7 +271,7 @@ First create the credential Secret, then apply the provider
 
 ```bash
 kubectl create secret generic openai-provider-auth \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --from-literal=authorization="Bearer sk-..."
 
 kubectl apply -f llm-provider.yaml
@@ -323,7 +323,7 @@ serves — e.g. `{"model":"gpt-4o-mini",...}` is served by `gpt-4o-mini` and
 | Parameter                 | Type   | Default                                        | Description                       |
 | ------------------------- | ------ | ---------------------------------------------- | --------------------------------- |
 | `gatewayRuntimeName`      | string | `api-platform-default-gateway-gateway-runtime` | gateway-runtime Service name      |
-| `gatewayRuntimeNamespace` | string | `openchoreo-data-plane`                        | gateway-runtime Service namespace |
+| `gatewayRuntimeNamespace` | string | `openriti-data-plane`                        | gateway-runtime Service namespace |
 | `gatewayRuntimePort`      | int    | `8080`                                         | gateway-runtime HTTP port         |
 | `providerRef`             | string | `openai-provider`                              | Name of the shared `LlmProvider`  |
 
@@ -357,7 +357,7 @@ kubectl patch clustercomponenttype service --type='json' -p='[
 **3. Attach it to a component:**
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-ai-agent
@@ -394,7 +394,7 @@ traitEnvironmentConfigs:
 | Parameter                         | Type   | Default                                        | Description                                                                    |
 | --------------------------------- | ------ | ---------------------------------------------- | ------------------------------------------------------------------------------ |
 | `gatewayRuntimeName`              | string | `api-platform-default-gateway-gateway-runtime` | gateway-runtime Service name                                                   |
-| `gatewayRuntimeNamespace`         | string | `openchoreo-data-plane`                        | gateway-runtime Service namespace                                              |
+| `gatewayRuntimeNamespace`         | string | `openriti-data-plane`                        | gateway-runtime Service namespace                                              |
 | `gatewayRuntimePort`              | int    | `8080`                                         | gateway-runtime HTTP port                                                      |
 | `providerRef`                     | string | `openai-provider`                              | Name of the shared `LlmProvider` to front                                      |
 | `apiPath`                         | string | `/v1/chat/completions`                         | API path matched by the routing policy (the OpenAI wire path the client sends) |
@@ -483,7 +483,7 @@ traitEnvironmentConfigs:
 | Parameter                 | Type   | Default                                        | Description                                    |
 | ------------------------- | ------ | ---------------------------------------------- | ---------------------------------------------- |
 | `gatewayRuntimeName`      | string | `api-platform-default-gateway-gateway-runtime` | gateway-runtime Service name                   |
-| `gatewayRuntimeNamespace` | string | `openchoreo-data-plane`                        | gateway-runtime Service namespace              |
+| `gatewayRuntimeNamespace` | string | `openriti-data-plane`                        | gateway-runtime Service namespace              |
 | `gatewayRuntimePort`      | int    | `8080`                                         | gateway-runtime HTTP port                      |
 | `providerRef`             | string | `openai-provider`                              | Name of the shared `LlmProvider`               |
 | `apiPath`                 | string | `/v1/chat/completions`                         | API path the policies match (OpenAI wire path) |
@@ -509,7 +509,7 @@ trait too — see [Testing the Traits](#testing-the-traits).
 
 A single sample — [`samples/ai-chat`](samples/ai-chat) — exercises **all three**
 traits. It deploys the gateway-agnostic chat app
-([`service-go-ai-chat`](https://github.com/openchoreo/sample-workloads/tree/main/service-go-ai-chat)),
+([`service-go-ai-chat`](https://github.com/openriti-platform/sample-workloads/tree/main/service-go-ai-chat)),
 which calls `OPENAI_BASE_URL` with the OpenAI SDK and whose `POST /chat` accepts
 an optional `model` field it forwards to the gateway. Swap the trait in
 `component.yaml` to compare behaviors — the app and the public URL stay the same.
@@ -549,7 +549,7 @@ The component ships with this trait (weighted `gpt-4o`:3, `gpt-4o-mini`:1). The
 
 ```bash
 for i in $(seq 1 12); do
-  curl -sS -X POST http://development-default.openchoreoapis.localhost:19080/ai-chat-service-chat-api/chat \
+  curl -sS -X POST http://development-default.openritiapis.localhost:19080/ai-chat-service-chat-api/chat \
     -H "Content-Type: application/json" \
     -d '{"message":"hi"}' | grep -o '"model":"[^"]*"'
 done | sort | uniq -c
@@ -566,7 +566,7 @@ Even if you explicitly request a model, it is overwritten — the response comes
 back as `gpt-4o` / `gpt-4o-mini` regardless:
 
 ```bash
-curl -sS -X POST http://development-default.openchoreoapis.localhost:19080/ai-chat-service-chat-api/chat \
+curl -sS -X POST http://development-default.openritiapis.localhost:19080/ai-chat-service-chat-api/chat \
   -H "Content-Type: application/json" \
   -d '{"message":"hi","model":"gpt-3.5-turbo"}'   # served as gpt-4o or gpt-4o-mini
 ```
@@ -583,13 +583,13 @@ wait for the rollout. Now the `model` you send is **honored**:
 
 ```bash
 # gpt-4o-mini
-curl -X POST http://development-default.openchoreoapis.localhost:19080/ai-chat-service-chat-api/chat \
+curl -X POST http://development-default.openritiapis.localhost:19080/ai-chat-service-chat-api/chat \
   -H "Content-Type: application/json" \
   -d '{"message":"What is Kubernetes?","model":"gpt-4o-mini"}'
 # -> "model":"gpt-4o-mini-2024-07-18"
 
 # gpt-3.5-turbo
-curl -X POST http://development-default.openchoreoapis.localhost:19080/ai-chat-service-chat-api/chat \
+curl -X POST http://development-default.openritiapis.localhost:19080/ai-chat-service-chat-api/chat \
   -H "Content-Type: application/json" \
   -d '{"message":"What is Kubernetes?","model":"gpt-3.5-turbo"}'
 # -> "model":"gpt-3.5-turbo-0125"
@@ -619,7 +619,7 @@ Re-apply, then send a few requests — the first few succeed (each returns its
 returns **HTTP 429**:
 
 ```bash
-URL=http://development-default.openchoreoapis.localhost:19080/ai-chat-service-chat-api/chat
+URL=http://development-default.openritiapis.localhost:19080/ai-chat-service-chat-api/chat
 for i in $(seq 1 6); do
   curl -sS -o /tmp/r -w "req $i -> HTTP %{http_code}\n" -X POST "$URL" \
     -H "Content-Type: application/json" -d '{"message":"Reply with exactly: hello"}'
@@ -641,10 +641,10 @@ the `LlmProxy` directly (the Tip below) shows the raw response:
 > upstream rejects it:
 >
 > ```bash
-> kubectl run llm-test --rm -i --restart=Never -n openchoreo-data-plane \
+> kubectl run llm-test --rm -i --restart=Never -n openriti-data-plane \
 >   --image=curlimages/curl:8.5.0 -- \
 >   curl -sS -X POST \
->   'http://api-platform-default-gateway-gateway-runtime.openchoreo-data-plane:8080/development-default-ai-chat-service-llm/v1/chat/completions' \
+>   'http://api-platform-default-gateway-gateway-runtime.openriti-data-plane:8080/development-default-ai-chat-service-llm/v1/chat/completions' \
 >   -H 'Content-Type: application/json' \
 >   -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}]}'
 > ```
@@ -652,7 +652,7 @@ the `LlmProxy` directly (the Tip below) shows the raw response:
 ---
 
 See the
-[Choreo API Platform Gateway module](https://openchoreo.dev/ecosystem/choreo-api-platform-gateway) for
+[Choreo API Platform Gateway module](https://openriti.dev/ecosystem/choreo-api-platform-gateway) for
 the underlying runtime, optional Choreo API Manager connectivity, and edge-mode
 deployment — all of which apply unchanged to this AI gateway module.
 
@@ -660,4 +660,4 @@ deployment — all of which apply unchanged to this AI gateway module.
 
 ## Compatibility
 
-The `ai-llm-proxy`, `ai-model-routing` and `ai-token-cost-control` traits register each release line's proxy under its own context path, which needs OpenChoreo v1.4.0 or later. For OpenChoreo v1.3.x and earlier, apply the traits from commit [`a87c195`](https://github.com/openchoreo/community-modules/tree/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/ai-gateway-wso2-api-platform).
+The `ai-llm-proxy`, `ai-model-routing` and `ai-token-cost-control` traits register each release line's proxy under its own context path, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply the traits from commit [`a87c195`](https://github.com/openriti-platform/community-modules/tree/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/ai-gateway-wso2-api-platform).

@@ -52,7 +52,7 @@ The server firewall is **open to all IPs** so you can connect directly from your
 Register an application in Microsoft Entra ID (Azure AD) and create a client secret:
 
 1. Go to **Azure Portal → Microsoft Entra ID → App registrations → New registration**.
-2. Give it a name (e.g. `openchoreo-workflow`) and register.
+2. Give it a name (e.g. `openriti-workflow`) and register.
 3. Note the **Application (client) ID** and **Directory (tenant) ID** from the Overview page.
 4. Go to **Certificates & secrets → New client secret**, add a secret, and copy the **Value** (this is your client secret — it is only shown once).
 
@@ -101,7 +101,7 @@ kubectl create secret generic azure-sql-credentials \
 
 | Parameter | Required | Default | Description |
 |-----------|----------|---------|-------------|
-| `git.repoUrl` | No | `https://github.com/openchoreo/community-modules.git` | Git repository URL (HTTPS) that contains the Terraform files. Override to use your own repo. |
+| `git.repoUrl` | No | `https://github.com/openriti-platform/community-modules.git` | Git repository URL (HTTPS) that contains the Terraform files. Override to use your own repo. |
 | `git.branch` | No | `main` | Branch or tag to check out |
 | `git.tfPath` | No | `workflow-azure-sql-database/terraform` | Relative path inside the cloned repo to the directory containing the Terraform files |
 | `azure.location` | No | `eastus` | Azure region for the Terraform state storage account (SQL Server location is inherited from the resource group) |
@@ -126,7 +126,7 @@ kubectl apply -f azure-sql-database-create.yaml
 Edit the `WorkflowRun` section at the bottom of the file with your values, then apply, or create a separate `WorkflowRun`:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: WorkflowRun
 metadata:
   name: my-app-db-run
@@ -135,7 +135,7 @@ spec:
     name: azure-sql-database-create
     parameters:
       git:
-        repoUrl: "https://github.com/openchoreo/community-modules.git"
+        repoUrl: "https://github.com/openriti-platform/community-modules.git"
         branch: "main"
         tfPath: "workflow-azure-sql-database/terraform"
       azure:

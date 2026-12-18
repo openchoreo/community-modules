@@ -3,13 +3,13 @@
 # =============================================================================
 #
 # The following resources demonstrate how to use the envoy-gateway-api-configuration
-# trait with the standard OpenChoreo service ComponentType. The ComponentType at
+# trait with the standard OpenRiti service ComponentType. The ComponentType at
 # samples/getting-started/component-types/service.yaml must include
 # "envoy-gateway-api-configuration" in its allowedTraits.
 
 # --- Component: Using all three Envoy Gateway API management features ---
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: greeter-service
@@ -40,11 +40,11 @@ spec:
             - name: X-Gateway
               value: Envoy
             - name: X-Managed-By
-              value: OpenChoreo
+              value: OpenRiti
 
 ---
 # --- Workload ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: greeter-service-workload
@@ -61,7 +61,7 @@ spec:
       visibility: [external]
 
   container:
-    image: "cr.openchoreo.dev/openchoreo/samples/greeter-service:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/greeter-service:latest"
     args:
       - --port
       - "9090"
@@ -139,7 +139,7 @@ spec:
 #                  - name: X-Gateway
 #                    value: Envoy
 #                  - name: X-Managed-By
-#                    value: OpenChoreo
+#                    value: OpenRiti
 #
 # =============================================================================
 # NOTES

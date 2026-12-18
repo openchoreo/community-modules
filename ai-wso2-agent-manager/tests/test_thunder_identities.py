@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 import importlib.util
 import io
@@ -22,14 +22,14 @@ spec.loader.exec_module(provision)
 def config():
     return {
         "organizationUnitId": "real-existing-ou", "organizationUnitHandle": "default",
-        "authFlowId": "existing-flow", "allowedUserTypes": ["openchoreo-user", "engineer"],
+        "authFlowId": "existing-flow", "allowedUserTypes": ["openriti-user", "engineer"],
         "adminUserIds": ["existing-admin"], "systemResourceServerId": "existing-system-rs",
         "thunderPublicUrl": "https://id.company.test", "consolePublicUrl": "https://amp.company.test",
         "apiPublicUrl": "https://api.company.test", "observerPublicUrl": "https://obs.company.test",
         "instrumentationUrl": "https://gateway.company.test/otel",
         "thunderTokenUrl": "https://id.company.test/oauth2/token",
         "thunderJwksUrl": "https://id.company.test/oauth2/jwks",
-        "thunderResolveToHost": "", "openChoreoApiUrl": "http://openchoreo-api.namespace.svc:8080",
+        "thunderResolveToHost": "", "openChoreoApiUrl": "http://openriti-api.namespace.svc:8080",
     }
 
 
@@ -39,9 +39,9 @@ def app_name(app):
 
 class FakeThunder:
     def __init__(self, failed=False, existing=False, default="urn:wso2:amp", issuer="https://id.company.test",
-                 readonly_origins=("https://openchoreo.company.test",),
+                 readonly_origins=("https://openriti.company.test",),
                  writable_origins=("https://amp.company.test",), amp_resource_server=False,
-                 user_types=("openchoreo-user", "engineer"), writable_default=None, users=(), runtime_apps=()):
+                 user_types=("openriti-user", "engineer"), writable_default=None, users=(), runtime_apps=()):
         self.calls = []
         self.failed, self.existing, self.default, self.issuer = failed, existing, default, issuer
         self.readonly_origins, self.writable_origins = list(readonly_origins), list(writable_origins)
@@ -153,13 +153,13 @@ class IdentityTests(unittest.TestCase):
 
     def test_console_user_type_must_be_allowed_to_sign_in(self):
         config = yaml.safe_load(self.config_path.read_text())
-        config["allowedUserTypes"] = ["openchoreo-user"]
+        config["allowedUserTypes"] = ["openriti-user"]
         with self.assertRaisesRegex(provision.ProvisionError, "Add engineer to allowedUserTypes"):
             provision.variables_for(config)
 
     def test_readiness_requires_console_user_type(self):
         with self.assertRaisesRegex(provision.ProvisionError, "no engineer user type"):
-            provision.check_readiness(FakeThunder(user_types=("openchoreo-user",)), self.cfg)
+            provision.check_readiness(FakeThunder(user_types=("openriti-user",)), self.cfg)
         self.assertNotIn("01900000-0000-7000-8000-000000000001", (self.output / "identities.yaml").read_text())
 
     def test_clients_share_credentials_with_core_and_use_existing_users(self):
@@ -169,7 +169,7 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(core["agentManagerService"]["config"]["oidc"]["clientSecret"], self.secret)
         self.assertEqual(clients["amp-api-client"]["inboundAuthConfig"][0]["config"]["clientSecret"], self.secret)
         console = clients["amp-console-client"]
-        self.assertEqual(console["allowedUserTypes"], ["openchoreo-user", "engineer"])
+        self.assertEqual(console["allowedUserTypes"], ["openriti-user", "engineer"])
         self.assertEqual(console["authFlowId"], "existing-flow")
         self.assertNotIn("clientSecret", console["inboundAuthConfig"][0]["config"])
         system_role = next(d for d in self.docs if d["id"] == "amp-thunder-system-access")
@@ -259,7 +259,7 @@ class IdentityTests(unittest.TestCase):
         self.assertTrue(all(payload is None for _, payload in client.calls))
 
     def test_shared_settings_set_missing_default_and_append_origin(self):
-        regex = {"regex": "^https://.*\\.openchoreo\\.company\\.test$"}
+        regex = {"regex": "^https://.*\\.openriti\\.company\\.test$"}
         client = FakeThunder(default=None, writable_origins=("https://portal.company.test", regex),
                              amp_resource_server=True)
         provision.configure_shared_settings(client, self.cfg, apply=True)
@@ -288,7 +288,7 @@ class IdentityTests(unittest.TestCase):
 
     def test_remove_reports_without_writing(self):
         client = FakeThunder(existing=True, writable_default="amp-resource-server",
-                             users=[("mark", "engineer"), ("alice", "openchoreo-user")],
+                             users=[("mark", "engineer"), ("alice", "openriti-user")],
                              runtime_apps=["amp-publisher-ou", "Console"])
         output = io.StringIO()
         with redirect_stdout(output):
@@ -361,7 +361,7 @@ class IdentityTests(unittest.TestCase):
                          {(d["resource_type"], d["id"]) for d in self.docs})
 
     def test_remove_with_nothing_left_changes_nothing(self):
-        client = FakeThunder(existing=False, writable_origins=("https://openchoreo.company.test",))
+        client = FakeThunder(existing=False, writable_origins=("https://openriti.company.test",))
         output = io.StringIO()
         with redirect_stdout(output):
             provision.remove_identities(client, self.cfg, self.docs, apply=True)

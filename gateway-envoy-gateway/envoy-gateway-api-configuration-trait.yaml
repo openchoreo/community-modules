@@ -1,4 +1,4 @@
-# Envoy Gateway API Configuration Trait for OpenChoreo
+# Envoy Gateway API Configuration Trait for OpenRiti
 #
 # This trait enables Envoy Gateway API management features on HTTPRoutes:
 #   - JWT Authentication: JWT validation via SecurityPolicy + Backend
@@ -32,7 +32,7 @@
 #   5. Optionally override rate limits per environment via ReleaseBinding traitOverrides
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: envoy-gateway-api-configuration

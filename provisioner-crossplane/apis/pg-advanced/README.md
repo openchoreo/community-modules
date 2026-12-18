@@ -150,7 +150,7 @@ Only `connections.maxConnections` restarts the server.
 A Resource, from [`samples/resource.yaml`](samples/resource.yaml):
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Resource
 metadata:
   name: orders-db
@@ -170,7 +170,7 @@ Its `production` binding, scaled to `medium` with more storage, from
 [`samples/resource-release-binding.yaml`](samples/resource-release-binding.yaml):
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ResourceReleaseBinding
 metadata:
   name: orders-db-production

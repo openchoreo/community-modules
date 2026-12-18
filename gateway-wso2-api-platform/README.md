@@ -1,6 +1,6 @@
-# Choreo API Platform Gateway Module for OpenChoreo Data Plane
+# Choreo API Platform Gateway Module for OpenRiti Data Plane
 
-This document provides comprehensive documentation for integrating Choreo API Platform for Kubernetes as the API management layer in the OpenChoreo data plane, running alongside the default kgateway (Envoy-based) implementation.
+This document provides comprehensive documentation for integrating Choreo API Platform for Kubernetes as the API management layer in the OpenRiti data plane, running alongside the default kgateway (Envoy-based) implementation.
 
 ## Table of Contents
 
@@ -18,11 +18,11 @@ This document provides comprehensive documentation for integrating Choreo API Pl
 
 ## Overview
 
-OpenChoreo uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. The [Choreo API Platform](https://github.com/wso2/api-platform) provides enterprise API management capabilities, including rate limiting, authentication, and API lifecycle management.
+OpenRiti uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. The [Choreo API Platform](https://github.com/wso2/api-platform) provides enterprise API management capabilities, including rate limiting, authentication, and API lifecycle management.
 
 The Choreo API Platform gateway can run in **two modes**:
 
-- **Behind kgateway (default):** kgateway stays the Kubernetes Gateway API controller at the edge, and Choreo API Platform sits behind it to provide API management capabilities like rate limiting, authentication, and API lifecycle management to applications running as OpenChoreo components. Traffic to web application components is routed directly to the applications; components that opt into the `api-management` trait are routed through the Choreo API Platform Gateway for policy enforcement. This is the recommended setup and the one documented throughout most of this guide.
+- **Behind kgateway (default):** kgateway stays the Kubernetes Gateway API controller at the edge, and Choreo API Platform sits behind it to provide API management capabilities like rate limiting, authentication, and API lifecycle management to applications running as OpenRiti components. Traffic to web application components is routed directly to the applications; components that opt into the `api-management` trait are routed through the Choreo API Platform Gateway for policy enforcement. This is the recommended setup and the one documented throughout most of this guide.
 
 - **At the edge:** Choreo API Platform Gateway runs as the Kubernetes Gateway API controller itself. The default kgateway is removed from the data plane and the Choreo API Platform gateway terminates client traffic directly. Some endpoint types (such as gRPC and WebSocket) and certain TLS capabilities are not yet supported in this mode, due to the current state of Choreo API Platform Kubernetes Gateway API implementation. See `Running at the Edge` section.
 
@@ -32,7 +32,7 @@ The Choreo API Platform gateway can run in **two modes**:
 - **Traffic routing via kgateway Backend**: The trait creates a kgateway `Backend` (static type) pointing to the Choreo API Platform router, and patches the HTTPRoute's `backendRef` to route through the Choreo API Platform router instead of directly to the component's Service.
 - **Choreo RestApi CRD for API management**: The trait creates a `RestApi` resource that defines the API's context path, version, upstream, operations, and policies. Choreo's operator reconciles this into its internal gateway configuration.
 - **No control plane changes required**: The rendering pipeline, endpoint resolution, and release controllers work unchanged. Only a ClusterTrait is added to inject the Choreo resources.
-- **Separate Helm installation**: The Choreo API Platform operator and gateway are installed via their own Helm charts, independent of the OpenChoreo data plane chart.
+- **Separate Helm installation**: The Choreo API Platform operator and gateway are installed via their own Helm charts, independent of the OpenRiti data plane chart.
 
 ---
 
@@ -40,7 +40,7 @@ The Choreo API Platform gateway can run in **two modes**:
 
 ![Choreo API Platform Gateway Module — Architecture](wso2-api-platform-api-management.svg)
 
-### Gateway Integration in OpenChoreo
+### Gateway Integration in OpenRiti
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -130,7 +130,7 @@ The Choreo API Platform gateway can run in **two modes**:
 | **Choreo API Platform Operator** | Watches `RestApi` and `APIGateway` (Choreo) CRDs, reconciles API configurations into the Choreo API Platform router                              |
 | **Choreo API Platform Router**   | Processes API traffic, enforces policies (rate limiting, auth), and routes to upstream backend services                         |
 | **Gateway CR**                 | Kubernetes Gateway API resource that defines listeners (ports, protocols, TLS). Managed by kgateway as usual                    |
-| **HTTPRoute**                  | Gateway API route resource. Created by OpenChoreo release pipeline per component. Patched by the trait to route via Choreo API Platform router |
+| **HTTPRoute**                  | Gateway API route resource. Created by OpenRiti release pipeline per component. Patched by the trait to route via Choreo API Platform router |
 | **Backend (kgateway)**         | kgateway-specific CRD pointing to the Choreo API Platform router as a static upstream. Created by the trait                       |
 | **RestApi (Choreo)**             | Choreo API Platform CRD defining API context, version, upstream service, operations, and policies. Created by the trait           |
 
@@ -180,7 +180,7 @@ Pod (application container)
 
 ### Prerequisites
 
-- An existing OpenChoreo deployment with kgateway installed (default)
+- An existing OpenRiti deployment with kgateway installed (default)
 - Helm 3.x
 - kubectl configured with cluster access
 
@@ -192,7 +192,7 @@ Install the Choreo API Platform gateway operator using its Helm chart. The opera
 helm install api-platform-operator \
     oci://ghcr.io/wso2/api-platform/helm-charts/gateway-operator \
     --version 0.8.0 \
-    --namespace openchoreo-data-plane \
+    --namespace openriti-data-plane \
     --set gatewayApi.installStandardCRDs=false
 ```
 
@@ -201,7 +201,7 @@ Wait for the operator pod to be ready:
 ```bash
 kubectl wait --for=condition=ready pod \
   -l app.kubernetes.io/name=gateway-operator \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -216,7 +216,7 @@ kubectl apply -f gateway-configuration.yaml
 Then, create an `APIGateway` CR (Choreo's CRD — `apigateways.gateway.api-platform.wso2.com`, not the Kubernetes Gateway API `Gateway`) to instruct the operator to deploy the gateway components (router, policy engine). The CR references the ConfigMap created above via `configRef`:
 
 ```bash
-kubectl apply -n openchoreo-data-plane -f - <<EOF
+kubectl apply -n openriti-data-plane -f - <<EOF
 apiVersion: gateway.api-platform.wso2.com/v1alpha1
 kind: APIGateway
 metadata:
@@ -259,7 +259,7 @@ Wait for the gateway pods to be ready:
 ```bash
 kubectl wait --for=condition=ready pod \
   -l app.kubernetes.io/instance=api-platform-default-gateway \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -268,7 +268,7 @@ kubectl wait --for=condition=ready pod \
 Confirm all Choreo API Platform components are operational:
 
 ```bash
-kubectl get pods -n openchoreo-data-plane \
+kubectl get pods -n openriti-data-plane \
   --selector="app.kubernetes.io/instance=api-platform-default-gateway"
 ```
 
@@ -308,7 +308,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane
 EOF
 ```
 
@@ -382,13 +382,13 @@ kubectl get backend.gateway.kgateway.dev -A
 **Invoke the greeting service through the Choreo API Platform:**
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/greeting-service-http/greet?name=OpenChoreo -v
+curl http://development-default.openritiapis.localhost:19080/greeting-service-http/greet?name=OpenRiti -v
 ```
 
 Expected response:
 
 ```
-Hello, OpenChoreo!
+Hello, OpenRiti!
 ```
 
 **Cleanup:**
@@ -428,9 +428,9 @@ Optional policies that can be enabled via trait parameters (all disabled by defa
 
 #### How It Works
 
-The trait uses OpenChoreo's template rendering pipeline to:
+The trait uses OpenRiti's template rendering pipeline to:
 
-1. **Create a kgateway Backend** — A `Backend` resource of type `Static` pointing to the Choreo API Platform router (`api-platform-default-gateway-gateway-runtime.openchoreo-data-plane:8080`). This allows the HTTPRoute to reference the Choreo API Platform router as a backend.
+1. **Create a kgateway Backend** — A `Backend` resource of type `Static` pointing to the Choreo API Platform router (`api-platform-default-gateway-gateway-runtime.openriti-data-plane:8080`). This allows the HTTPRoute to reference the Choreo API Platform router as a backend.
 
 2. **Create a Choreo RestApi** — A `RestApi` resource with automatically derived displayName, context, version, upstream URL, and operations. Policies include a default CORS policy plus any enabled optional policies (JWT auth, rate limiting, custom headers). Choreo's operator reconciles this into the router's configuration.
 
@@ -455,7 +455,7 @@ The `api-management` trait can share a component with the `keda-scaling` trait (
 #### Example Usage
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-service
@@ -486,7 +486,7 @@ spec:
               value: wso2-api-platform
           responseHeaders:
             - name: X-Powered-By
-              value: OpenChoreo
+              value: OpenRiti
 ```
 
 ---
@@ -500,7 +500,7 @@ With the release of Choreo API Platform 1.1.0, **Kubernetes Gateway API** is sup
 What changes in this mode:
 
 - Choreo API Platform operator reconciles a standard `Gateway` (through a Choreo `GatewayClass`) and the `HTTPRoute`s attached to it. There is **no kgateway, no kgateway `Backend`, and no `RestApi`**.
-- The **standard OpenChoreo ComponentTypes work unchanged** — the `HTTPRoute` they render (with the component `Service` as its `backendRef`) is consumed directly by Choreo API Platform Gateway. **The `api-management` trait is not used.**
+- The **standard OpenRiti ComponentTypes work unchanged** — the `HTTPRoute` they render (with the component `Service` as its `backendRef`) is consumed directly by Choreo API Platform Gateway. **The `api-management` trait is not used.**
 - The edge gateway is swapped in through the data plane Helm chart. The same way you would switch to Kong, Traefik, or Envoy Gateway.
 
 > Use this mode when you want Choreo API Platform Gateway to be the only data plane gateway. If you need the `RestApi`/trait-driven API management features, keep the default kgateway-fronted setup described above.
@@ -532,13 +532,13 @@ kubectl get gatewayclass wso2-api-platform   # ACCEPTED should be True
 Delete the existing data plane `Gateway` CR so it can be recreated with the Choreo class:
 
 ```bash
-kubectl delete gateway gateway-default -n openchoreo-data-plane
+kubectl delete gateway gateway-default -n openriti-data-plane
 ```
 
 If you previously created the Choreo `APIGateway` CR for the kgateway-fronted mode, delete it as well — edge mode uses a `Gateway` instead, and a leftover `APIGateway` would run a second, unused gateway runtime:
 
 ```bash
-kubectl delete apigateway api-platform-default -n openchoreo-data-plane
+kubectl delete apigateway api-platform-default -n openriti-data-plane
 ```
 
 > **Single cluster mode:** Do not remove the kgateway controller or its GatewayClass — the control and observability planes still depend on it. Only the **data plane** `gateway-default` is being swapped.
@@ -559,7 +559,7 @@ gateway:
   # spec.infrastructure is propagated to the Choreo API Platform gateway-runtime Service.
   infrastructure:
     labels:
-      openchoreo.dev/system-component: gateway
+      openriti.dev/system-component: gateway
     annotations:
       # Expose the runtime as a LoadBalancer so it owns the edge port.
       gateway.api-platform.wso2.com/service-type: LoadBalancer
@@ -568,10 +568,10 @@ gateway:
 Apply it with a Helm upgrade of the data plane chart (use the same chart version as your existing install):
 
 ```bash
-helm upgrade openchoreo-data-plane \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/openchoreo-data-plane \
+helm upgrade openriti-data-plane \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-data-plane \
   --version 0.0.0-latest-dev \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --reuse-values \
   -f wso2-edge-values.yaml
 ```
@@ -583,7 +583,7 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: gateway-default
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
   annotations:
     gateway.api-platform.wso2.com/helm-values-configmap: api-platform-operator-gateway-values
 spec:
@@ -611,8 +611,8 @@ The operator reconciles it and installs a per Gateway runtime Helm release (`gat
 
 ```bash
 kubectl get gatewayclass wso2-api-platform
-kubectl get gateway gateway-default -n openchoreo-data-plane   # ACCEPTED + PROGRAMMED = True
-kubectl get pods,svc -n openchoreo-data-plane \
+kubectl get gateway gateway-default -n openriti-data-plane   # ACCEPTED + PROGRAMMED = True
+kubectl get pods,svc -n openriti-data-plane \
   -l app.kubernetes.io/instance=gateway-default-gateway
 ```
 
@@ -629,7 +629,7 @@ Expected:
 Because Choreo consumes the standard HTTPRoute directly, **do not attach the `api-management` trait**. Deploy any component that uses a default ComponentType and exposes an external HTTP endpoint, for example:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: greeter-service
@@ -642,7 +642,7 @@ spec:
     kind: ClusterComponentType
     name: deployment/service
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: greeter-service-workload
@@ -657,11 +657,11 @@ spec:
       port: 9090
       visibility: [external]
   container:
-    image: cr.openchoreo.dev/openchoreo/samples/greeter-service:latest
+    image: cr.openriti.dev/openriti-platform/samples/greeter-service:latest
     args: ["--port", "9090"]
 ```
 
-The OpenChoreo pipeline renders an `HTTPRoute` whose `backendRef` is the component `Service`. Confirm Choreo API Platform accepted it:
+The OpenRiti pipeline renders an `HTTPRoute` whose `backendRef` is the component `Service`. Confirm Choreo API Platform accepted it:
 
 ```bash
 kubectl get httproute -A
@@ -674,7 +674,7 @@ kubectl get httproute <name> -n <dp-namespace> \
 Invoke it through the Choreo edge gateway:
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/greeter-service-http/greeter/greet -v
+curl http://development-default.openritiapis.localhost:19080/greeter-service-http/greeter/greet -v
 ```
 
 A `server: Choreo API Platform` response header confirms traffic is being served by Choreo at the edge.
@@ -704,8 +704,8 @@ This section assumes you already have a running Choreo API Manager 4.7.x (or lat
 
 ### Prerequisites
 
-- A running Choreo API Manager instance, reachable from the `openchoreo-data-plane` namespace.
-  - **In-cluster:** any namespace, exposed as a `Service` (e.g. `wso2am-acp-service.openchoreo-control-plane:9443`).
+- A running Choreo API Manager instance, reachable from the `openriti-data-plane` namespace.
+  - **In-cluster:** any namespace, exposed as a `Service` (e.g. `wso2am-acp-service.openriti-control-plane:9443`).
   - **External:** a publicly resolvable hostname / IP with port `9443` (or whichever Management port APIM exposes).
 - APIM admin credentials and access to the Admin Portal (`https://<apim-host>:9443/admin`).
 - The Choreo API Platform operator and gateway already installed (see [Installation](#installation)).
@@ -739,7 +739,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: api-platform-operator-gateway-values
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
 data:
   values.yaml: |
     gateway:
@@ -766,7 +766,7 @@ data:
         controlPlane:
           # APIM Management host:port reachable from this cluster.
           # In-cluster example:
-          host: wso2am-acp-service.openchoreo-control-plane:9443
+          host: wso2am-acp-service.openriti-control-plane:9443
           # External example:
           # host: apim.example.com:9443
           port: 9443
@@ -803,10 +803,10 @@ data:
 kubectl apply -f gateway-configuration.yaml
 
 # Trigger the operator to reconcile and roll the controller deployment
-kubectl annotate apigateway -n openchoreo-data-plane api-platform-default \
+kubectl annotate apigateway -n openriti-data-plane api-platform-default \
   reconcile-trigger="$(date +%s)" --overwrite
 
-kubectl rollout status deployment -n openchoreo-data-plane \
+kubectl rollout status deployment -n openriti-data-plane \
   api-platform-default-gateway-controller --timeout=120s
 ```
 
@@ -817,7 +817,7 @@ The operator picks up the new ConfigMap values, regenerates the deployment, and 
 Tail the gateway controller logs and look for a successful handshake:
 
 ```bash
-kubectl logs -n openchoreo-data-plane \
+kubectl logs -n openriti-data-plane \
   -l app.kubernetes.io/component=controller,app.kubernetes.io/instance=api-platform-default-gateway \
   --tail=50 -f
 ```
@@ -851,7 +851,7 @@ The gateway's WebSocket client can't validate APIM's TLS certificate. For non-pr
 **Controller pod can't resolve `host`**
 
 - For in-cluster APIM: confirm the Service exists (`kubectl get svc -n <apim-namespace>`) and that `host` includes the namespace (`<svc>.<ns>:9443`).
-- For external APIM: confirm DNS resolution from inside a pod in `openchoreo-data-plane` (e.g. `kubectl run -i --rm --restart=Never --image=busybox -- nslookup <apim-host>`) and check egress NetworkPolicies if any are in place.
+- For external APIM: confirm DNS resolution from inside a pod in `openriti-data-plane` (e.g. `kubectl run -i --rm --restart=Never --image=busybox -- nslookup <apim-host>`) and check egress NetworkPolicies if any are in place.
 
 **APIs created locally don't appear in APIM**
 
@@ -885,8 +885,8 @@ The standard gateway values continue to apply to kgateway:
 | `gateway.gatewayClassName`    | string | `"kgateway"`                   | GatewayClass name (keep as `kgateway`)   |
 | `gateway.httpPort`            | int    | `9080`                         | HTTP listener port                       |
 | `gateway.httpsPort`           | int    | `9443`                         | HTTPS listener port                      |
-| `gateway.tls.hostname`        | string | `"*.openchoreoapis.localhost"` | Wildcard hostname for TLS certificate    |
-| `gateway.tls.certificateRefs` | string | `"openchoreo-gateway-tls"`     | Secret name for the TLS certificate      |
+| `gateway.tls.hostname`        | string | `"*.openritiapis.localhost"` | Wildcard hostname for TLS certificate    |
+| `gateway.tls.certificateRefs` | string | `"openriti-gateway-tls"`     | Secret name for the TLS certificate      |
 | `gateway.infrastructure`      | object | `{}`                           | Cloud provider load balancer annotations |
 
 ### Choreo API Platform Router Configuration
@@ -894,7 +894,7 @@ The standard gateway values continue to apply to kgateway:
 The Choreo API Platform router listens on port 8080 by default within the cluster. The kgateway `Backend` resource created by the trait points to:
 
 ```
-api-platform-default-gateway-gateway-runtime.openchoreo-data-plane:8080
+api-platform-default-gateway-gateway-runtime.openriti-data-plane:8080
 ```
 
 This is an internal cluster address. External traffic reaches the Choreo API Platform router via kgateway, which handles TLS termination and hostname-based routing.
@@ -929,7 +929,7 @@ policies:
           value: wso2-api-platform
       responseHeaders:
         - name: X-Powered-By
-          value: OpenChoreo
+          value: OpenRiti
 ```
 
 > **Note:** JWT auth key manager configuration (issuer, JWKS URI, allowed algorithms, etc.) is set in the `gateway-configuration.yaml` ConfigMap under `policy_configurations.jwtauth_v0`, not in the trait parameters.
@@ -944,18 +944,18 @@ Refer to the [Choreo API Platform policy definitions](https://github.com/wso2/ga
 
 ```bash
 # Check Choreo API Platform pod status
-kubectl get pods -n openchoreo-data-plane \
+kubectl get pods -n openriti-data-plane \
   --selector="app.kubernetes.io/instance=api-platform-default-gateway"
 
 # Check RestApi resources
 kubectl get restapi -A
 
 # View Choreo API Platform operator logs
-kubectl logs -n openchoreo-data-plane \
+kubectl logs -n openriti-data-plane \
   -l app.kubernetes.io/component=operator,app.kubernetes.io/instance=api-platform-default-gateway -f
 
 # View Choreo API Platform router logs
-kubectl logs -n openchoreo-data-plane \
+kubectl logs -n openriti-data-plane \
   -l app.kubernetes.io/component=router,app.kubernetes.io/instance=api-platform-default-gateway -f
 
 # Check kgateway Backend resources
@@ -968,13 +968,13 @@ Since kgateway remains the Gateway API controller, monitor it as usual:
 
 ```bash
 # Check Gateway CR programmed status
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 
 # Check HTTPRoute status
 kubectl get httproute -A
 
 # Check Gateway listeners
-kubectl describe gateway gateway-default -n openchoreo-data-plane
+kubectl describe gateway gateway-default -n openriti-data-plane
 ```
 
 ### Upgrading Choreo API Platform
@@ -985,7 +985,7 @@ Upgrade the operator chart. To also upgrade the gateway, update the `gateway.hel
 helm upgrade api-platform-operator \
   oci://ghcr.io/wso2/api-platform/helm-charts/gateway-operator \
   --version <new-operator-version> \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --reuse-values \
   --set gateway.helm.chartVersion=<new-gateway-version>
 ```
@@ -996,10 +996,10 @@ TLS is handled by kgateway and cert-manager. The Choreo API Platform router rece
 
 ```bash
 # Check certificate status
-kubectl get certificate -n openchoreo-data-plane
+kubectl get certificate -n openriti-data-plane
 
 # Check secret expiry
-kubectl get secret openchoreo-gateway-tls -n openchoreo-data-plane \
+kubectl get secret openriti-gateway-tls -n openriti-data-plane \
   -o jsonpath='{.metadata.annotations}'
 ```
 
@@ -1008,13 +1008,13 @@ kubectl get secret openchoreo-gateway-tls -n openchoreo-data-plane \
 **Choreo API Platform pods not running**
 
 ```bash
-kubectl describe pods -n openchoreo-data-plane \
+kubectl describe pods -n openriti-data-plane \
   --selector="app.kubernetes.io/instance=api-platform-default-gateway"
 ```
 
 Common causes:
 
-- Operator or gateway Helm chart not installed. Verify with `helm list -n openchoreo-data-plane`.
+- Operator or gateway Helm chart not installed. Verify with `helm list -n openriti-data-plane`.
 - CRDs not installed. Verify `kubectl get crd restapis.gateway.api-platform.wso2.com apigateways.gateway.api-platform.wso2.com`.
 - Image pull issues. Check pod events for image pull errors.
 
@@ -1068,7 +1068,7 @@ Ensure `publicGatewayName` and `publicGatewayNamespace` match the Gateway CR's n
 To remove the Choreo API Platform module, uninstall the operator Helm release (which also removes the gateway it deployed):
 
 ```bash
-helm uninstall api-platform-operator -n openchoreo-data-plane
+helm uninstall api-platform-operator -n openriti-data-plane
 ```
 
 > **Note:** Existing `RestApi` and `Backend` resources created by traits will remain. Components using the `api-management` trait should be updated to remove the trait before uninstalling the module. To clean up CRDs manually:
@@ -1127,7 +1127,7 @@ traits:
             value: wso2-api-platform
         responseHeaders:
           - name: X-Powered-By
-            value: OpenChoreo
+            value: OpenRiti
 ```
 
 ### Cloud Provider Load Balancer Configuration
@@ -1147,4 +1147,4 @@ gateway:
 
 ## Compatibility
 
-The `api-management` trait gives each release line its own API and Backend, which needs OpenChoreo v1.4.0 or later. For OpenChoreo v1.3.x and earlier, apply `wso2-api-platform-api-configuration-trait.yaml` from commit [`a87c195`](https://github.com/openchoreo/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-wso2-api-platform/wso2-api-platform-api-configuration-trait.yaml).
+The `api-management` trait gives each release line its own API and Backend, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `wso2-api-platform-api-configuration-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-wso2-api-platform/wso2-api-platform-api-configuration-trait.yaml).

@@ -1,13 +1,13 @@
 {{- if .Values.componentTypes.enabled }}
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterComponentType
 metadata:
   name: ai-agent-gemini
   annotations:
-    openchoreo.dev/display-name: "AI Agent — Gemini CLI"
-    openchoreo.dev/description: "Gemini CLI running in a kernel-isolated sandbox."
+    openriti.dev/display-name: "AI Agent — Gemini CLI"
+    openriti.dev/description: "Gemini CLI running in a kernel-isolated sandbox."
     # Portal fetches this custom scaffolder template instead of auto-generating Build & Deploy steps.
-    scaffolder.openchoreo.dev/backstage-template-url: "https://raw.githubusercontent.com/openchoreo/community-modules/main/agent-sandbox/templates/create-ai-agent-gemini.yaml"
+    scaffolder.openriti.dev/backstage-template-url: "https://raw.githubusercontent.com/openriti-platform/community-modules/main/agent-sandbox/templates/create-ai-agent-gemini.yaml"
 spec:
   # Fixed image, kata isolation, terminal-only — no user-tunable parameters.
   workloadType: proxy
@@ -61,7 +61,7 @@ spec:
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
           annotations:
-            openchoreo.dev/sandbox-policy: development
+            openriti.dev/sandbox-policy: development
         spec:
           podTemplate:
             metadata:
@@ -104,7 +104,7 @@ spec:
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
           annotations:
-            openchoreo.dev/sandbox-policy: development
+            openriti.dev/sandbox-policy: development
         spec:
           sandboxTemplateRef:
             name: ${metadata.name}

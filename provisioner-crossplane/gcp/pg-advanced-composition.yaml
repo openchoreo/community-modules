@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds an AdvancedPostgresInstance as a Cloud SQL for PostgreSQL instance
@@ -31,10 +31,10 @@ metadata:
   name: pg-advanced-gcp
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   compositeTypeRef:
-    apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+    apiVersion: crossplane.community.openriti.dev/v1alpha1
     kind: AdvancedPostgresInstance
   mode: Pipeline
   pipeline:
@@ -307,7 +307,7 @@ spec:
             {{- /* No resource-name annotation: this updates the
                    AdvancedPostgresInstance's own status instead of
                    composing one. */}}
-            apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+            apiVersion: crossplane.community.openriti.dev/v1alpha1
             kind: AdvancedPostgresInstance
             status:
               port: 5432

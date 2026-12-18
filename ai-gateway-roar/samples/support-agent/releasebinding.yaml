@@ -9,7 +9,7 @@
 # =============================================================================
 
 # --- Development Environment ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: support-agent-development
@@ -23,7 +23,7 @@ spec:
 ---
 
 # --- Production Environment ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: support-agent-production

@@ -1,6 +1,6 @@
-# Traefik Gateway Module for OpenChoreo Data Plane
+# Traefik Gateway Module for OpenRiti Data Plane
 
-This document provides comprehensive documentation for integrating Traefik as the API gateway in the OpenChoreo data plane, replacing the default kgateway (Envoy-based) implementation.
+This document provides comprehensive documentation for integrating Traefik as the API gateway in the OpenRiti data plane, replacing the default kgateway (Envoy-based) implementation.
 
 ## Table of Contents
 
@@ -16,13 +16,13 @@ This document provides comprehensive documentation for integrating Traefik as th
 
 ## Overview
 
-OpenChoreo uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenChoreo ComponentTypes.
+OpenRiti uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenRiti ComponentTypes.
 
 The Traefik Gateway module replaces the default kgateway (Envoy) with [Traefik Proxy v3](https://doc.traefik.io/traefik/), a cloud-native reverse proxy and load balancer with native Kubernetes Gateway API support. Traefik provides API management capabilities such as rate limiting, authentication, request/response header manipulation, and circuit breaking — all through Kubernetes-native `Middleware` CRDs.
 
 ### Key Design Decisions
 
-- **Standard Gateway API as the contract**: OpenChoreo components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
+- **Standard Gateway API as the contract**: OpenRiti components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
 - **Helm-driven configuration**: The `gatewayClassName` in the data plane Helm chart determines which gateway controller processes the `Gateway` CR and its routes.
 - **No control plane changes required**: Switching gateways only requires data plane reconfiguration. The rendering pipeline, endpoint resolution, and release controllers work unchanged.
 - **Middleware via ExtensionRef**: Traefik attaches Middlewares to HTTPRoutes via Gateway API `ExtensionRef` filters in the HTTPRoute spec. The `traefik.io/router.middlewares` annotation is **not** read by the `kubernetesgateway` provider and is not used by this module (see [Key Differences](#key-differences-from-other-gateway-modules)).
@@ -31,22 +31,22 @@ The Traefik Gateway module replaces the default kgateway (Envoy) with [Traefik P
 
 ## Compatibility
 
-Traefik is a pluggable replacement for the default kgateway in the OpenChoreo data plane. This module installs Traefik independently via the `traefik/traefik` Helm chart. Traefik's Kubernetes Gateway API provider targets a **specific** Gateway API version per release, so the Traefik version must match the Gateway API version your OpenChoreo release ships with its data plane:
+Traefik is a pluggable replacement for the default kgateway in the OpenRiti data plane. This module installs Traefik independently via the `traefik/traefik` Helm chart. Traefik's Kubernetes Gateway API provider targets a **specific** Gateway API version per release, so the Traefik version must match the Gateway API version your OpenRiti release ships with its data plane:
 
-| OpenChoreo version | Kubernetes Gateway API | Traefik | Helm chart |
+| OpenRiti version | Kubernetes Gateway API | Traefik | Helm chart |
 | ------------------ | ---------------------- | ------- | ------------------- |
 | v0.x.x             | v1.4.1                 | v3.6.x  | 39.0.x              |
 | v1.0.x             | v1.4.1                 | v3.6.x  | 39.0.x              |
 | v1.1.x             | v1.4.1                 | v3.6.x  | 39.0.x              |
 | v1.2.x             | v1.5.1                 | v3.7.x  | 41.0.0 (app v3.7.5) |
 
-> **Note:** Traefik's Gateway API provider pins one Gateway API version per release — **v3.6.x targets Gateway API v1.4.0** and **v3.7.0+ targets v1.5.1** ([Traefik v3 migration notes](https://doc.traefik.io/traefik/migrate/v3/)). Installing a Traefik version whose target Gateway API differs from the CRDs OpenChoreo installs can cause the Gateway provider to reject or ignore HTTPRoutes. This module was verified end-to-end on **OpenChoreo v1.2.x (Gateway API v1.5.1) with Traefik v3.7.5** (chart 41.0.0). The trait uses the stable `traefik.io/v1alpha1` Middleware API, which is unaffected by Gateway API version differences.
+> **Note:** Traefik's Gateway API provider pins one Gateway API version per release — **v3.6.x targets Gateway API v1.4.0** and **v3.7.0+ targets v1.5.1** ([Traefik v3 migration notes](https://doc.traefik.io/traefik/migrate/v3/)). Installing a Traefik version whose target Gateway API differs from the CRDs OpenRiti installs can cause the Gateway provider to reject or ignore HTTPRoutes. This module was verified end-to-end on **OpenRiti v1.2.x (Gateway API v1.5.1) with Traefik v3.7.5** (chart 41.0.0). The trait uses the stable `traefik.io/v1alpha1` Middleware API, which is unaffected by Gateway API version differences.
 
 ---
 
 ## High-Level Architecture
 
-### Gateway Integration in OpenChoreo
+### Gateway Integration in OpenRiti
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -124,7 +124,7 @@ Traefik is a pluggable replacement for the default kgateway in the OpenChoreo da
 | **Traefik Proxy**      | Processes ingress traffic, terminates TLS, applies middleware chains (rate limiting, auth, headers), and routes to backend services |
 | **Gateway CR**         | Kubernetes Gateway API resource that defines listeners (ports, protocols, TLS). Created by Helm during data plane installation      |
 | **GatewayClass**       | Declares that `traefik.io/gateway-controller` handles Gateway CRs with class `traefik`                                              |
-| **HTTPRoute**          | Gateway API route resource. Created by OpenChoreo release pipeline per component. References the Gateway CR via `parentRefs`        |
+| **HTTPRoute**          | Gateway API route resource. Created by OpenRiti release pipeline per component. References the Gateway CR via `parentRefs`        |
 | **Middleware**         | Traefik-specific CRD for applying API management policies (rate limiting, ForwardAuth, headers) to routes via annotations           |
 
 ### How Endpoint URLs Are Resolved
@@ -168,7 +168,7 @@ Pod (application container)
 
 ### Prerequisites
 
-- An existing OpenChoreo deployment, with or without the default kgateway installed
+- An existing OpenRiti deployment, with or without the default kgateway installed
 - Helm 3.x
 - kubectl configured with cluster access
 - cert-manager installed (for TLS certificate management)
@@ -179,7 +179,7 @@ If the data plane was previously deployed with kgateway, remove the existing Gat
 
 ```bash
 # Delete the existing data plane Gateway CR
-kubectl delete gateway gateway-default -n openchoreo-data-plane
+kubectl delete gateway gateway-default -n openriti-data-plane
 ```
 
 > **Single cluster mode:** Do not remove the kgateway controller, GatewayClass, or its deployments. The control plane and observability plane gateways depend on kgateway. Only the data plane gateway is pluggable.
@@ -189,8 +189,8 @@ In multi-cluster deployments where the data plane runs on a separate cluster, kg
 ```bash
 # Multi-cluster only: remove kgateway entirely from the data plane cluster
 kubectl delete gatewayclass kgateway
-kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
-kubectl delete svc -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
+kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openriti-data-plane
+kubectl delete svc -l app.kubernetes.io/name=kgateway -n openriti-data-plane
 ```
 
 ### Step 2: Install Traefik
@@ -201,20 +201,20 @@ helm repo add traefik https://traefik.github.io/charts
 helm repo update
 
 # Install Traefik v3 with Gateway API support and custom ports.
-# --version pins the chart to one whose appVersion matches your OpenChoreo release's
+# --version pins the chart to one whose appVersion matches your OpenRiti release's
 #   Gateway API version (see Compatibility). 41.0.0 → Traefik v3.7.5 → Gateway API v1.5.1
-#   (OpenChoreo v1.2.x). For OpenChoreo v0.x–v1.1.x (Gateway API v1.4.1), use a 39.0.x chart
+#   (OpenRiti v1.2.x). For OpenRiti v0.x–v1.1.x (Gateway API v1.4.1), use a 39.0.x chart
 #   (Traefik v3.6.x).
 # --set-string deployment.podLabels... adds the gateway identity label REQUIRED by the
-#   OpenChoreo data plane NetworkPolicy. Without it, the policy blocks Traefik→workload
+#   OpenRiti data plane NetworkPolicy. Without it, the policy blocks Traefik→workload
 #   traffic and every request returns 502 Bad Gateway. The key contains a dot, so it is
 #   single-quoted and passed via --set-string (an unquoted --set splits on the dot).
 # --set gateway.enabled=false disables Traefik's own Gateway CR creation;
-#   OpenChoreo manages the Gateway CR via its data plane Helm chart instead.
+#   OpenRiti manages the Gateway CR via its data plane Helm chart instead.
 helm install traefik traefik/traefik \
     --version 41.0.0 \
-    --namespace openchoreo-data-plane \
-    --set-string 'deployment.podLabels.openchoreo\.dev/system-component=gateway' \
+    --namespace openriti-data-plane \
+    --set-string 'deployment.podLabels.openriti\.dev/system-component=gateway' \
     --set ports.web.port=19080 \
     --set ports.web.expose.default=true \
     --set ports.web.exposedPort=19080 \
@@ -228,7 +228,7 @@ helm install traefik traefik/traefik \
 # Wait for Traefik to be ready
 kubectl wait --for=condition=ready pod \
   -l app.kubernetes.io/name=traefik \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -254,11 +254,11 @@ kubectl get gatewayclass traefik
 
 ### Step 4: Deploy the Data Plane with Traefik
 
-Install or upgrade the OpenChoreo data plane Helm chart with the Traefik `gatewayClassName`:
+Install or upgrade the OpenRiti data plane Helm chart with the Traefik `gatewayClassName`:
 
 ```bash
-helm upgrade openchoreo-data-plane oci://cr.openchoreo.dev/openchoreo/helm-charts/openchoreo-data-plane \
-  --version 0.0.0-latest-dev --namespace openchoreo-data-plane \
+helm upgrade openriti-data-plane oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-data-plane \
+  --version 0.0.0-latest-dev --namespace openriti-data-plane \
   --set gateway.gatewayClassName=traefik \
   --set gateway.httpPort=19080 --reuse-values
 ```
@@ -269,13 +269,13 @@ This creates the `gateway-default` Gateway CR referencing the `traefik` GatewayC
 
 ```bash
 # Check Traefik pod status
-  kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/name=traefik
+  kubectl get pods -n openriti-data-plane -l app.kubernetes.io/name=traefik
 
 # Check the Gateway CR status (PROGRAMMED should be True)
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 
 # Check Gateway listeners
-kubectl describe gateway gateway-default -n openchoreo-data-plane
+kubectl describe gateway gateway-default -n openriti-data-plane
 ```
 
 Expected pods:
@@ -289,7 +289,7 @@ Expected pods:
 The data plane service account needs permissions to manage Traefik Middleware resources. Patch the ClusterRole:
 
 ```bash
-kubectl patch clusterrole cluster-agent-dataplane-openchoreo-data-plane --type=json \
+kubectl patch clusterrole cluster-agent-dataplane-openriti-data-plane --type=json \
   -p '[{"op":"add","path":"/rules/-","value":{
     "apiGroups":["traefik.io"],
     "resources":["middlewares","middlewaretcps","ingressroutes","ingressroutetcps","ingressrouteudps","tlsoptions","tlsstores","traefikservices","serverstransports"],
@@ -328,16 +328,16 @@ The trait's security feature renders a Traefik `BasicAuth` Middleware **into the
 
 ```bash
 # htpasswd comes from apache2-utils (Debian/Ubuntu) or httpd-tools (RHEL/CentOS).
-# No htpasswd? Use: users="api-user:$(openssl passwd -apr1 openchoreo-secret)"
+# No htpasswd? Use: users="api-user:$(openssl passwd -apr1 openriti-secret)"
 
 # Find the component's data plane namespace
-DP_NS=$(kubectl get httproute -A -l openchoreo.dev/component=greeter-service \
+DP_NS=$(kubectl get httproute -A -l openriti.dev/component=greeter-service \
   -o jsonpath='{.items[0].metadata.namespace}')
 echo "Data plane namespace: $DP_NS"
 
 # Create the htpasswd Secret in that namespace
 kubectl create secret generic greeter-api-basic-auth \
-  --from-literal=users="$(htpasswd -nbm api-user openchoreo-secret)" \
+  --from-literal=users="$(htpasswd -nbm api-user openriti-secret)" \
   -n "$DP_NS"
 ```
 
@@ -363,21 +363,21 @@ kubectl get middleware -A
 
 ```bash
 # Without auth (returns 401 if security.enabled=true)
-curl http://development-default.openchoreoapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenChoreo -v
+curl http://development-default.openritiapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenRiti -v
 
 # With BasicAuth credentials
-curl -u api-user:openchoreo-secret \
-  http://development-default.openchoreoapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenChoreo -v
+curl -u api-user:openriti-secret \
+  http://development-default.openritiapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenRiti -v
 
 # Or with an explicit Authorization header
-curl -H "Authorization: Basic $(echo -n 'api-user:openchoreo-secret' | base64)" \
-  http://development-default.openchoreoapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenChoreo -v
+curl -H "Authorization: Basic $(echo -n 'api-user:openriti-secret' | base64)" \
+  http://development-default.openritiapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenRiti -v
 ```
 
 Expected response:
 
 ```
-Hello, OpenChoreo!
+Hello, OpenRiti!
 ```
 
 The response headers will include Traefik proxy metadata (`server: traefik`) and any custom headers added by the `Headers` Middleware (e.g., `X-Gateway: Traefik`).
@@ -405,7 +405,7 @@ The `traefik-api-configuration` trait provides declarative API management for co
 | `security.secretName`   | string          | `""`    | Name of an existing Kubernetes Secret containing htpasswd-formatted credentials |
 | `addHeaders.enabled`          | boolean              | `false` | Enable header injection middleware                                              |
 | `addHeaders.requestHeaders`   | map\<string,string\> | `{}`    | Headers to add to upstream requests (e.g. `{"X-Gateway": "Traefik"}`)         |
-| `addHeaders.responseHeaders`  | map\<string,string\> | `{}`    | Headers to add to downstream responses (e.g. `{"X-Powered-By": "OpenChoreo"}`) |
+| `addHeaders.responseHeaders`  | map\<string,string\> | `{}`    | Headers to add to downstream responses (e.g. `{"X-Powered-By": "OpenRiti"}`) |
 
 **Environment Overrides (configurable per environment):**
 
@@ -415,7 +415,7 @@ The `traefik-api-configuration` trait provides declarative API management for co
 
 #### How It Works
 
-The trait uses OpenChoreo's template rendering pipeline to:
+The trait uses OpenRiti's template rendering pipeline to:
 
 1. **Create Traefik Middleware CRDs** — one for each enabled policy feature (rate-limiting, security). Each Middleware is conditionally created based on its `enabled` flag.
 
@@ -444,7 +444,7 @@ kubectl create secret generic my-api-basic-auth \
 ```
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-service
@@ -471,9 +471,9 @@ spec:
           enabled: true
           requestHeaders:
             - "X-Gateway:Traefik"
-            - "X-Managed-By:OpenChoreo"
+            - "X-Managed-By:OpenRiti"
           responseHeaders:
-            - "X-Powered-By:OpenChoreo"
+            - "X-Powered-By:OpenRiti"
 ```
 
 The rate limit can be overridden per environment via ReleaseBinding `traitEnvironmentConfigs`:
@@ -498,8 +498,8 @@ The following values control gateway behavior in the data plane Helm chart:
 | `gateway.gatewayClassName`    | string | `"kgateway"`                   | GatewayClass name referenced by the Gateway CR. Set to `"traefik"` for Traefik |
 | `gateway.httpPort`            | int    | `9080`                         | HTTP listener port                                                             |
 | `gateway.httpsPort`           | int    | `9443`                         | HTTPS listener port                                                            |
-| `gateway.tls.hostname`        | string | `"*.openchoreoapis.localhost"` | Wildcard hostname for TLS certificate                                          |
-| `gateway.tls.certificateRefs` | string | `"openchoreo-gateway-tls"`     | Secret name for the TLS certificate                                            |
+| `gateway.tls.hostname`        | string | `"*.openritiapis.localhost"` | Wildcard hostname for TLS certificate                                          |
+| `gateway.tls.certificateRefs` | string | `"openriti-gateway-tls"`     | Secret name for the TLS certificate                                            |
 | `gateway.infrastructure`      | object | `{}`                           | Cloud provider load balancer annotations                                       |
 
 ### ClusterDataPlane/DataPlane CR Gateway Configuration
@@ -515,9 +515,9 @@ kubectl patch clusterdataplane default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-default",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 19080
           }
@@ -536,7 +536,7 @@ kubectl patch clusterdataplane default --type merge -p '{
 | `http.listenerName`    | Named listener on the Gateway CR (e.g., `http`)                                                         |
 | `http.port`            | Port the gateway service listens on                                                                     |
 
-> **Note:** For internal (ClusterIP) gateways, set `http.host` to the in-cluster DNS name of the gateway service (e.g., `gateway-internal.openchoreo-data-plane`). For LoadBalancer gateways, use the external hostname or IP assigned by the cloud provider.
+> **Note:** For internal (ClusterIP) gateways, set `http.host` to the in-cluster DNS name of the gateway service (e.g., `gateway-internal.openriti-data-plane`). For LoadBalancer gateways, use the external hostname or IP assigned by the cloud provider.
 
 ### Environment-Level Overrides
 
@@ -549,10 +549,10 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: gateway-production
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
   labels:
     app.kubernetes.io/component: gateway
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   gatewayClassName: traefik
   listeners:
@@ -573,9 +573,9 @@ kubectl patch environment production -n default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-production",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 19081
           }
@@ -659,13 +659,13 @@ spec:
 
 ```bash
 # Check Traefik pod status
-kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/name=traefik
+kubectl get pods -n openriti-data-plane -l app.kubernetes.io/name=traefik
 
 # Check Gateway CR programmed status
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 
 # View Traefik logs
-kubectl logs -n openchoreo-data-plane -l app.kubernetes.io/name=traefik -f
+kubectl logs -n openriti-data-plane -l app.kubernetes.io/name=traefik -f
 
 # Check Middleware status
 kubectl get middleware -A
@@ -677,8 +677,8 @@ The Traefik dashboard provides runtime visibility into routers, services, and mi
 
 ```bash
 # Port-forward to the Traefik dashboard (port 9000 by default)
-kubectl port-forward -n openchoreo-data-plane \
-  $(kubectl get pod -n openchoreo-data-plane -l app.kubernetes.io/name=traefik \
+kubectl port-forward -n openriti-data-plane \
+  $(kubectl get pod -n openriti-data-plane -l app.kubernetes.io/name=traefik \
     -o jsonpath='{.items[0].metadata.name}') 9000:9000 &
 
 # Open dashboard in browser
@@ -711,11 +711,11 @@ helm repo update traefik
 
 # Upgrade Traefik release
 helm upgrade traefik traefik/traefik \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --reuse-values
 
 # Verify pod is restarted
-kubectl rollout status deployment/traefik -n openchoreo-data-plane
+kubectl rollout status deployment/traefik -n openriti-data-plane
 ```
 
 ### TLS Certificate Renewal
@@ -724,10 +724,10 @@ If using cert-manager, certificates are renewed automatically. To check certific
 
 ```bash
 # Check certificate status
-kubectl get certificate -n openchoreo-data-plane
+kubectl get certificate -n openriti-data-plane
 
 # Check secret expiry
-kubectl get secret openchoreo-gateway-tls -n openchoreo-data-plane \
+kubectl get secret openriti-gateway-tls -n openriti-data-plane \
   -o jsonpath='{.metadata.annotations}'
 ```
 
@@ -735,12 +735,12 @@ For manual certificate rotation:
 
 ```bash
 # Delete the secret to trigger re-issuance (cert-manager)
-kubectl delete secret openchoreo-gateway-tls -n openchoreo-data-plane
+kubectl delete secret openriti-gateway-tls -n openriti-data-plane
 
 # Or update the secret directly
-kubectl create secret tls openchoreo-gateway-tls \
+kubectl create secret tls openriti-gateway-tls \
   --cert=tls.crt --key=tls.key \
-  -n openchoreo-data-plane --dry-run=client -o yaml | kubectl apply -f -
+  -n openriti-data-plane --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 ### Enabling Debug Logs
@@ -749,7 +749,7 @@ To enable debug-level logging for Traefik, set the log level via the Helm values
 
 ```bash
 helm upgrade traefik traefik/traefik \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --set logs.general.level=DEBUG \
   --reuse-values
 ```
@@ -760,7 +760,7 @@ To enable access logging (logs every HTTP request):
 
 ```bash
 helm upgrade traefik traefik/traefik \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --set logs.access.enabled=true \
   --reuse-values
 ```
@@ -770,13 +770,13 @@ helm upgrade traefik traefik/traefik \
 **Gateway not PROGRAMMED**
 
 ```bash
-kubectl describe gateway gateway-default -n openchoreo-data-plane
+kubectl describe gateway gateway-default -n openriti-data-plane
 ```
 
 Common causes:
 
 - GatewayClass not found or not accepted. Verify `kubectl get gatewayclass traefik`.
-- Traefik not running. Check `kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/name=traefik`.
+- Traefik not running. Check `kubectl get pods -n openriti-data-plane -l app.kubernetes.io/name=traefik`.
 - Gateway API provider not enabled. Ensure `providers.kubernetesGateway.enabled=true` in the Traefik Helm values.
 
 **HTTPRoutes not taking effect**
@@ -854,7 +854,7 @@ To apply Traefik Middlewares to all instances of a ComponentType, add `Extension
     spec:
       parentRefs:
         - name: gateway-default
-          namespace: openchoreo-data-plane
+          namespace: openriti-data-plane
       hostnames:
         - ${environment.publicVirtualHost}
       rules:
@@ -879,7 +879,7 @@ To use non-default ports (e.g., standard 80/443):
 
 ```bash
 helm upgrade traefik traefik/traefik \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --set ports.web.port=80 \
   --set ports.web.exposedPort=80 \
   --set ports.websecure.port=443 \
@@ -903,9 +903,9 @@ kubectl patch clusterdataplane default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-default",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 80
           }
@@ -922,13 +922,13 @@ Use the `gateway.infrastructure` value to add cloud-specific annotations to the 
 
 ```bash
 helm upgrade traefik traefik/traefik \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --set service.annotations."service\.beta\.kubernetes\.io/aws-load-balancer-type"=external \
   --set service.annotations."service\.beta\.kubernetes\.io/aws-load-balancer-nlb-target-type"=ip \
   --reuse-values
 ```
 
-Alternatively, use the `gateway.infrastructure` Helm value in the OpenChoreo data plane chart:
+Alternatively, use the `gateway.infrastructure` Helm value in the OpenRiti data plane chart:
 
 ```yaml
 gateway:
@@ -943,7 +943,7 @@ gateway:
 
 ```bash
 # Scale the Traefik deployment
-kubectl scale deployment traefik -n openchoreo-data-plane --replicas=3
+kubectl scale deployment traefik -n openriti-data-plane --replicas=3
 ```
 
 For production Helm values:
@@ -965,7 +965,7 @@ Apply with:
 
 ```bash
 helm upgrade traefik traefik/traefik \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --values traefik-production-values.yaml \
   --reuse-values
 ```

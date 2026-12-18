@@ -1,19 +1,19 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 apiVersion: v2
 name: observability-events-otel-collector
-description: A custom OpenTelemetry Collector for OpenChoreo that watches Kubernetes events and enriches them with their involved object's labels, annotations, and owner reference.
+description: A custom OpenTelemetry Collector for OpenRiti that watches Kubernetes events and enriches them with their involved object's labels, annotations, and owner reference.
 type: application
 # Version strategy: latest-dev for development, replaced by CI for releases
 version: 0.0.0-latest-dev
 appVersion: "latest-dev"
 keywords:
-  - openchoreo
+  - openriti
   - observability
   - events
   - opentelemetry
   - kubernetes
 maintainers:
-  - name: OpenChoreo Team
-home: https://github.com/openchoreo/community-modules
+  - name: OpenRiti Team
+home: https://github.com/openriti-platform/ecosystem-modules

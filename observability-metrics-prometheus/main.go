@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"time"
 
-	app "github.com/openchoreo/community-modules/observability-metrics-prometheus/internal"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/k8s"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/observer"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	app "github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/k8s"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 func main() {

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 global:
@@ -23,7 +23,7 @@ collector:
   replicaCount: 1
 
   image:
-    repository: cr.openchoreo.dev/openchoreo/observability-events-otel-collector
+    repository: cr.openriti.dev/openriti-platform/observability-events-otel-collector
     tag: "" # defaults to .Chart.AppVersion
     pullPolicy: IfNotPresent
   imagePullSecrets: []
@@ -111,7 +111,7 @@ enrichment:
   # cache_sync_timeout: 2m
   labels:
     enabled: true
-    # include: ["openchoreo.dev/component", "openchoreo.dev/project"]
+    # include: ["openriti.dev/component", "openriti.dev/project"]
     # exclude: ["pod-template-hash", "controller-revision-hash"]
   annotations:
     # Disabled by default: annotations may be noisy (helm/kubectl/CNI dumps) and
@@ -133,8 +133,8 @@ extraProcessors: {}
 #   resource/cluster_identity:
 #     attributes:
 #       - { key: cloud.region, value: "${env:REGION}", action: upsert }
-#       - { key: openchoreo.plane_kind, value: "${env:PLANE_KIND}", action: upsert }
-#       - { key: openchoreo.plane_name, value: "${env:PLANE_NAME}", action: upsert }
+#       - { key: openriti.plane_kind, value: "${env:PLANE_KIND}", action: upsert }
+#       - { key: openriti.plane_name, value: "${env:PLANE_NAME}", action: upsert }
 #   filter/drop_kube_system:
 #     error_mode: ignore
 #     logs:

@@ -68,9 +68,9 @@ spec:
       transport:
         generate: false
         nodesDn:
-          - "CN=opensearch,OU=openchoreo"
+          - "CN=opensearch,OU=openriti"
         adminDn:
-          - "CN=admin,OU=openchoreo"
+          - "CN=admin,OU=openriti"
         secret:
           name: opensearch-transport
 {{- end }}

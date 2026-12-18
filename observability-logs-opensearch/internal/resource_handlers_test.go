@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/api/gen"
-	osearch "github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
+	osearch "github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 const (
@@ -101,13 +101,13 @@ func TestQueryResourceLogs_Success(t *testing.T) {
 			"pod_name":       "orders-db-0",
 			"container_name": "postgres",
 			"labels": map[string]interface{}{
-				"openchoreo_dev/resource":        "orders-db",
-				"openchoreo_dev/resource-uid":    testResourceUID,
-				"openchoreo_dev/project":         "orders",
-				"openchoreo_dev/project-uid":     testProjectUID,
-				"openchoreo_dev/environment":     "development",
-				"openchoreo_dev/environment-uid": testEnvironmentUID,
-				"openchoreo_dev/namespace":       "default",
+				"openriti_dev/resource":        "orders-db",
+				"openriti_dev/resource-uid":    testResourceUID,
+				"openriti_dev/project":         "orders",
+				"openriti_dev/project-uid":     testProjectUID,
+				"openriti_dev/environment":     "development",
+				"openriti_dev/environment-uid": testEnvironmentUID,
+				"openriti_dev/namespace":       "default",
 			},
 		},
 	}, &captured)
@@ -188,11 +188,11 @@ func TestQueryResourceEvents_Success(t *testing.T) {
 			"k8s.namespace.name": "dp-default-orders-development-1a2b3c4d",
 		},
 		"resource": map[string]interface{}{
-			"k8s.object.kind":                              "Pod",
-			"k8s.object.name":                              "orders-db-0",
-			"k8s.object.label.openchoreo.dev/resource":     "orders-db",
-			"k8s.object.label.openchoreo.dev/resource-uid": testResourceUID,
-			"k8s.object.label.openchoreo.dev/project-uid":  testProjectUID,
+			"k8s.object.kind":                            "Pod",
+			"k8s.object.name":                            "orders-db-0",
+			"k8s.object.label.openriti.dev/resource":     "orders-db",
+			"k8s.object.label.openriti.dev/resource-uid": testResourceUID,
+			"k8s.object.label.openriti.dev/project-uid":  testProjectUID,
 		},
 	}, &captured)
 	defer server.Close()

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opencost
@@ -21,14 +21,14 @@ func TestBuildFilter(t *testing.T) {
 			name:      "namespace and environment only",
 			namespace: "default",
 			envUID:    "3d9d7f27-f0ab-4310-ae0b-4980f4ccd302",
-			want:      `label[openchoreo_dev_namespace]:"default" + label[openchoreo_dev_environment_uid]:"3d9d7f27-f0ab-4310-ae0b-4980f4ccd302"`,
+			want:      `label[openriti_dev_namespace]:"default" + label[openriti_dev_environment_uid]:"3d9d7f27-f0ab-4310-ae0b-4980f4ccd302"`,
 		},
 		{
 			name:       "with project",
 			namespace:  "default",
 			envUID:     "3d9d7f27-f0ab-4310-ae0b-4980f4ccd302",
 			projectUID: "74bd2a7e-4277-4982-9d16-8a41b979a55c",
-			want:       `label[openchoreo_dev_namespace]:"default" + label[openchoreo_dev_environment_uid]:"3d9d7f27-f0ab-4310-ae0b-4980f4ccd302" + label[openchoreo_dev_project_uid]:"74bd2a7e-4277-4982-9d16-8a41b979a55c"`,
+			want:       `label[openriti_dev_namespace]:"default" + label[openriti_dev_environment_uid]:"3d9d7f27-f0ab-4310-ae0b-4980f4ccd302" + label[openriti_dev_project_uid]:"74bd2a7e-4277-4982-9d16-8a41b979a55c"`,
 		},
 		{
 			name:         "with project and component, which covers its main line",
@@ -36,7 +36,7 @@ func TestBuildFilter(t *testing.T) {
 			envUID:       "3d9d7f27-f0ab-4310-ae0b-4980f4ccd302",
 			projectUID:   "74bd2a7e-4277-4982-9d16-8a41b979a55c",
 			componentUID: "14e6fe2a-820a-481e-9a96-018e86a241fa",
-			want:         `label[openchoreo_dev_namespace]:"default" + label[openchoreo_dev_environment_uid]:"3d9d7f27-f0ab-4310-ae0b-4980f4ccd302" + label[openchoreo_dev_project_uid]:"74bd2a7e-4277-4982-9d16-8a41b979a55c" + label[openchoreo_dev_component_uid]:"14e6fe2a-820a-481e-9a96-018e86a241fa" + label[openchoreo_dev_release_line_uid]:""`,
+			want:         `label[openriti_dev_namespace]:"default" + label[openriti_dev_environment_uid]:"3d9d7f27-f0ab-4310-ae0b-4980f4ccd302" + label[openriti_dev_project_uid]:"74bd2a7e-4277-4982-9d16-8a41b979a55c" + label[openriti_dev_component_uid]:"14e6fe2a-820a-481e-9a96-018e86a241fa" + label[openriti_dev_release_line_uid]:""`,
 		},
 	}
 	for _, tt := range tests {

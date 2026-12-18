@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package prometheus
@@ -60,8 +60,8 @@ func TestBuildPrometheusRule_CPUUsage(t *testing.T) {
 	if alertRule.Annotations["rule_namespace"] != "test-ns" {
 		t.Errorf("expected rule_namespace annotation, got %q", alertRule.Annotations["rule_namespace"])
 	}
-	if alertRule.Labels["openchoreo_alert"] != "true" {
-		t.Errorf("expected openchoreo_alert label, got %q", alertRule.Labels["openchoreo_alert"])
+	if alertRule.Labels["openriti_alert"] != "true" {
+		t.Errorf("expected openriti_alert label, got %q", alertRule.Labels["openriti_alert"])
 	}
 	if alertRule.Labels[RuleNamespaceAlertLabel] != "test-ns" {
 		t.Errorf("expected %s label %q, got %q", RuleNamespaceAlertLabel, "test-ns", alertRule.Labels[RuleNamespaceAlertLabel])

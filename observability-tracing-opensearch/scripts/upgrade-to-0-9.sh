@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-NS=openchoreo-observability-plane
+NS=openriti-observability-plane
 OS_SECRET=opensearch-admin-credentials
 LOCAL_PORT=9200
 
@@ -54,13 +54,13 @@ resp=$(OS -XPUT "https://localhost:$LOCAL_PORT/otel-traces-*/_mapping?allow_no_i
   "properties": {
     "resource": {
       "properties": {
-        "openchoreo.dev/release-line": {
+        "openriti.dev/release-line": {
           "type": "keyword"
         },
-        "openchoreo.dev/release-line-uid": {
+        "openriti.dev/release-line-uid": {
           "type": "keyword"
         },
-        "openchoreo.dev/release-line-component-uid": {
+        "openriti.dev/release-line-component-uid": {
           "type": "keyword"
         }
       }

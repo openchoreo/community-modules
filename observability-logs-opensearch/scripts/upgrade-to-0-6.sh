@@ -3,7 +3,7 @@
 # Run AFTER `helm upgrade … observability-logs-opensearch --version 0.6.0`.
 #
 # 0.6.0 stores kubernetes.labels as a flat_object (every pod label is searchable, not a
-# fixed allowlist of 12) and maps openchoreo_cluster_instance. OpenSearch cannot change
+# fixed allowlist of 12) and maps openriti_cluster_instance. OpenSearch cannot change
 # an existing field from an object to flat_object, so each index is rebuilt under its
 # own name - the adapter addresses indices by date, so the name must not change:
 #
@@ -27,7 +27,7 @@
 
 set -euo pipefail
 
-NS="${NS:-openchoreo-observability-plane}"
+NS="${NS:-openriti-observability-plane}"
 OS_SECRET="${OS_SECRET:-opensearch-admin-credentials}"
 OS_SERVICE="${OS_SERVICE:-svc/opensearch}"
 LOCAL_PORT="${LOCAL_PORT:-9200}"

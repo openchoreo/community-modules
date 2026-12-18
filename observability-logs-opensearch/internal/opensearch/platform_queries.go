@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -13,7 +13,7 @@ import (
 // ClusterInstanceField is the record-level cluster identifier the logs collector stamps.
 // It is a flat key - no dots, no slashes - so it survives Fluent Bit's Replace_Dots and
 // each backend's own field-name normalisation unchanged.
-const ClusterInstanceField = "openchoreo_cluster_instance"
+const ClusterInstanceField = "openriti_cluster_instance"
 
 // PlatformLogsQueryParams holds parameters for a platform log query.
 // Every filter is optional except the time range. Multi-value fields OR within
@@ -88,8 +88,8 @@ func addTermsFilter(
 // addLabelFilters ANDs one term per label pair.
 //
 // Label keys are rewritten with ReplaceDots to match how Fluent Bit stores them: the
-// OpenSearch output runs with Replace_Dots On, so a pod labelled openchoreo.dev/plane is
-// indexed at kubernetes.labels.openchoreo_dev/plane. Callers pass the label key as
+// OpenSearch output runs with Replace_Dots On, so a pod labelled openriti.dev/plane is
+// indexed at kubernetes.labels.openriti_dev/plane. Callers pass the label key as
 // Kubernetes spells it and this is the only place that has to know.
 //
 // Keys are sorted so the query is deterministic, which keeps it comparable in tests and

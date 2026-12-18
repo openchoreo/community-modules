@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 const (
@@ -109,10 +109,10 @@ func TestResourceScopeMetrics_Success(t *testing.T) {
 	}
 	for _, q := range queries {
 		for _, matcher := range []string{
-			`label_openchoreo_dev_namespace="default"`,
-			`label_openchoreo_dev_project_uid="` + testProjectUID + `"`,
-			`label_openchoreo_dev_resource_uid="` + testResourceUID + `"`,
-			`label_openchoreo_dev_environment_uid="` + testEnvironmentUID + `"`,
+			`label_openriti_dev_namespace="default"`,
+			`label_openriti_dev_project_uid="` + testProjectUID + `"`,
+			`label_openriti_dev_resource_uid="` + testResourceUID + `"`,
+			`label_openriti_dev_environment_uid="` + testEnvironmentUID + `"`,
 		} {
 			if !strings.Contains(q, matcher) {
 				t.Errorf("query is missing %s:\n%s", matcher, q)

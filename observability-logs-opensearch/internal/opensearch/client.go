@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -18,7 +18,7 @@ import (
 	"github.com/opensearch-project/opensearch-go/v4/opensearchapi"
 )
 
-const alertsIndexName = "openchoreo-alerts"
+const alertsIndexName = "openriti-alerts"
 
 // Client wraps the OpenSearch client with logging.
 type Client struct {
@@ -378,7 +378,7 @@ func (c *Client) DeleteMonitor(ctx context.Context, monitorID string) error {
 	return nil
 }
 
-// WriteAlertEntry writes an alert entry to the openchoreo-alerts index.
+// WriteAlertEntry writes an alert entry to the openriti-alerts index.
 func (c *Client) WriteAlertEntry(ctx context.Context, entry map[string]interface{}) (string, error) {
 	body, err := json.Marshal(entry)
 	if err != nil {

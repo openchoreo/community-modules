@@ -1,21 +1,21 @@
 # Observability Tracing Module for OpenSearch
 
-[![Codecov](https://codecov.io/gh/openchoreo/community-modules/branch/main/graph/badge.svg?flag=observability-tracing-opensearch)](https://app.codecov.io/gh/openchoreo/community-modules?flags%5B0%5D=observability-tracing-opensearch)
+[![Codecov](https://codecov.io/gh/openriti-platform/ecosystem-modules/branch/main/graph/badge.svg?flag=observability-tracing-opensearch)](https://app.codecov.io/gh/openriti-platform/ecosystem-modules?flags%5B0%5D=observability-tracing-opensearch)
 
 This module collects traces using [OpenTelemetry collector](https://opentelemetry.io) and stores them in [OpenSearch](https://opensearch.org).
 
 ## Prerequisites
 
-- [OpenChoreo](https://openchoreo.dev) must be installed with the **observability plane** enabled for this module to work.
+- [OpenRiti](https://openriti.dev) must be installed with the **observability plane** enabled for this module to work.
 
 ## Installation
 
 ### Pre-requisites
 
-1. OpenSearch setup scripts in this helm chart need admin credentials to connect to OpenSearch and configure it. OpenChoreo uses the External Secrets Operator to manage secrets. Add your OpenSearch credentials (username and password) to a secret store and use an `ExternalSecret` resource to generate a Kubernetes secret from it.
-   Refer to the [secret management guide](https://openchoreo.dev/docs/platform-engineer-guide/secret-management/) for more details.
+1. OpenSearch setup scripts in this helm chart need admin credentials to connect to OpenSearch and configure it. OpenRiti uses the External Secrets Operator to manage secrets. Add your OpenSearch credentials (username and password) to a secret store and use an `ExternalSecret` resource to generate a Kubernetes secret from it.
+   Refer to the [secret management guide](https://openriti.dev/docs/platform-engineer-guide/secret-management/) for more details.
 
-For example, the command below pulls values from the `ClusterSecretStore` created earlier in the [OpenChoreo installation guide](https://openchoreo.dev/docs).
+For example, the command below pulls values from the `ClusterSecretStore` created earlier in the [OpenRiti installation guide](https://openriti.dev/docs).
 
 ```bash
 kubectl apply -f - <<EOF
@@ -23,7 +23,7 @@ apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: opensearch-admin-credentials
-  namespace: openchoreo-observability-plane
+  namespace: openriti-observability-plane
 spec:
   refreshInterval: 1h
   secretStoreRef:
@@ -50,7 +50,7 @@ helm repo add opensearch-operator https://opensearch-project.github.io/opensearc
 helm repo update
 helm upgrade --install opensearch-operator opensearch-operator/opensearch-operator \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 2.8.0 \
   --set kubeRbacProxy.image.repository=quay.io/brancz/kube-rbac-proxy \
   --set kubeRbacProxy.image.tag=v0.15.0
@@ -72,9 +72,9 @@ This chart supports three `global.installationMode` values:
 
 ```bash
 helm upgrade --install observability-tracing-opensearch \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-tracing-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-tracing-opensearch \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.0.0-latest-dev \
   --set openSearchSetup.openSearchSecretName="opensearch-admin-credentials"
 ```
@@ -83,9 +83,9 @@ helm upgrade --install observability-tracing-opensearch \
 >
 > ```bash
 > helm upgrade --install observability-tracing-opensearch \
->   oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-tracing-opensearch \
+>   oci://cr.openriti.dev/openriti-platform/helm-charts/observability-tracing-opensearch \
 >   --create-namespace \
->   --namespace openchoreo-observability-plane \
+>   --namespace openriti-observability-plane \
 >   --version 0.0.0-latest-dev \
 >   --set openSearch.enabled=false \
 >   --set openSearchSetup.openSearchSecretName="opensearch-admin-credentials"
@@ -104,9 +104,9 @@ Install the chart in the observability plane cluster/namespace (this is the clus
 
 ```bash
 helm upgrade --install observability-tracing-opensearch \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-tracing-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-tracing-opensearch \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.0.0-latest-dev \
   --set global.installationMode="multiClusterReceiver" \
   --set openSearchSetup.openSearchSecretName="opensearch-admin-credentials"
@@ -116,9 +116,9 @@ helm upgrade --install observability-tracing-opensearch \
 >
 > ```bash
 > helm upgrade --install observability-tracing-opensearch \
->   oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-tracing-opensearch \
+>   oci://cr.openriti.dev/openriti-platform/helm-charts/observability-tracing-opensearch \
 >   --create-namespace \
->   --namespace openchoreo-observability-plane \
+>   --namespace openriti-observability-plane \
 >   --version 0.0.0-latest-dev \
 >   --set openSearch.enabled=false \
 >   --set global.installationMode="multiClusterReceiver" \
@@ -135,9 +135,9 @@ Also set `opentelemetryCollectorCustomizations.http.observabilityPlaneVirtualHos
 
 ```bash
 helm upgrade --install observability-tracing-opensearch \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-tracing-opensearch \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-tracing-opensearch \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.0.0-latest-dev \
   --set global.installationMode="multiClusterExporter" \
   --set openSearch.enabled=false \
@@ -164,17 +164,17 @@ listener, and verify the gateway certificate against your CA:
 
 The CA file must be mounted into the collector pod from a Secret in the exporter cluster (for example `telemetry-ca`
 with a `ca.crt` key). It is the CA that issued the observability plane gateway's TLS Secret (the one set in
-`gateway.tls.certificateRefs` of the `openchoreo-observability-plane` chart). When that certificate is issued by a
+`gateway.tls.certificateRefs` of the `openriti-observability-plane` chart). When that certificate is issued by a
 cert-manager CA issuer, the CA is in the Secret's `ca.crt` key. Copy it into the exporter cluster:
 
 ```bash
 # On the observability plane cluster: read the CA from the gateway's TLS Secret.
 kubectl --context <observability-plane-context> get secret <gateway-tls-secret> \
-  -n openchoreo-observability-plane -o jsonpath='{.data.ca\.crt}' | base64 -d > ca.crt
+  -n openriti-observability-plane -o jsonpath='{.data.ca\.crt}' | base64 -d > ca.crt
 
 # On the exporter cluster: store it in the Secret the collector mounts.
 kubectl --context <exporter-context> create secret generic telemetry-ca \
-  -n openchoreo-observability-plane --from-file=ca.crt=ca.crt
+  -n openriti-observability-plane --from-file=ca.crt=ca.crt
 ```
 
 If the gateway certificate comes from a public CA, the exporter already trusts it through the system roots:
@@ -190,7 +190,7 @@ leave `caFile` empty and do not mount a CA.
 > kind: ExternalSecret
 > metadata:
 >   name: telemetry-ca
->   namespace: openchoreo-observability-plane
+>   namespace: openriti-observability-plane
 > spec:
 >   refreshInterval: 1h
 >   secretStoreRef:
@@ -226,7 +226,7 @@ The collector reads its configuration only at startup, and changing these TLS va
 After the upgrade, restart the collector so the new settings take effect:
 
 ```bash
-kubectl rollout restart deployment/opentelemetry-collector -n openchoreo-observability-plane
+kubectl rollout restart deployment/opentelemetry-collector -n openriti-observability-plane
 ```
 
 ## Features
@@ -239,7 +239,7 @@ kubectl rollout restart deployment/opentelemetry-collector -n openchoreo-observa
 
 ### Raw trace queries
 
-The adapter serves raw trace queries (`POST /api/v1alpha1/traces/raw-query` on the OpenChoreo Observer). The request
+The adapter serves raw trace queries (`POST /api/v1alpha1/traces/raw-query` on the OpenRiti Observer). The request
 body is an OpenSearch search body, sent as `application/json`, and the response is OpenSearch's own search response.
 For example:
 
@@ -284,11 +284,11 @@ How a raw query runs:
 Raw queries run as a read-only OpenSearch user whose credentials you provide in a Secret of their own,
 `opensearch-traces-users` by default (`adapter.rawQuery.credentialsSecretName`), apart from the admin credentials:
 
-- `rawQueryUsername`: the user name, for example `openchoreo-traces-reader`
+- `rawQueryUsername`: the user name, for example `openriti-traces-reader`
 - `rawQueryPassword`: its password, which must meet OpenSearch's password rules
 
 The setup job creates that user in OpenSearch through the security REST API, using the admin credentials, with a
-role, `openchoreo_traces_reader`, that can only read the trace indices, and sets the password again on every upgrade.
+role, `openriti_traces_reader`, that can only read the trace indices, and sets the password again on every upgrade.
 If the setup job is disabled, create the user and role yourself.
 
 To sync the Secret from a secret store, add the two entries to the store and an ExternalSecret for them, for example:
@@ -298,7 +298,7 @@ apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: opensearch-traces-users
-  namespace: openchoreo-observability-plane
+  namespace: openriti-observability-plane
 spec:
   refreshInterval: 1h
   secretStoreRef:
@@ -353,13 +353,13 @@ The spans are rewritten in place, so if a task stops partway, run it again for t
 If you are upgrading from a version before 0.4.0, reindex the older tracing data to work with newer queries
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/openchoreo/community-modules/refs/heads/main/observability-tracing-opensearch/scripts/upgrade-to-0-4-1.sh | bash
+curl -fsSL https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/refs/heads/main/observability-tracing-opensearch/scripts/upgrade-to-0-4-1.sh | bash
 ```
 
 If you are upgrading from 0.8.x, add the release line fields to the existing trace indices, so spans written to them can be filtered by release line
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/openchoreo/community-modules/refs/heads/main/observability-tracing-opensearch/scripts/upgrade-to-0-9.sh | bash
+curl -fsSL https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/refs/heads/main/observability-tracing-opensearch/scripts/upgrade-to-0-9.sh | bash
 ```
 
 ### Upgrading to OpenSearch 3.9.0
@@ -385,9 +385,9 @@ Bundled upstream Helm charts:
 
 ## Compatibility
 
-> **Note:** The Helm chart versions specified in the installation commands above are for the latest module version compatible with the development version of OpenChoreo. Refer to the compatibility table below to determine the appropriate module version for your OpenChoreo installation.
+> **Note:** The Helm chart versions specified in the installation commands above are for the latest module version compatible with the development version of OpenRiti. Refer to the compatibility table below to determine the appropriate module version for your OpenRiti installation.
 
-| OpenChoreo Version | Module Version |
+| OpenRiti Version | Module Version |
 | ------------------ | -------------- |
 | 1.4.0 and later    | 0.9.x, 0.10.x  |
 | 1.2.x - 1.3.x      | 0.6.x, 0.8.x   |

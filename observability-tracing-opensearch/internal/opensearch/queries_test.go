@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -100,7 +100,7 @@ func TestBuildTracesQuery_WithComponentUIDs(t *testing.T) {
 	found := false
 	for _, f := range filters {
 		b, _ := json.Marshal(f)
-		if strings.Contains(string(b), `"resource.openchoreo.dev/component-uid":["comp-1","comp-2"]`) {
+		if strings.Contains(string(b), `"resource.openriti.dev/component-uid":["comp-1","comp-2"]`) {
 			found = true
 		}
 	}
@@ -274,7 +274,7 @@ func TestBuildTracesAggregationQuery_WithComponentUIDs(t *testing.T) {
 	found := false
 	for _, f := range filters {
 		b, _ := json.Marshal(f)
-		if strings.Contains(string(b), `"resource.openchoreo.dev/component-uid":["`+strings.Join(params.ComponentUIDs, `","`)+`"]`) && len(params.ComponentUIDs) == 3 {
+		if strings.Contains(string(b), `"resource.openriti.dev/component-uid":["`+strings.Join(params.ComponentUIDs, `","`)+`"]`) && len(params.ComponentUIDs) == 3 {
 			found = true
 		}
 	}
@@ -312,7 +312,7 @@ func TestBuildTracesQuery_WithNamespaceOnly(t *testing.T) {
 	for _, f := range filters {
 		filter := f.(map[string]interface{})
 		if term, ok := filter["term"].(map[string]interface{}); ok {
-			if term["resource.openchoreo.dev/namespace"] == "choreo-prod-abcd1234-ns" {
+			if term["resource.openriti.dev/namespace"] == "choreo-prod-abcd1234-ns" {
 				foundNamespace = true
 			}
 		}
@@ -345,7 +345,7 @@ func TestBuildTracesQuery_WithEnvironmentUID(t *testing.T) {
 	for _, f := range filters {
 		filter := f.(map[string]interface{})
 		if term, ok := filter["term"].(map[string]interface{}); ok {
-			if term["resource.openchoreo.dev/environment-uid"] == "7a8b9c0d-1e2f-3a4b-5c6d-7e8f9a0b1c2d" {
+			if term["resource.openriti.dev/environment-uid"] == "7a8b9c0d-1e2f-3a4b-5c6d-7e8f9a0b1c2d" {
 				foundEnv = true
 			}
 		}
@@ -378,7 +378,7 @@ func TestBuildTracesQuery_WithProjectUID(t *testing.T) {
 	for _, f := range filters {
 		filter := f.(map[string]interface{})
 		if term, ok := filter["term"].(map[string]interface{}); ok {
-			if term["resource.openchoreo.dev/project-uid"] == "f47ac10b-58cc-4372-a567-0e02b2c3d479" {
+			if term["resource.openriti.dev/project-uid"] == "f47ac10b-58cc-4372-a567-0e02b2c3d479" {
 				foundProj = true
 			}
 		}

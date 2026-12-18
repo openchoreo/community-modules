@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -10,10 +10,10 @@ import (
 	"os/signal"
 	"syscall"
 
-	app "github.com/openchoreo/community-modules/finops-opencost/internal"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/observer"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/opencost"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/recommend"
+	app "github.com/openriti-platform/ecosystem-modules/finops-opencost/internal"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/opencost"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/recommend"
 )
 
 func main() {

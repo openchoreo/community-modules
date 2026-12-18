@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -527,7 +527,7 @@ func TestWriteAlertEntry(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 			resp := map[string]interface{}{
 				"_id":     "alert-entry-1",
-				"_index":  "openchoreo-alerts",
+				"_index":  "openriti-alerts",
 				"result":  "created",
 				"_shards": map[string]interface{}{"total": 2, "successful": 1, "failed": 0},
 			}

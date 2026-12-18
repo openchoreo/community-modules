@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 global:
@@ -20,7 +20,7 @@ global:
 kube-prometheus-stack:
   enabled: true
 
-  fullnameOverride: openchoreo-observability
+  fullnameOverride: openriti-observability
 
   prometheusOperator:
     enabled: true
@@ -114,11 +114,11 @@ kube-prometheus-stack:
         repeat_interval: 12h
         receiver: "null"
         routes:
-          - receiver: "openchoreo-alerts"
+          - receiver: "openriti-alerts"
             matchers:
-              - openchoreo_alert = true
+              - openriti_alert = true
       receivers:
-        - name: "openchoreo-alerts"
+        - name: "openriti-alerts"
           webhook_configs:
             - url: "http://metrics-adapter:9099/api/v1alpha1/alerts/webhook"
               send_resolved: false
@@ -142,7 +142,7 @@ kube-prometheus-stack:
           - name: Prometheus
             type: prometheus
             access: proxy
-            url: http://openchoreo-observability-prometheus:9091
+            url: http://openriti-observability-prometheus:9091
             isDefault: true
     grafana.ini:
       unified_alerting:
@@ -169,7 +169,7 @@ kube-prometheus-stack:
       - kube_pod_start_time
       - kube_pod_status_phase
     metricLabelsAllowlist:
-      - pods=[openchoreo.dev/component-uid,openchoreo.dev/project-uid,openchoreo.dev/environment-uid,openchoreo.dev/release-line-uid,openchoreo.dev/release-line-component-uid,openchoreo.dev/resource-uid,openchoreo.dev/namespace,openchoreo.dev/component,openchoreo.dev/project,openchoreo.dev/environment,openchoreo.dev/resource]
+      - pods=[openriti.dev/component-uid,openriti.dev/project-uid,openriti.dev/environment-uid,openriti.dev/release-line-uid,openriti.dev/release-line-component-uid,openriti.dev/resource-uid,openriti.dev/namespace,openriti.dev/component,openriti.dev/project,openriti.dev/environment,openriti.dev/resource]
 
   thanosRuler:
     enabled: false
@@ -186,7 +186,7 @@ kube-prometheus-stack:
       authorization:
         type: Bearer
         credentials:
-          name: '{{ if eq .Values.global.installationMode "multiClusterExporter" }}openchoreo-prometheus-agent-token{{ else }}{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}{{ end }}'
+          name: '{{ if eq .Values.global.installationMode "multiClusterExporter" }}openriti-prometheus-agent-token{{ else }}{{ include "kube-prometheus-stack.prometheus.tokenSecretName" . }}{{ end }}'
           key: token
 
   kubeApiServer:
@@ -212,7 +212,7 @@ kube-prometheus-stack:
 
 adapter:
   image:
-    repository: "cr.openchoreo.dev/openchoreo/observability-metrics-prometheus-adapter"
+    repository: "cr.openriti.dev/openriti-platform/observability-metrics-prometheus-adapter"
     tag: "" # Defaults to Chart.AppVersion via the template
     pullPolicy: IfNotPresent
   logLevel: "INFO" # Supports DEBUG, INFO, WARN, ERROR

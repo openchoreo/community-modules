@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -13,9 +13,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/k8s"
-	"github.com/openchoreo/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/k8s"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 const testAlertNamespace = "test-ns"

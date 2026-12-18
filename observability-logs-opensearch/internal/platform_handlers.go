@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -9,8 +9,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 // QueryPlatformLogs implements POST /api/v1alpha1/platform-logs/query.

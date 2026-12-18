@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package prometheus
@@ -49,11 +49,11 @@ const (
 	// RuleNamespaceAnnotation is the alert rule annotation that records the namespace of the alert rule CR.
 	RuleNamespaceAnnotation = "rule_namespace"
 	// RuleNamespaceLabel labels each PrometheusRule with the namespace of its alert rule CR.
-	RuleNamespaceLabel = "openchoreo.dev/rule-namespace"
+	RuleNamespaceLabel = "openriti.dev/rule-namespace"
 	// RuleNamespaceAlertLabel labels each alert with the namespace of its alert rule CR. Alertmanager
 	// identifies an alert by its labels, and the alert expressions aggregate away every series
 	// label, so without it the alerts of same-named rules from different namespaces are merged.
-	RuleNamespaceAlertLabel = "openchoreo_rule_namespace"
+	RuleNamespaceAlertLabel = "openriti_rule_namespace"
 
 	maxObjectNameLength = 253
 	objectNameHashLen   = 10
@@ -114,7 +114,7 @@ func BuildPrometheusRule(rule AlertRuleParams, namespace string) (*monitoringv1.
 	}
 
 	alertLabels := map[string]string{
-		"openchoreo_alert":      "true",
+		"openriti_alert":        "true",
 		RuleNamespaceAlertLabel: rule.Namespace,
 	}
 
@@ -188,7 +188,7 @@ func buildCPUUsageAlertExpression(componentUID, projectUID, environmentUID, rele
 // buildUsageRatioExpression builds "usage / limits * 100 <op> <threshold>" over the component's pods.
 func buildUsageRatioExpression(usage, limits, podLabels, operator string, threshold float64) string {
 	return fmt.Sprintf(
-		`(sum(%s * on (namespace, pod) group_left(label_openchoreo_dev_component_uid,label_openchoreo_dev_project_uid,label_openchoreo_dev_environment_uid) %s) / sum(%s * on (namespace, pod) group_left(label_openchoreo_dev_component_uid,label_openchoreo_dev_project_uid,label_openchoreo_dev_environment_uid) %s)) * 100 %s %v`,
+		`(sum(%s * on (namespace, pod) group_left(label_openriti_dev_component_uid,label_openriti_dev_project_uid,label_openriti_dev_environment_uid) %s) / sum(%s * on (namespace, pod) group_left(label_openriti_dev_component_uid,label_openriti_dev_project_uid,label_openriti_dev_environment_uid) %s)) * 100 %s %v`,
 		usage, podLabels, limits, podLabels, operator, threshold,
 	)
 }
@@ -230,7 +230,7 @@ func buildBudgetAlertExpression(componentUID, projectUID, environmentUID, releas
         %s
         * on(node) group_left
         node_cpu_hourly_cost
-        * on(pod, namespace) group_left(label_openchoreo_dev_component_uid,label_openchoreo_dev_project_uid,label_openchoreo_dev_environment_uid)
+        * on(pod, namespace) group_left(label_openriti_dev_component_uid,label_openriti_dev_project_uid,label_openriti_dev_environment_uid)
         %s
         * %f
     )`, cpuRequests, podLabels, scale)
@@ -242,7 +242,7 @@ func buildBudgetAlertExpression(componentUID, projectUID, environmentUID, releas
         )
         * on(node) group_left
         node_ram_hourly_cost
-        * on(pod, namespace) group_left(label_openchoreo_dev_component_uid,label_openchoreo_dev_project_uid,label_openchoreo_dev_environment_uid)
+        * on(pod, namespace) group_left(label_openriti_dev_component_uid,label_openriti_dev_project_uid,label_openriti_dev_environment_uid)
         %s
         * %f
     )`, memoryRequests, podLabels, scale)

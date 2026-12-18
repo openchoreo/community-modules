@@ -1,12 +1,12 @@
 # Observability Metrics Module with Prometheus
 
-[![Codecov](https://codecov.io/gh/openchoreo/community-modules/branch/main/graph/badge.svg?flag=observability-metrics-prometheus)](https://app.codecov.io/gh/openchoreo/community-modules?flags%5B0%5D=observability-metrics-prometheus)
+[![Codecov](https://codecov.io/gh/openriti-platform/ecosystem-modules/branch/main/graph/badge.svg?flag=observability-metrics-prometheus)](https://app.codecov.io/gh/openriti-platform/ecosystem-modules?flags%5B0%5D=observability-metrics-prometheus)
 
 This module collects and stores metrics using [Prometheus](https://prometheus.io).
 
 ## Prerequisites
 
-- [OpenChoreo](https://openchoreo.dev) must be installed with the **observability plane** enabled for this module to work.
+- [OpenRiti](https://openriti.dev) must be installed with the **observability plane** enabled for this module to work.
 
 ## Installation
 
@@ -22,9 +22,9 @@ This chart supports three `global.installationMode` values:
 
 ```bash
 helm upgrade --install observability-metrics-prometheus \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-metrics-prometheus \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.9.5
 ```
 
@@ -34,9 +34,9 @@ helm upgrade --install observability-metrics-prometheus \
 
 ```bash
 helm upgrade --install observability-metrics-prometheus \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-metrics-prometheus \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.9.5 \
   --set global.installationMode="multiClusterReceiver" \
   --set-json 'prometheusCustomizations.http.hostnames=["prometheus.observability.example.com"]'
@@ -48,9 +48,9 @@ Set `prometheusCustomizations.http.observabilityPlaneUrl` to the receiver endpoi
 
 ```bash
 helm upgrade --install observability-metrics-prometheus \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-metrics-prometheus \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus \
   --create-namespace \
-  --namespace openchoreo-observability-plane \
+  --namespace openriti-observability-plane \
   --version 0.9.5 \
   --set global.installationMode="multiClusterExporter" \
   --set prometheusCustomizations.http.observabilityPlaneUrl=http://prometheus.observability.example.com:9091/api/v1/write \
@@ -63,7 +63,7 @@ helm upgrade --install observability-metrics-prometheus \
 To verify the receiver against a private CA, put the CA in a Secret in the exporter's namespace and reference it from `tlsConfig`. The block is passed as-is to the PrometheusAgent's remote write entry, so the operator's other TLS fields (`cert`, `keySecret` for client certificates, `serverName`) work too. The operator mounts the referenced Secrets into the agent pod.
 
 ```bash
-kubectl -n openchoreo-observability-plane create secret generic telemetry-ca --from-file=ca.crt
+kubectl -n openriti-observability-plane create secret generic telemetry-ca --from-file=ca.crt
 ```
 
 ```yaml
@@ -104,8 +104,8 @@ In `singleCluster` and `multiClusterReceiver` modes, the Prometheus server store
 
 ```bash
 helm upgrade --install observability-metrics-prometheus \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-metrics-prometheus \
-  --namespace openchoreo-observability-plane --reset-then-reuse-values \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus \
+  --namespace openriti-observability-plane --reset-then-reuse-values \
   --set kube-prometheus-stack.prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.storageClassName=<your-storage-class> \
   --set kube-prometheus-stack.alertmanager.alertmanagerSpec.storage.volumeClaimTemplate.spec.storageClassName=<your-storage-class>
 ```
@@ -118,8 +118,8 @@ helm upgrade --install observability-metrics-prometheus \
 
 ```bash
 helm upgrade --install observability-metrics-prometheus \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-metrics-prometheus \
-  --namespace openchoreo-observability-plane --reset-then-reuse-values \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus \
+  --namespace openriti-observability-plane --reset-then-reuse-values \
   --set kube-prometheus-stack.prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.resources.requests.storage=50Gi \
   --set kube-prometheus-stack.prometheus.prometheusSpec.retentionSize=40GiB
 ```
@@ -137,8 +137,8 @@ In `multiClusterExporter` mode there is no TSDB — the PrometheusAgent only for
 
 ```bash
 helm upgrade --install observability-metrics-prometheus \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-metrics-prometheus \
-  --namespace openchoreo-observability-plane --reset-then-reuse-values \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus \
+  --namespace openriti-observability-plane --reset-then-reuse-values \
   --set prometheusCustomizations.agent.persistence.enabled=true \
   --set prometheusCustomizations.agent.persistence.storageClassName=<your-storage-class>
 ```
@@ -149,8 +149,8 @@ To use ephemeral storage — metrics are then lost on every pod restart — hand
 
 ```bash
 helm upgrade --install observability-metrics-prometheus \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/observability-metrics-prometheus \
-  --namespace openchoreo-observability-plane --reset-then-reuse-values \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus \
+  --namespace openriti-observability-plane --reset-then-reuse-values \
   --set-json 'kube-prometheus-stack.prometheus.prometheusSpec.storageSpec.emptyDir={}' \
   --set-json 'kube-prometheus-stack.alertmanager.alertmanagerSpec.storage.emptyDir={}'
 ```
@@ -160,11 +160,11 @@ helm upgrade --install observability-metrics-prometheus \
 `helm uninstall` does **not** delete the PVCs — they are owned by the StatefulSets rather than by Helm, and the retention policy is `Retain`. A later reinstall reuses them along with their existing metrics. Note also that a retained PVC keeps its original size, so a reinstall with a larger `storage` value will not grow it. To discard the data explicitly:
 
 ```bash
-kubectl get pvc -n openchoreo-observability-plane \
-  -l 'app.kubernetes.io/instance=openchoreo-observability,app.kubernetes.io/name in (prometheus,alertmanager)'
+kubectl get pvc -n openriti-observability-plane \
+  -l 'app.kubernetes.io/instance=openriti-observability,app.kubernetes.io/name in (prometheus,alertmanager)'
 
-kubectl delete pvc -n openchoreo-observability-plane \
-  -l 'app.kubernetes.io/instance=openchoreo-observability,app.kubernetes.io/name in (prometheus,alertmanager)'
+kubectl delete pvc -n openriti-observability-plane \
+  -l 'app.kubernetes.io/instance=openriti-observability,app.kubernetes.io/name in (prometheus,alertmanager)'
 ```
 
 ## Verification
@@ -175,10 +175,10 @@ Verify that the Prometheus receiver is running and accessible:
 
 ```bash
 # Check Prometheus pod
-kubectl get pods -n openchoreo-observability-plane -l app.kubernetes.io/name=prometheus
+kubectl get pods -n openriti-observability-plane -l app.kubernetes.io/name=prometheus
 
 # Port-forward to access Prometheus UI
-kubectl port-forward -n openchoreo-observability-plane svc/openchoreo-observability-prometheus 9091:9091
+kubectl port-forward -n openriti-observability-plane svc/openriti-observability-prometheus 9091:9091
 
 # Access http://localhost:9091 in your browser
 ```
@@ -189,10 +189,10 @@ Verify that the PrometheusAgent is running and successfully writing metrics:
 
 ```bash
 # Check PrometheusAgent pod
-kubectl get pods -n openchoreo-observability-plane -l app.kubernetes.io/name=prometheus-agent
+kubectl get pods -n openriti-observability-plane -l app.kubernetes.io/name=prometheus-agent
 
 # Check PrometheusAgent logs for remote write activity
-kubectl logs -n openchoreo-observability-plane -l app.kubernetes.io/name=prometheus-agent -f | grep -i remote_write
+kubectl logs -n openriti-observability-plane -l app.kubernetes.io/name=prometheus-agent -f | grep -i remote_write
 
 # Verify remote write metrics are increasing in central cluster
 # Access central Prometheus UI and query: rate(prometheus_remote_storage_samples_total[5m])
@@ -206,7 +206,7 @@ If remote write from exporter to receiver is failing:
 
 1. Verify network connectivity between clusters
 2. Check the remote write URL configuration is correct
-3. Review PrometheusAgent logs for connection errors: `kubectl logs -n openchoreo-observability-plane -l app.kubernetes.io/name=prometheus-agent`
+3. Review PrometheusAgent logs for connection errors: `kubectl logs -n openriti-observability-plane -l app.kubernetes.io/name=prometheus-agent`
 4. Verify the central Prometheus is accepting remote writes: check the receiver HTTPRoute and gateway configuration
 
 ### Metrics not appearing in central cluster
@@ -221,9 +221,9 @@ If remote write from exporter to receiver is failing:
 The data volume could not be provisioned. Inspect the PVC and its events:
 
 ```bash
-kubectl get pvc -n openchoreo-observability-plane
-kubectl describe pvc -n openchoreo-observability-plane \
-  prometheus-openchoreo-observability-db-prometheus-openchoreo-observability-0
+kubectl get pvc -n openriti-observability-plane
+kubectl describe pvc -n openriti-observability-plane \
+  prometheus-openriti-observability-db-prometheus-openriti-observability-0
 ```
 
 - `no persistent volumes available for this claim and no storage class is set` — the cluster has no default StorageClass. Set one explicitly, see [Using a specific StorageClass](#using-a-specific-storageclass).
@@ -243,9 +243,9 @@ Bundled upstream Helm charts:
 
 ## Compatibility
 
-> **Note:** The Helm chart versions specified in the installation commands above reflect the latest module version and is compatible with the development version of OpenChoreo. Refer to the compatibility table below to determine the appropriate module version for your OpenChoreo installation.
+> **Note:** The Helm chart versions specified in the installation commands above reflect the latest module version and is compatible with the development version of OpenRiti. Refer to the compatibility table below to determine the appropriate module version for your OpenRiti installation.
 
-| OpenChoreo Version | Module Version  |
+| OpenRiti Version | Module Version  |
 | ------------------ | --------------- |
 | v1.4.0 and later   | 0.9.x           |
 | v1.1.x - v1.3.x    | 0.6.x - 0.8.x   |

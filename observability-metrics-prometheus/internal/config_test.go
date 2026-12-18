@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -41,8 +41,8 @@ func TestLoadConfig_Success(t *testing.T) {
 	if cfg.PrometheusAddress != "http://localhost:9090" {
 		t.Errorf("unexpected PrometheusAddress: %s", cfg.PrometheusAddress)
 	}
-	if cfg.AlertRuleNamespace != "openchoreo-observability-plane" {
-		t.Errorf("expected default AlertRuleNamespace 'openchoreo-observability-plane', got %s", cfg.AlertRuleNamespace)
+	if cfg.AlertRuleNamespace != "openriti-observability-plane" {
+		t.Errorf("expected default AlertRuleNamespace 'openriti-observability-plane', got %s", cfg.AlertRuleNamespace)
 	}
 	if cfg.LogLevel != slog.LevelInfo {
 		t.Errorf("expected default LogLevel Info, got %v", cfg.LogLevel)

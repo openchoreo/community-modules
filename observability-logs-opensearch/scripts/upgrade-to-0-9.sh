@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # Add the 0.9.x Resource label fields to existing k8s-events-* indices.
@@ -14,7 +14,7 @@
 
 set -euo pipefail
 
-NS="${NS:-openchoreo-observability-plane}"
+NS="${NS:-openriti-observability-plane}"
 OS_SECRET="${OS_SECRET:-opensearch-admin-credentials}"
 OS_SERVICE="${OS_SERVICE:-svc/opensearch}"
 LOCAL_PORT="${LOCAL_PORT:-9200}"
@@ -84,7 +84,7 @@ expect_ack "adding the Resource labels" "$(OS -XPUT "$BASE/k8s-events-*/_mapping
               "properties": {
                 "label": {
                   "properties": {
-                    "openchoreo": {
+                    "openriti": {
                       "properties": {
                         "dev/resource": {
                           "type": "keyword"

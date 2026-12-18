@@ -1,7 +1,7 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
-package k8seventenrichprocessor // import "github.com/openchoreo/community-modules/observability-events-otel-collector/k8seventenrichprocessor"
+package k8seventenrichprocessor // import "github.com/openriti-platform/ecosystem-modules/observability-events-otel-collector/k8seventenrichprocessor"
 
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"

@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
 )
 
 // filterValuesServer stands in for OpenSearch, returning the given terms buckets and

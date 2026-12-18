@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-logs-opensearch/internal/api/gen"
-	osearch "github.com/openchoreo/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
+	osearch "github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 var (
@@ -78,18 +78,18 @@ func TestQueryPlatformLogs_Success(t *testing.T) {
 			"_id":    "hit-1",
 			"_score": 1.0,
 			"_source": map[string]interface{}{
-				"log":                         "2026-08-14T16:31:00Z\tERROR\treconcile failed",
-				"@timestamp":                  "2026-08-14T16:31:00Z",
-				"openchoreo_cluster_instance": "cluster1",
+				"log":                       "2026-08-14T16:31:00Z\tERROR\treconcile failed",
+				"@timestamp":                "2026-08-14T16:31:00Z",
+				"openriti_cluster_instance": "cluster1",
 				"kubernetes": map[string]interface{}{
-					"namespace_name":  "openchoreo-control-plane",
+					"namespace_name":  "openriti-control-plane",
 					"pod_name":        "controller-manager-7f58b689b5-pwsb5",
 					"container_name":  "manager",
 					"pod_ip":          "10.0.0.7",
-					"host":            "k3d-openchoreo-server-0",
-					"container_image": "ghcr.io/openchoreo/controller:latest-dev",
+					"host":            "k3d-openriti-server-0",
+					"container_image": "ghcr.io/openriti-platform/controller:latest-dev",
 					"labels": map[string]interface{}{
-						"openchoreo_dev/plane": "controlplane",
+						"openriti_dev/plane": "controlplane",
 					},
 				},
 			},
@@ -129,13 +129,13 @@ func TestQueryPlatformLogs_Success(t *testing.T) {
 		want string
 	}{
 		{"clusterInstance", entry.ClusterInstance, "cluster1"},
-		{"namespaceName", entry.NamespaceName, "openchoreo-control-plane"},
+		{"namespaceName", entry.NamespaceName, "openriti-control-plane"},
 		{"podName", entry.PodName, "controller-manager-7f58b689b5-pwsb5"},
 		{"containerName", entry.ContainerName, "manager"},
 		{"level", entry.Level, "ERROR"},
 		{"podIp", entry.PodIp, "10.0.0.7"},
-		{"nodeName", entry.NodeName, "k3d-openchoreo-server-0"},
-		{"containerImage", entry.ContainerImage, "ghcr.io/openchoreo/controller:latest-dev"},
+		{"nodeName", entry.NodeName, "k3d-openriti-server-0"},
+		{"containerImage", entry.ContainerImage, "ghcr.io/openriti-platform/controller:latest-dev"},
 	} {
 		if tc.got == nil || *tc.got != tc.want {
 			t.Errorf("%s = %v, want %q", tc.name, tc.got, tc.want)
@@ -147,8 +147,8 @@ func TestQueryPlatformLogs_Success(t *testing.T) {
 	if entry.Labels == nil {
 		t.Fatal("expected labels on the entry")
 	}
-	if got := (*entry.Labels)["openchoreo.dev/plane"]; got != "controlplane" {
-		t.Errorf("labels[openchoreo.dev/plane] = %q, want %q", got, "controlplane")
+	if got := (*entry.Labels)["openriti.dev/plane"]; got != "controlplane" {
+		t.Errorf("labels[openriti.dev/plane] = %q, want %q", got, "controlplane")
 	}
 }
 
@@ -168,10 +168,10 @@ func TestQueryPlatformLogs_FiltersReachOpenSearch(t *testing.T) {
 		StartTime:       platformStart,
 		EndTime:         platformEnd,
 		ClusterInstance: &[]string{"cluster1"},
-		Namespace:       &[]string{"openchoreo-control-plane"},
+		Namespace:       &[]string{"openriti-control-plane"},
 		PodName:         &[]string{"controller-manager-abc"},
 		ContainerName:   &[]string{"manager"},
-		Labels:          &map[string]string{"openchoreo.dev/plane": "controlplane"},
+		Labels:          &map[string]string{"openriti.dev/plane": "controlplane"},
 		LogLevels:       &levels,
 		SearchPhrase:    &phrase,
 		Limit:           &limit,
@@ -194,11 +194,11 @@ func TestQueryPlatformLogs_FiltersReachOpenSearch(t *testing.T) {
 	got := string(rendered)
 
 	for _, want := range []string{
-		`"openchoreo_cluster_instance":["cluster1"]`,
-		`"kubernetes.namespace_name":["openchoreo-control-plane"]`,
+		`"openriti_cluster_instance":["cluster1"]`,
+		`"kubernetes.namespace_name":["openriti-control-plane"]`,
 		`"kubernetes.pod_name":["controller-manager-abc"]`,
 		`"kubernetes.container_name":["manager"]`,
-		`"kubernetes.labels.openchoreo_dev/plane":"controlplane"`,
+		`"kubernetes.labels.openriti_dev/plane":"controlplane"`,
 		`"size":25`,
 		`"order":"asc"`,
 	} {

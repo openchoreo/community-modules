@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 # Exit on errors, unset variables, and pipeline failures
@@ -104,7 +104,7 @@ containerLogsIndexTemplate='
           "type": "wildcard",
           "doc_values": false
         },
-        "openchoreo_cluster_instance": {
+        "openriti_cluster_instance": {
           "type": "keyword"
         }
       }
@@ -176,7 +176,7 @@ k8sEventsIndexTemplate='
                     },
                     "label": {
                       "properties": {
-                        "openchoreo": {
+                        "openriti": {
                           "properties": {
                             "dev/component": {
                               "type": "keyword"
@@ -247,7 +247,7 @@ auditLogsIndexPattern="${auditLogsIndexPrefix}*"
 # off, because shaping the destination afterwards does not repair indices already written.
 #
 # The field set is authoritative in internal/server/middleware/audit/types.go in
-# openchoreo/openchoreo, not here: under "dynamic": "false" a field missing from this
+# openriti-platform/openriti, not here: under "dynamic": "false" a field missing from this
 # list is stored but unindexed, so it silently stops being filterable.
 #
 # actor.entitlements keys vary by subject kind, so they cannot be declared ahead of time.
@@ -422,7 +422,7 @@ auditLogsIndexTemplate='
             }
           }
         },
-        "openchoreo_cluster_instance": {
+        "openriti_cluster_instance": {
           "type": "keyword"
         },
         "log": {
@@ -477,15 +477,15 @@ echo -e "Index template creation complete\n"
 
 # 3. Add Channel for Notifications
 # Reference: https://opensearch.org/docs/latest/observing-your-data/notifications/api
-webhookName="openchoreo-observer-alerting-webhook"
-webhookUrl="${OBSERVER_ALERTING_WEBHOOK_URL:-http://observer-internal.openchoreo-observability-plane:8081/api/v1alpha1/alerts/webhook}"
+webhookName="openriti-observer-alerting-webhook"
+webhookUrl="${OBSERVER_ALERTING_WEBHOOK_URL:-http://observer-internal.openriti-observability-plane:8081/api/v1alpha1/alerts/webhook}"
 
 # Desired webhook configuration payload (used for both create and update operations).
 webhookConfig="{
   \"config_id\": \"$webhookName\",
   \"config\": {
     \"name\": \"$webhookName\",
-    \"description\": \"OpenChoreo Observer Alerting Webhook destination\",
+    \"description\": \"OpenRiti Observer Alerting Webhook destination\",
     \"config_type\": \"webhook\",
     \"is_enabled\": true,
     \"webhook\": {

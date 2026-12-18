@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -65,18 +65,18 @@ func TestBuildComponentLogsQueryV1_ReleaseLine(t *testing.T) {
 		return queryJSON(t, query)
 	}
 
-	if got := build(); !strings.Contains(got, `"must_not":[{"exists":{"field":"kubernetes.labels.openchoreo_dev/release-line-uid"}}]`) ||
+	if got := build(); !strings.Contains(got, `"must_not":[{"exists":{"field":"kubernetes.labels.openriti_dev/release-line-uid"}}]`) ||
 		strings.Contains(got, "release-line-component-uid") {
 		t.Errorf("a component query must cover its main line only: %s", got)
 	}
 
 	params.AllReleaseLines = true
-	if got := build(); !strings.Contains(got, `{"term":{"kubernetes.labels.openchoreo_dev/release-line-component-uid":"comp-uid"}}`) {
+	if got := build(); !strings.Contains(got, `{"term":{"kubernetes.labels.openriti_dev/release-line-component-uid":"comp-uid"}}`) {
 		t.Errorf("an every line query must cover its release lines' pods: %s", got)
 	}
 
 	params.ReleaseLineID = testReleaseLineID
-	if got := build(); !strings.Contains(got, `{"term":{"kubernetes.labels.openchoreo_dev/release-line-uid":"`+testReleaseLineID+`"}}`) ||
+	if got := build(); !strings.Contains(got, `{"term":{"kubernetes.labels.openriti_dev/release-line-uid":"`+testReleaseLineID+`"}}`) ||
 		strings.Contains(got, "component-uid") {
 		t.Errorf("a release line query must match the line UID alone: %s", got)
 	}
@@ -97,7 +97,7 @@ func TestBuildComponentEventsQuery_ReleaseLine(t *testing.T) {
 	if strings.Contains(queryJSON(t, query), "component-uid") {
 		t.Errorf("release line query must not filter on the component UID: %s", queryJSON(t, query))
 	}
-	if EvReleaseLineID != "resource.k8s.object.label.openchoreo.dev/release-line-uid" {
+	if EvReleaseLineID != "resource.k8s.object.label.openriti.dev/release-line-uid" {
 		t.Errorf("unexpected release-line-uid field path: %s", EvReleaseLineID)
 	}
 }
@@ -116,7 +116,7 @@ func TestBuildLogAlertingRuleQuery_ReleaseLine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got := queryJSON(t, query); !strings.Contains(got, `"must_not":[{"exists":{"field":"kubernetes.labels.openchoreo_dev/release-line-uid"}}]`) {
+	if got := queryJSON(t, query); !strings.Contains(got, `"must_not":[{"exists":{"field":"kubernetes.labels.openriti_dev/release-line-uid"}}]`) {
 		t.Errorf("a main line rule must exclude release line documents: %s", got)
 	}
 
@@ -125,7 +125,7 @@ func TestBuildLogAlertingRuleQuery_ReleaseLine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	want := `{"term":{"kubernetes.labels.openchoreo_dev/release-line-uid":"` + testReleaseLineID + `"}}`
+	want := `{"term":{"kubernetes.labels.openriti_dev/release-line-uid":"` + testReleaseLineID + `"}}`
 	if got := queryJSON(t, query); !strings.Contains(got, want) || strings.Contains(got, "component-uid") {
 		t.Errorf("a release line rule must match the line UID alone: %s", got)
 	}

@@ -1,9 +1,9 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 apiVersion: v2
 name: observability-logs-opensearch
-description: A Helm chart for OpenChoreo Observability Logs module with Fluent Bit and OpenSearch
+description: A Helm chart for OpenRiti Observability Logs module with Fluent Bit and OpenSearch
 type: application
 # Version strategy: latest-dev for development, replaced by CI for releases
 version: 0.0.0-latest-dev
@@ -12,9 +12,9 @@ keywords:
   - opensearch
   - observability
   - logs
-home: https://github.com/openchoreo/community-modules
+home: https://github.com/openriti-platform/ecosystem-modules
 maintainers:
-  - name: OpenChoreo Team
+  - name: OpenRiti Team
 dependencies:
   - name: opensearch
     alias: openSearch

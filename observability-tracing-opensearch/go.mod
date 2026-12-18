@@ -1,4 +1,4 @@
-module github.com/openchoreo/community-modules/observability-tracing-opensearch
+module github.com/openriti-platform/ecosystem-modules/observability-tracing-opensearch
 
 go 1.27.3
 

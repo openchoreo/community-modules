@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package opensearch
@@ -36,9 +36,9 @@ func TestParseSpanEntry_FullSpan(t *testing.T) {
 				"http.method": "GET",
 			},
 			"resource": map[string]interface{}{
-				"openchoreo.dev/component-uid": "comp-123",
-				"openchoreo.dev/project-uid":   "proj-456",
-				"service.name":                 "my-service",
+				"openriti.dev/component-uid": "comp-123",
+				"openriti.dev/project-uid":   "proj-456",
+				"service.name":               "my-service",
 			},
 		},
 	}
@@ -60,11 +60,11 @@ func TestParseSpanEntry_FullSpan(t *testing.T) {
 	if span.Status != SpanStatusOK {
 		t.Errorf("expected status 'ok', got %q", span.Status)
 	}
-	if span.OpenChoreoComponentUID != "comp-123" {
-		t.Errorf("expected componentUID 'comp-123', got %q", span.OpenChoreoComponentUID)
+	if span.OpenRitiComponentUID != "comp-123" {
+		t.Errorf("expected componentUID 'comp-123', got %q", span.OpenRitiComponentUID)
 	}
-	if span.OpenChoreoProjectUID != "proj-456" {
-		t.Errorf("expected projectUID 'proj-456', got %q", span.OpenChoreoProjectUID)
+	if span.OpenRitiProjectUID != "proj-456" {
+		t.Errorf("expected projectUID 'proj-456', got %q", span.OpenRitiProjectUID)
 	}
 	if span.Attributes == nil || span.Attributes["http.method"] != "GET" {
 		t.Errorf("expected attribute http.method=GET, got %v", span.Attributes)
@@ -272,8 +272,8 @@ func TestParseSpanEntry_PartialResource(t *testing.T) {
 		Source: map[string]interface{}{
 			"spanId": "b9c7d8e9f0a1b2c3",
 			"resource": map[string]interface{}{
-				"service.name":                 "order-service",
-				"openchoreo.dev/component-uid": "d4e5f6a7-b8c9-4d0e-a1b2-c3d4e5f6a7b8",
+				"service.name":               "order-service",
+				"openriti.dev/component-uid": "d4e5f6a7-b8c9-4d0e-a1b2-c3d4e5f6a7b8",
 				// project-uid missing
 			},
 			"startTime": "2025-06-01T12:00:00Z",
@@ -283,11 +283,11 @@ func TestParseSpanEntry_PartialResource(t *testing.T) {
 
 	span := ParseSpanEntry(hit)
 
-	if span.OpenChoreoComponentUID != "d4e5f6a7-b8c9-4d0e-a1b2-c3d4e5f6a7b8" {
-		t.Errorf("expected componentUID 'd4e5f6a7-b8c9-4d0e-a1b2-c3d4e5f6a7b8', got %q", span.OpenChoreoComponentUID)
+	if span.OpenRitiComponentUID != "d4e5f6a7-b8c9-4d0e-a1b2-c3d4e5f6a7b8" {
+		t.Errorf("expected componentUID 'd4e5f6a7-b8c9-4d0e-a1b2-c3d4e5f6a7b8', got %q", span.OpenRitiComponentUID)
 	}
-	if span.OpenChoreoProjectUID != "" {
-		t.Errorf("expected empty projectUID, got %q", span.OpenChoreoProjectUID)
+	if span.OpenRitiProjectUID != "" {
+		t.Errorf("expected empty projectUID, got %q", span.OpenRitiProjectUID)
 	}
 	if span.ResourceAttributes == nil {
 		t.Fatal("expected non-nil resource attributes")

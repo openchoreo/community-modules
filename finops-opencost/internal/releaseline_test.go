@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -15,19 +15,19 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openchoreo/community-modules/finops-opencost/internal/api/gen"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/observer"
-	"github.com/openchoreo/community-modules/finops-opencost/internal/opencost"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/opencost"
 )
 
 const releaseLineUID = "9f8e7d6c-5b4a-4321-8fed-cba987654321"
 
 const lineAllocations = `{"code":200,"data":[{
   "pod-a": {"properties":{"labels":{
-      "openchoreo_dev_component_uid":"` + componentUID + `",
-      "openchoreo_dev_component":"checkout",
-      "openchoreo_dev_project_uid":"` + projectUID + `",
-      "openchoreo_dev_project":"gcp"}},
+      "openriti_dev_component_uid":"` + componentUID + `",
+      "openriti_dev_component":"checkout",
+      "openriti_dev_project_uid":"` + projectUID + `",
+      "openriti_dev_project":"gcp"}},
     "cpuCost":24.0,"cpuCoreHours":24.0,"ramCost":24.0,"ramByteHours":24.0}
 }]}`
 
@@ -63,10 +63,10 @@ func TestGetComponentCostsFiltersByReleaseLine(t *testing.T) {
 	if !is {
 		t.Fatalf("expected 200 response, got %T", resp)
 	}
-	if ok.Headers.OpenChoreoReleaseLineApplied != "true" {
-		t.Errorf("release line applied header = %q, want true", ok.Headers.OpenChoreoReleaseLineApplied)
+	if ok.Headers.OpenRitiReleaseLineApplied != "true" {
+		t.Errorf("release line applied header = %q, want true", ok.Headers.OpenRitiReleaseLineApplied)
 	}
-	if !strings.Contains(filter, `label[openchoreo_dev_release_line_uid]:"`+releaseLineUID+`"`) {
+	if !strings.Contains(filter, `label[openriti_dev_release_line_uid]:"`+releaseLineUID+`"`) {
 		t.Errorf("OpenCost filter %q does not select the release line", filter)
 	}
 }
@@ -179,8 +179,8 @@ func TestGetRecommendationsForwardsReleaseLine(t *testing.T) {
 	if !is {
 		t.Fatalf("expected 200 response, got %T", resp)
 	}
-	if ok.Headers.OpenChoreoReleaseLineApplied != "true" {
-		t.Errorf("release line applied header = %q, want true", ok.Headers.OpenChoreoReleaseLineApplied)
+	if ok.Headers.OpenRitiReleaseLineApplied != "true" {
+		t.Errorf("release line applied header = %q, want true", ok.Headers.OpenRitiReleaseLineApplied)
 	}
 	if metricsReq.SearchScope.ReleaseLine != "next" {
 		t.Errorf("metrics query release line = %q, want next", metricsReq.SearchScope.ReleaseLine)

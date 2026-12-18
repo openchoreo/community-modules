@@ -1,26 +1,26 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 {{- if eq .Values.global.installationMode "multiClusterExporter" }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: openchoreo-prometheus-agent
+  name: openriti-prometheus-agent
   namespace: {{ .Release.Namespace }}
 ---
 apiVersion: v1
 kind: Secret
 metadata:
-  name: openchoreo-prometheus-agent-token
+  name: openriti-prometheus-agent-token
   namespace: {{ .Release.Namespace }}
   annotations:
-    kubernetes.io/service-account.name: openchoreo-prometheus-agent
+    kubernetes.io/service-account.name: openriti-prometheus-agent
 type: kubernetes.io/service-account-token
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: openchoreo-prometheus-agent
+  name: openriti-prometheus-agent
 rules:
   - apiGroups: [""]
     resources:
@@ -44,13 +44,13 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: openchoreo-prometheus-agent
+  name: openriti-prometheus-agent
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: openchoreo-prometheus-agent
+  name: openriti-prometheus-agent
 subjects:
   - kind: ServiceAccount
-    name: openchoreo-prometheus-agent
+    name: openriti-prometheus-agent
     namespace: {{ .Release.Namespace }}
 {{- end }}

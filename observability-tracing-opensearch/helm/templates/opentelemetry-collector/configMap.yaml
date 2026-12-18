@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 
 apiVersion: v1
@@ -22,7 +22,7 @@ data:
         http:
           auth:
             authenticator: basicauth/opensearch
-          endpoint: https://opensearch.openchoreo-observability-plane.svc.cluster.local:9200
+          endpoint: https://opensearch.openriti-observability-plane.svc.cluster.local:9200
           tls:
             insecure_skip_verify: true
         sending_queue:

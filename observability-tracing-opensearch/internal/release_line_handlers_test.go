@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openchoreo/community-modules/observability-tracing-opensearch/internal/api/gen"
-	"github.com/openchoreo/community-modules/observability-tracing-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-tracing-opensearch/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-tracing-opensearch/internal/opensearch"
 )
 
 // newReleaseLineTestHandler serves an empty OpenSearch result and records the last search body.
@@ -66,7 +66,7 @@ func TestTraceHandlers_ReleaseLineHeader(t *testing.T) {
 			if !ok {
 				t.Fatalf("expected 200 traces response, got %T", traces)
 			}
-			if got := tracesResp.Headers.OpenChoreoReleaseLineApplied; got != wantHeader {
+			if got := tracesResp.Headers.OpenRitiReleaseLineApplied; got != wantHeader {
 				t.Errorf("traces header = %q, want %q", got, wantHeader)
 			}
 			if !strings.Contains(searchBody, tt.wantInBody) {
@@ -81,7 +81,7 @@ func TestTraceHandlers_ReleaseLineHeader(t *testing.T) {
 			if !ok {
 				t.Fatalf("expected 200 spans response, got %T", spans)
 			}
-			if got := spansResp.Headers.OpenChoreoReleaseLineApplied; got != wantHeader {
+			if got := spansResp.Headers.OpenRitiReleaseLineApplied; got != wantHeader {
 				t.Errorf("spans header = %q, want %q", got, wantHeader)
 			}
 			if !strings.Contains(searchBody, tt.wantInBody) {

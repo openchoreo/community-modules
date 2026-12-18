@@ -1,4 +1,4 @@
-// Copyright 2026 The OpenChoreo Authors
+// Copyright 2026 The OpenRiti Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package app
@@ -25,7 +25,7 @@ func LoadConfig() (*Config, error) {
 	serverPort := getEnv("SERVER_PORT", "9099")
 	observerAPIInternalURL := getEnv("OBSERVER_INTERNAL_URL", "")
 	prometheusAddress := getEnv("PROMETHEUS_ADDRESS", "")
-	alertRuleNamespace := getEnv("OBSERVABILITY_NAMESPACE", "openchoreo-observability-plane")
+	alertRuleNamespace := getEnv("OBSERVABILITY_NAMESPACE", "openriti-observability-plane")
 
 	logLevel := slog.LevelInfo
 	if level := os.Getenv("LOG_LEVEL"); level != "" {

@@ -1,6 +1,6 @@
 # Observability Tracing Module for OpenSearch
 
-[![Codecov](https://codecov.io/gh/openriti-platform/community-modules/branch/main/graph/badge.svg?flag=observability-tracing-opensearch)](https://app.codecov.io/gh/openriti-platform/community-modules?flags%5B0%5D=observability-tracing-opensearch)
+[![Codecov](https://codecov.io/gh/openriti-platform/ecosystem-modules/branch/main/graph/badge.svg?flag=observability-tracing-opensearch)](https://app.codecov.io/gh/openriti-platform/ecosystem-modules?flags%5B0%5D=observability-tracing-opensearch)
 
 This module collects traces using [OpenTelemetry collector](https://opentelemetry.io) and stores them in [OpenSearch](https://opensearch.org).
 
@@ -353,13 +353,13 @@ The spans are rewritten in place, so if a task stops partway, run it again for t
 If you are upgrading from a version before 0.4.0, reindex the older tracing data to work with newer queries
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/openriti-platform/community-modules/refs/heads/main/observability-tracing-opensearch/scripts/upgrade-to-0-4-1.sh | bash
+curl -fsSL https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/refs/heads/main/observability-tracing-opensearch/scripts/upgrade-to-0-4-1.sh | bash
 ```
 
 If you are upgrading from 0.8.x, add the release line fields to the existing trace indices, so spans written to them can be filtered by release line
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/openriti-platform/community-modules/refs/heads/main/observability-tracing-opensearch/scripts/upgrade-to-0-9.sh | bash
+curl -fsSL https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/refs/heads/main/observability-tracing-opensearch/scripts/upgrade-to-0-9.sh | bash
 ```
 
 ### Upgrading to OpenSearch 3.9.0

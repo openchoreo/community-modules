@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
-	osearch "github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
+	osearch "github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 // eventsSearchServer returns a test server that responds with a single enriched event hit.

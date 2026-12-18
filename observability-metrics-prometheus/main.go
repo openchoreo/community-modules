@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"time"
 
-	app "github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/k8s"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/observer"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
+	app "github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/k8s"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 func main() {

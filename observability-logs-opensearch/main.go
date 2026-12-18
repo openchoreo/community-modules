@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"time"
 
-	app "github.com/openriti-platform/community-modules/observability-logs-opensearch/internal"
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/observer"
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
+	app "github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 func main() {

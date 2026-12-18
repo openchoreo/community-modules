@@ -11,7 +11,7 @@ keywords:
   - opencost
   - finops
   - cost
-home: https://github.com/openriti-platform/community-modules
+home: https://github.com/openriti-platform/ecosystem-modules
 maintainers:
   - name: OpenRiti Team
 dependencies:

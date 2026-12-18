@@ -13,8 +13,8 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 // QueryResourceLogs implements POST /api/v1alpha1/resources/logs/query.

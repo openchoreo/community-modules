@@ -13,9 +13,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/k8s"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/k8s"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 const testAlertNamespace = "test-ns"

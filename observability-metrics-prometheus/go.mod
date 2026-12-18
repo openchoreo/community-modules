@@ -1,4 +1,4 @@
-module github.com/openriti-platform/community-modules/observability-metrics-prometheus
+module github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus
 
 go 1.27.3
 

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
-	osearch "github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
+	osearch "github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 func TestQueryLogs_ReleaseLineHeader(t *testing.T) {

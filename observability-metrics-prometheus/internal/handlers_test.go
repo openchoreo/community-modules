@@ -19,9 +19,9 @@ import (
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/observer"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 func testLogger() *slog.Logger {

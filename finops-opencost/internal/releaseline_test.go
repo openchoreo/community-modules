@@ -15,9 +15,9 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/api/gen"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/observer"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/opencost"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/opencost"
 )
 
 const releaseLineUID = "9f8e7d6c-5b4a-4321-8fed-cba987654321"

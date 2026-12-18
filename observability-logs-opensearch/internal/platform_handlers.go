@@ -9,8 +9,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 // QueryPlatformLogs implements POST /api/v1alpha1/platform-logs/query.

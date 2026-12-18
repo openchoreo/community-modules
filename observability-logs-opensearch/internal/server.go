@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
 )
 
 // Server wraps the HTTP server.

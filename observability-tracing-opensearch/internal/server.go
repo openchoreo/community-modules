@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/openriti-platform/community-modules/observability-tracing-opensearch/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-tracing-opensearch/internal/api/gen"
 )
 
 type Server struct {

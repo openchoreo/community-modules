@@ -1,6 +1,6 @@
 # FinOps Module with OpenCost
 
-[![Codecov](https://codecov.io/gh/openriti-platform/community-modules/branch/main/graph/badge.svg?flag=finops-opencost)](https://app.codecov.io/gh/openriti-platform/community-modules?flags%5B0%5D=finops-opencost)
+[![Codecov](https://codecov.io/gh/openriti-platform/ecosystem-modules/branch/main/graph/badge.svg?flag=finops-opencost)](https://app.codecov.io/gh/openriti-platform/ecosystem-modules?flags%5B0%5D=finops-opencost)
 
 This module provides FinOps capabilities for OpenRiti using [OpenCost](https://opencost.io/), an open source cost monitoring tool for Kubernetes.
 
@@ -9,7 +9,7 @@ It bundles OpenCost together with an adapter — a Go service that the OpenRiti 
 ## Prerequisites
 
 - [OpenRiti](https://openriti.dev) must be installed with the **observability plane** enabled for this module to work.
-- [Prometheus metrics module](https://github.com/openriti-platform/community-modules/tree/main/observability-metrics-prometheus) must be installed to provide the metrics that OpenCost and the Observer consume.
+- [Prometheus metrics module](https://github.com/openriti-platform/ecosystem-modules/tree/main/observability-metrics-prometheus) must be installed to provide the metrics that OpenCost and the Observer consume.
 
 ## Deploy Helm chart
 

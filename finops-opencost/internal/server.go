@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/api/gen"
 )
 
 type contextKey string

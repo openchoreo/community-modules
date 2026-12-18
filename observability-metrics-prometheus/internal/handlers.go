@@ -19,10 +19,10 @@ import (
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/k8s"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/observer"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/k8s"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 const (

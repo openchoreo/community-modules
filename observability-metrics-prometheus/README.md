@@ -1,6 +1,6 @@
 # Observability Metrics Module with Prometheus
 
-[![Codecov](https://codecov.io/gh/openriti-platform/community-modules/branch/main/graph/badge.svg?flag=observability-metrics-prometheus)](https://app.codecov.io/gh/openriti-platform/community-modules?flags%5B0%5D=observability-metrics-prometheus)
+[![Codecov](https://codecov.io/gh/openriti-platform/ecosystem-modules/branch/main/graph/badge.svg?flag=observability-metrics-prometheus)](https://app.codecov.io/gh/openriti-platform/ecosystem-modules?flags%5B0%5D=observability-metrics-prometheus)
 
 This module collects and stores metrics using [Prometheus](https://prometheus.io).
 

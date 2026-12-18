@@ -16,8 +16,8 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
-	osearch "github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
+	osearch "github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 const sharedRuleName = "api-development-1a2b3c4d-error-logs"

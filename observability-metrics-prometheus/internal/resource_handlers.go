@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 // QueryResourceMetrics queries Prometheus for the CPU and memory metrics of one Resource in one environment.

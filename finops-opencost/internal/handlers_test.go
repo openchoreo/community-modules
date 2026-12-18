@@ -14,10 +14,10 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/api/gen"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/observer"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/opencost"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/recommend"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/opencost"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/recommend"
 )
 
 const componentUID = "14e6fe2a-820a-481e-9a96-018e86a241fa"

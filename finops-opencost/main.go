@@ -10,10 +10,10 @@ import (
 	"os/signal"
 	"syscall"
 
-	app "github.com/openriti-platform/community-modules/finops-opencost/internal"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/observer"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/opencost"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/recommend"
+	app "github.com/openriti-platform/ecosystem-modules/finops-opencost/internal"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/opencost"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/recommend"
 )
 
 func main() {

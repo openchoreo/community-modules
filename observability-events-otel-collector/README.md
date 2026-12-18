@@ -1,6 +1,6 @@
 # Observability Events Collector (OpenTelemetry)
 
-[![Codecov](https://codecov.io/gh/openriti-platform/community-modules/branch/main/graph/badge.svg?flag=observability-events-otel-collector)](https://app.codecov.io/gh/openriti-platform/community-modules?flags%5B0%5D=observability-events-otel-collector)
+[![Codecov](https://codecov.io/gh/openriti-platform/ecosystem-modules/branch/main/graph/badge.svg?flag=observability-events-otel-collector)](https://app.codecov.io/gh/openriti-platform/ecosystem-modules?flags%5B0%5D=observability-events-otel-collector)
 
 This module deploys a purpose-built [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/)
 distribution that collects **Kubernetes events** cluster-wide and enriches each

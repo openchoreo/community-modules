@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/api/gen"
-	"github.com/openriti-platform/community-modules/observability-metrics-prometheus/internal/prometheus"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-metrics-prometheus/internal/prometheus"
 )
 
 // createMockPrometheusServer creates a test HTTP server that mocks Prometheus API

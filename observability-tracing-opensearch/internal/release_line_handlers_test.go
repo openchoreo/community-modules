@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openriti-platform/community-modules/observability-tracing-opensearch/internal/api/gen"
-	"github.com/openriti-platform/community-modules/observability-tracing-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-tracing-opensearch/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-tracing-opensearch/internal/opensearch"
 )
 
 // newReleaseLineTestHandler serves an empty OpenSearch result and records the last search body.

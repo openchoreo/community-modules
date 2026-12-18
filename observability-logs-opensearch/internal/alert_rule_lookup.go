@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/opensearch"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/opensearch"
 )
 
 // ruleMonitor is the monitor of an alert rule.

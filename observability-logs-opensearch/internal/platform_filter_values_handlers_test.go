@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/openriti-platform/community-modules/observability-logs-opensearch/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/observability-logs-opensearch/internal/api/gen"
 )
 
 // filterValuesServer stands in for OpenSearch, returning the given terms buckets and

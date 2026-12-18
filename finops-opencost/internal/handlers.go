@@ -13,10 +13,10 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/api/gen"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/observer"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/opencost"
-	"github.com/openriti-platform/community-modules/finops-opencost/internal/recommend"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/api/gen"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/observer"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/opencost"
+	"github.com/openriti-platform/ecosystem-modules/finops-opencost/internal/recommend"
 )
 
 // maxRecommendationConcurrency bounds the number of in-flight Observer metrics

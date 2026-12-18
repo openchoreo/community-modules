@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # This data plane's Azure settings, read by every Azure Composition in the
@@ -13,7 +13,7 @@ metadata:
   name: azure
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 data:
   # An existing resource group. The Compositions only reference it by name;
   # they never create or delete it.

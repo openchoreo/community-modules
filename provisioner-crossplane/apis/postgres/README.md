@@ -51,7 +51,7 @@ spec:
 A Resource, from [`samples/resource.yaml`](samples/resource.yaml):
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Resource
 metadata:
   name: orders-db

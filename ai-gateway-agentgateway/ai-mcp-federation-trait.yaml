@@ -9,12 +9,12 @@
 #   - Centralized JWT authentication for all tool access
 #   - Per-environment rate limiting
 #   - Single MCP_GATEWAY_URL env var injected into the component, plus
-#     X_OPENCHOREO_COMPONENT on a release line
+#     X_OPENRITI_COMPONENT on a release line
 #
 # The trait creates an AgentgatewayBackend with all MCP targets,
 # an HTTPRoute, and optional auth/rate-limit AgentgatewayPolicies.
 #
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: ai-mcp-federation
@@ -30,7 +30,7 @@ spec:
           description: "Name of the Agent Gateway resource on the data plane"
         gatewayNamespace:
           type: string
-          default: "openchoreo-data-plane"
+          default: "openriti-data-plane"
           description: "Namespace of the Agent Gateway resource"
         gatewayListenerName:
           type: string
@@ -146,7 +146,7 @@ spec:
           rules:
             - matches:
                 - headers:
-                    - name: x-openchoreo-component
+                    - name: x-openriti-component
                       value: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'
               backendRefs:
                 - name: ${metadata.name}-${trait.instanceName}
@@ -214,16 +214,16 @@ spec:
           value:
             name: MCP_GATEWAY_URL
             value: "http://${parameters.gatewayName}.${parameters.gatewayNamespace}:3000"
-    # X_OPENCHOREO_COMPONENT — header value for a release line's route, unless
+    # X_OPENRITI_COMPONENT — header value for a release line's route, unless
     # ai-llm-routing already added it
     - target:
         group: apps
         version: v1
         kind: Deployment
-        where: '${metadata.releaseLineName != "" && !resource.spec.template.spec.containers[0].?env.orValue([]).exists(e, e.name == "X_OPENCHOREO_COMPONENT")}'
+        where: '${metadata.releaseLineName != "" && !resource.spec.template.spec.containers[0].?env.orValue([]).exists(e, e.name == "X_OPENRITI_COMPONENT")}'
       operations:
         - op: add
           path: /spec/template/spec/containers/0/env/-
           value:
-            name: X_OPENCHOREO_COMPONENT
+            name: X_OPENRITI_COMPONENT
             value: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName}'

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # A Workload that consumes `orders-db`. Each output of the ResourceType is
@@ -8,7 +8,7 @@
 #
 # `password` reaches the container as a secretKeyRef to a Secret on the data
 # plane; the value never passes through the control plane.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: orders-api

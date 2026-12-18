@@ -1,4 +1,4 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: mi-data-service
@@ -12,7 +12,7 @@ spec:
   autoDeploy: true
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: mi-data-service

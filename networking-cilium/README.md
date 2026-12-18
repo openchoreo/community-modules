@@ -1,6 +1,6 @@
 # Networking Module with Cilium
 
-This module enables advanced network security and observability in OpenChoreo using [Cilium](https://cilium.io/).
+This module enables advanced network security and observability in OpenRiti using [Cilium](https://cilium.io/).
 
 ## Features
 
@@ -24,9 +24,9 @@ This module enables advanced network security and observability in OpenChoreo us
 ## Prerequisites
 
 - [Cilium](https://cilium.io/) must be installed on the dataplane Kubernetes clusters and configured as the Container Network Interface (CNI) plugin.
-- [OpenChoreo](https://openchoreo.dev) must be installed with the **observability plane** enabled. If you want network observability, one of the following community modules must also be installed to serve the HTTP metrics and runtime cell diagram from the Hubble data this module produces:
-  - [observability-metrics-prometheus](https://github.com/openchoreo/community-modules/tree/main/observability-metrics-prometheus)
-  - [observability-metrics-aws-cloudwatch](https://github.com/openchoreo/community-modules/tree/main/observability-metrics-aws-cloudwatch)
+- [OpenRiti](https://openriti.dev) must be installed with the **observability plane** enabled. If you want network observability, one of the following community modules must also be installed to serve the HTTP metrics and runtime cell diagram from the Hubble data this module produces:
+  - [observability-metrics-prometheus](https://github.com/openriti-platform/ecosystem-modules/tree/main/observability-metrics-prometheus)
+  - [observability-metrics-aws-cloudwatch](https://github.com/openriti-platform/ecosystem-modules/tree/main/observability-metrics-aws-cloudwatch)
 
 ## Configuration
 
@@ -74,22 +74,22 @@ This module enables advanced network security and observability in OpenChoreo us
    --helm-set envoy.httpRetryCount=0
    ```
 
-2. Add the annotation `openchoreo.dev/networkpolicyprovider: cilium` to the `DataPlane` or `ClusterDataPlane` resources which points to the kubernetes cluster with Cilium configured.
+2. Add the annotation `openriti.dev/networkpolicyprovider: cilium` to the `DataPlane` or `ClusterDataPlane` resources which points to the kubernetes cluster with Cilium configured.
 
 Example:
 
 ```bash
-kubectl annotate clusterdataplanes.openchoreo.dev default openchoreo.dev/networkpolicyprovider=cilium --overwrite
+kubectl annotate clusterdataplanes.openriti.dev default openriti.dev/networkpolicyprovider=cilium --overwrite
 ```
 
-3. Add `HUBBLE_RELAY_ADDR` environment variable to OpenChoreo Cluster Agent system component to query from hubble relay.
+3. Add `HUBBLE_RELAY_ADDR` environment variable to OpenRiti Cluster Agent system component to query from hubble relay.
 
 Example:
 
 ```bash
-helm upgrade --install openchoreo-data-plane oci://cr.openchoreo.dev/openchoreo/helm-charts/openchoreo-data-plane \
-  --version 1.2.0 \
-  --namespace openchoreo-data-plane \
+helm upgrade --install openriti-data-plane oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-data-plane \
+  --version 0.0.0-latest-dev \
+  --namespace openriti-data-plane \
   --create-namespace \
   --reuse-values \
   --set "clusterAgent.extraEnvs[0].name=HUBBLE_RELAY_ADDR" \
@@ -103,7 +103,7 @@ Verify that the annotation has correctly been set in the `DataPlane`/`ClusterDat
 Example:
 
 ```bash
-kubectl describe clusterdataplanes.openchoreo.dev default | grep "openchoreo.dev/networkpolicyprovider"
+kubectl describe clusterdataplanes.openriti.dev default | grep "openriti.dev/networkpolicyprovider"
 ```
 
 Verify if `CiliumNetworkPolicy` resources are generated instead of `NetworkPolicy` resources in dataplane cluster
@@ -116,11 +116,11 @@ kubectl get ciliumnetworkpolicies.cilium.io -A
 
 ## Compatibility
 
-This module integrates Cilium, OpenChoreo, and an observability metrics module (an OpenChoreo community module), and is compatible with the following versions.
+This module integrates Cilium, OpenRiti, and an observability metrics module (an OpenRiti community module), and is compatible with the following versions.
 
 | Component                                | Compatible Version | Notes                         |
 | :--------------------------------------- | :----------------- | :---------------------------- |
 | **Cilium**                               | `1.19.x`           |                               |
-| **OpenChoreo**                           | `>=1.1.x`          | Requires `1.2.x` for Wirelogs |
-| **Observability-Metrics-Prometheus**     | `0.6.x`            | OpenChoreo community module   |
-| **Observability-Metrics-AWS-CloudWatch** | `0.3.x`            | OpenChoreo community module   |
+| **OpenRiti**                           | `>=1.1.x`          | Requires `1.2.x` for Wirelogs |
+| **Observability-Metrics-Prometheus**     | `0.6.x`            | OpenRiti community module   |
+| **Observability-Metrics-AWS-CloudWatch** | `0.3.x`            | OpenRiti community module   |

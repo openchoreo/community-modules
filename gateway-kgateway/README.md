@@ -1,6 +1,6 @@
-# kgateway API Management Module for OpenChoreo Data Plane
+# kgateway API Management Module for OpenRiti Data Plane
 
-This module adds API management capabilities to OpenChoreo components using kgateway's native CRDs. It supports JWT authentication, local rate limiting, and response header modification — all configured declaratively via the `kgateway-api-management` ClusterTrait.
+This module adds API management capabilities to OpenRiti components using kgateway's native CRDs. It supports JWT authentication, local rate limiting, and response header modification — all configured declaratively via the `kgateway-api-management` ClusterTrait.
 
 ## Table of Contents
 
@@ -16,7 +16,7 @@ This module adds API management capabilities to OpenChoreo components using kgat
 
 ## Overview
 
-kgateway is installed by default as part of the OpenChoreo data plane. It handles all Gateway API resources (Gateway, HTTPRoute) and routes traffic to component services. This module extends kgateway with API management policies by applying the `kgateway-api-management` ClusterTrait to components.
+kgateway is installed by default as part of the OpenRiti data plane. It handles all Gateway API resources (Gateway, HTTPRoute) and routes traffic to component services. This module extends kgateway with API management policies by applying the `kgateway-api-management` ClusterTrait to components.
 
 You only need this module if you want to add API management features (JWT auth, rate limiting, response headers) to your components using kgateway's native capabilities.
 
@@ -25,7 +25,7 @@ You only need this module if you want to add API management features (JWT auth, 
 ### Key Design Decisions
 
 - **kgateway-native**: Uses kgateway's own CRDs (TrafficPolicy, GatewayExtension, Backend) — no external API management platform required.
-- **No control plane changes**: kgateway is already installed with OpenChoreo. This module only adds a ClusterTrait and RBAC permissions.
+- **No control plane changes**: kgateway is already installed with OpenRiti. This module only adds a ClusterTrait and RBAC permissions.
 - **JWT provider as infrastructure**: Identity provider configuration (issuer, JWKS URL) is set once in the trait YAML. Component authors only toggle `jwt.enabled: true/false`.
 - **Per-component isolation**: Each component gets its own Backend, GatewayExtension, BackendTLSPolicy, and TrafficPolicy resources. Deleting one component does not affect others.
 - **Per-route policies**: Each TrafficPolicy targets a specific HTTPRoute identified by the `endpointName` parameter.
@@ -34,18 +34,18 @@ You only need this module if you want to add API management features (JWT auth, 
 
 ## Compatibility
 
-kgateway is built on the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) and is installed as part of the OpenChoreo data plane. The table below lists the kgateway and Gateway API versions that each OpenChoreo release installs by default. Use these versions when installing the gateway manually or verifying an existing cluster.
+kgateway is built on the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) and is installed as part of the OpenRiti data plane. The table below lists the kgateway and Gateway API versions that each OpenRiti release installs by default. Use these versions when installing the gateway manually or verifying an existing cluster.
 
-| OpenChoreo version | Kubernetes Gateway API | kgateway |
+| OpenRiti version | Kubernetes Gateway API | kgateway |
 | ------------------ | ---------------------- | -------- |
 | v0.x.x             | v1.4.1                 | v2.2.1   |
 | v1.0.x             | v1.4.1                 | v2.2.1   |
 | v1.1.x             | v1.4.1                 | v2.2.1   |
 | v1.2.x             | v1.5.1                 | v2.3.1   |
 
-> **Note:** kgateway requires the Gateway API CRDs to be installed in the cluster before it is deployed. OpenChoreo install scripts handle this automatically. The Gateway API version above is the minimum that ships with each OpenChoreo release; newer compatible versions generally work but are not officially verified.
+> **Note:** kgateway requires the Gateway API CRDs to be installed in the cluster before it is deployed. OpenRiti install scripts handle this automatically. The Gateway API version above is the minimum that ships with each OpenRiti release; newer compatible versions generally work but are not officially verified.
 >
-> **Release lines:** the `kgateway-api-management` trait attaches its policies to each release line's own HTTPRoute, which needs OpenChoreo v1.4.0 or later. For OpenChoreo v1.3.x and earlier, apply `kgateway-api-management-trait.yaml` from commit [`a87c195`](https://github.com/openchoreo/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-kgateway/kgateway-api-management-trait.yaml).
+> **Release lines:** the `kgateway-api-management` trait attaches its policies to each release line's own HTTPRoute, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `kgateway-api-management-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/ecosystem-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-kgateway/kgateway-api-management-trait.yaml).
 
 ---
 
@@ -53,7 +53,7 @@ kgateway is built on the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.i
 
 ### Prerequisites
 
-- An existing OpenChoreo deployment with the data plane installed (kgateway is included by default)
+- An existing OpenRiti deployment with the data plane installed (kgateway is included by default)
 - kubectl configured with cluster access
 
 ### Step 1: Grant RBAC Permissions
@@ -85,7 +85,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane
 EOF
 ```
 
@@ -160,7 +160,7 @@ All TrafficPolicies should show `ACCEPTED: True` and `ATTACHED: True`.
 ### JWT Authentication Only
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-service
@@ -220,7 +220,7 @@ traits:
         enabled: true
         headers:
           - name: X-Powered-By
-            value: OpenChoreo
+            value: OpenRiti
           - name: X-Gateway
             value: kgateway
 ```
@@ -229,7 +229,7 @@ traits:
 
 ## How It Works
 
-The trait uses OpenChoreo's template rendering pipeline to create kgateway resources in the component's data plane namespace. Each feature creates its own set of resources:
+The trait uses OpenRiti's template rendering pipeline to create kgateway resources in the component's data plane namespace. Each feature creates its own set of resources:
 
 ### JWT Authentication (`jwt.enabled: true`)
 
@@ -254,7 +254,7 @@ Creates one resource:
 
 ### Resource Naming
 
-All resources are named using `${metadata.name}-${trait.instanceName}-<suffix>` to ensure per-component isolation. The TrafficPolicy `targetRefs` use `oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)` to match the HTTPRoute name generated by the ComponentType, so a release line's policies attach to that line's own HTTPRoute.
+All resources are named using `${metadata.name}-${trait.instanceName}-<suffix>` to ensure per-component isolation. The TrafficPolicy `targetRefs` use `riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)` to match the HTTPRoute name generated by the ComponentType, so a release line's policies attach to that line's own HTTPRoute.
 
 ---
 
@@ -267,7 +267,7 @@ All resources are named using `${metadata.name}-${trait.instanceName}-<suffix>` 
 kubectl get trafficpolicy.gateway.kgateway.dev -n <data-plane-namespace> -o wide
 
 # Check kgateway controller logs for errors
-kubectl logs -n openchoreo-control-plane -l app.kubernetes.io/name=kgateway --tail=50 | grep -i error
+kubectl logs -n openriti-control-plane -l app.kubernetes.io/name=kgateway --tail=50 | grep -i error
 ```
 
 Common causes:
@@ -282,7 +282,7 @@ The JWKS endpoint is reachable but returning an error. Enable debug logging on t
 
 ```bash
 # Check the response status code in gateway logs
-kubectl logs -n openchoreo-data-plane -l app.kubernetes.io/name=gateway-default --tail=100 | grep -i "status code"
+kubectl logs -n openriti-data-plane -l app.kubernetes.io/name=gateway-default --tail=100 | grep -i "status code"
 ```
 
 Common causes:
@@ -314,4 +314,4 @@ To remove the API management module:
      -p='[{"op": "remove", "path": "/spec/allowedTraits/2"}]'
    ```
 
-> **Note:** kgateway itself is part of the OpenChoreo data plane and should not be removed.
+> **Note:** kgateway itself is part of the OpenRiti data plane and should not be removed.

@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # A ClusterProjectType that provisions the cell namespace and a baseline Kubewarden
@@ -28,19 +28,19 @@
 # Adding this resource produces a new ProjectRelease. Existing ProjectReleaseBindings
 # stay pinned to their current release until you point them at it, so the policy rolls
 # out per environment on your schedule.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterProjectType
 metadata:
   name: governed
   annotations:
-    openchoreo.dev/display-name: Governed Project Type
-    openchoreo.dev/description: >-
+    openriti.dev/display-name: Governed Project Type
+    openriti.dev/description: >-
       Provisions the cell namespace and a baseline Kubewarden admission policy per
       environment. Use as a starting point for projects that must enforce a
       security baseline as part of the project definition rather than through a
       cluster-wide policy.
   labels:
-    openchoreo.dev/name: governed
+    openriti.dev/name: governed
 spec:
   environmentConfigs:
     openAPIV3Schema:
@@ -63,7 +63,7 @@ spec:
         kind: Namespace
         metadata:
           name: ${metadata.namespace}
-          labels: ${oc_merge(metadata.labels, environmentConfigs.namespaceLabels)}
+          labels: ${riti_merge(metadata.labels, environmentConfigs.namespaceLabels)}
           annotations: ${environmentConfigs.namespaceAnnotations}
 
     - id: cell-baseline-policy

@@ -1,7 +1,7 @@
 apiVersion: v1
 data:
   values.yaml: |
-    # Default values for the Open Choreo Gateway chart.
+    # Default values for the OpenRiti Gateway chart.
     # This file is intended to be exhaustive and well documented; adjust per environment.
     
     nameOverride: ""
@@ -274,7 +274,7 @@ data:
           jwtauth_v1:
             keymanagers:
             - name: ThunderKeyManager
-              issuer: http://thunder.openchoreo.localhost:8080
+              issuer: http://thunder.openriti.localhost:8080
               jwks:
                 remote:
                   uri: http://thunder-service.thunder:8090/oauth2/jwks
@@ -386,7 +386,7 @@ data:
             admin: 9092
             metrics: 9091
         controlPlane:
-          host: wso2am-acp-service.openchoreo-control-plane:9443
+          host: wso2am-acp-service.openriti-control-plane:9443
           port: 9443
           token:
             value: "019e5e87-9cba-730a-af90-99b5bdb88eb8.G9wPihxNkvpK1Vl3cH4YoOlrytlo9jkRV17RSAjM4eI"
@@ -565,7 +565,7 @@ data:
           annotations: {}
           podAnnotations: {}
           podLabels:
-            openchoreo.dev/system-component: gateway
+            openriti.dev/system-component: gateway
           priorityClassName: ""
           livenessProbe:
             exec:
@@ -598,4 +598,4 @@ data:
 kind: ConfigMap
 metadata:
   name: api-platform-operator-gateway-values
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane

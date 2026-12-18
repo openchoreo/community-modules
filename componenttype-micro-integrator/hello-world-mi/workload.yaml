@@ -1,5 +1,5 @@
 # workload.yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 metadata:
   name: hello-world-mi
 endpoints:

@@ -1,8 +1,8 @@
 # Data Service MI
 
-A REST API that exposes employee data from a MySQL database, built with Choreo Integrator. This sample deploys three components on OpenChoreo: a MySQL database, a one-time database initializer, and the MI data service.
+A REST API that exposes employee data from a MySQL database, built with Choreo Integrator. This sample deploys three components on OpenRiti: a MySQL database, a one-time database initializer, and the MI data service.
 
-**Source:** [openchoreo/community-modules — data-service-mi](https://github.com/openchoreo/community-modules/tree/main/componenttype-micro-integrator/data-service-mi)
+**Source:** [openriti-platform/ecosystem-modules — data-service-mi](https://github.com/openriti-platform/ecosystem-modules/tree/main/componenttype-micro-integrator/data-service-mi)
 
 ## Endpoints
 
@@ -13,7 +13,7 @@ POST /services/RDBMSDataService/Employee               →  Creates a new employ
 
 ## Prerequisites
 
-- OpenChoreo cluster running with control plane, data plane, and workflow plane installed.
+- OpenRiti cluster running with control plane, data plane, and workflow plane installed.
 - The `deployment/micro-integrator` component type and `micro-integrator-builder` workflow applied from the parent directory:
 
 ```bash
@@ -51,7 +51,7 @@ You should see both `mysql-development-*` and `db-init-development-*` reach `1/1
 3. Complete the required fields in the create form: enter `mi-data-service` as the **Component Name**.
 
 4. Set the deployment source to **Build from Source**, select **wso2-micro-integrator** as the build workflow, then provide the Git repository URL, branch, and application path:
-   - Repository URL: `https://github.com/openchoreo/community-modules`
+   - Repository URL: `https://github.com/openriti-platform/ecosystem-modules`
    - Branch: `main`
    - Application path: `./componenttype-micro-integrator/data-service-mi/micro-integrator-ds`
 
@@ -78,15 +78,15 @@ Read the host, path, and port from the ReleaseBinding endpoint status. Use eithe
 
 ```bash
 HOSTNAME=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=mi-data-service \
+  -l openriti.dev/component=mi-data-service \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.http.host}')
 
 PATH_PREFIX=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=mi-data-service \
+  -l openriti.dev/component=mi-data-service \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.http.path}')
 
 PORT=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=mi-data-service \
+  -l openriti.dev/component=mi-data-service \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.http.port}')
 
 echo "Base URL: http://${HOSTNAME}:${PORT}${PATH_PREFIX}"
@@ -96,15 +96,15 @@ echo "Base URL: http://${HOSTNAME}:${PORT}${PATH_PREFIX}"
 
 ```bash
 HOSTNAME=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=mi-data-service \
+  -l openriti.dev/component=mi-data-service \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.https.host}')
 
 PATH_PREFIX=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=mi-data-service \
+  -l openriti.dev/component=mi-data-service \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.https.path}')
 
 PORT=$(kubectl get releasebinding -n default \
-  -l openchoreo.dev/component=mi-data-service \
+  -l openriti.dev/component=mi-data-service \
   -o jsonpath='{.items[0].status.endpoints[0].externalURLs.https.port}')
 
 echo "Base URL: https://${HOSTNAME}:${PORT}${PATH_PREFIX}"
@@ -113,7 +113,7 @@ echo "Base URL: https://${HOSTNAME}:${PORT}${PATH_PREFIX}"
 ## Try it out
 
 Replace `<BASE_URL>` with the value from the step above, for example:
-`http://development-default.openchoreoapis.localhost:8443/mi-data-service-endpoint-1`
+`http://development-default.openritiapis.localhost:8443/mi-data-service-endpoint-1`
 
 ### Read an employee
 

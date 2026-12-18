@@ -1,6 +1,6 @@
-# Apache APISIX Gateway Module for OpenChoreo Data Plane
+# Apache APISIX Gateway Module for OpenRiti Data Plane
 
-This document provides comprehensive documentation for integrating [Apache APISIX](https://apisix.apache.org/) as the API gateway in the OpenChoreo data plane, replacing the default kgateway (Envoy-based) implementation.
+This document provides comprehensive documentation for integrating [Apache APISIX](https://apisix.apache.org/) as the API gateway in the OpenRiti data plane, replacing the default kgateway (Envoy-based) implementation.
 
 ## Table of Contents
 
@@ -17,7 +17,7 @@ This document provides comprehensive documentation for integrating [Apache APISI
 
 ## Overview
 
-OpenChoreo uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenChoreo ComponentTypes.
+OpenRiti uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenRiti ComponentTypes.
 
 The Apache APISIX module replaces the default kgateway (Envoy) with [Apache APISIX](https://apisix.apache.org/) and the [APISIX Ingress Controller](https://apisix.apache.org/docs/ingress-controller/getting-started/), providing advanced API management capabilities such as rate limiting, authentication, request/response transformation, and observability — all through Kubernetes-native CRDs.
 
@@ -25,7 +25,7 @@ The Apache APISIX module replaces the default kgateway (Envoy) with [Apache APIS
 
 ### Key Design Decisions
 
-- **Standard Gateway API as the contract**: OpenChoreo components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
+- **Standard Gateway API as the contract**: OpenRiti components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
 - **APISIX Ingress Controller 2.x (Gateway API path)**: This module uses the controller's native Gateway API support (the `apisix.apache.org/v1alpha1` CRD family — `GatewayProxy`, `PluginConfig`, `Consumer`), not the legacy `ApisixRoute` (`apisix.apache.org/v2`) CRDs.
 - **Plugins bound via `ExtensionRef`**: API management policies are expressed as an APISIX `PluginConfig` and attached to an `HTTPRoute` rule through a Gateway API `ExtensionRef` filter — no annotations on the route.
 - **Helm-driven configuration**: The `gatewayClassName` in the data plane Helm chart determines which gateway controller processes the `Gateway` CR and its routes.
@@ -35,22 +35,22 @@ The Apache APISIX module replaces the default kgateway (Envoy) with [Apache APIS
 
 ## Compatibility
 
-Apache APISIX is a pluggable replacement for the default kgateway in the OpenChoreo data plane. This module installs APISIX independently of OpenChoreo via the official Helm charts, so the APISIX version is not tied to your OpenChoreo release — the APISIX Ingress Controller implements the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/).
+Apache APISIX is a pluggable replacement for the default kgateway in the OpenRiti data plane. This module installs APISIX independently of OpenRiti via the official Helm charts, so the APISIX version is not tied to your OpenRiti release — the APISIX Ingress Controller implements the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/).
 
-The table below lists the APISIX versions this module targets against the Gateway API version each OpenChoreo release installs with its data plane:
+The table below lists the APISIX versions this module targets against the Gateway API version each OpenRiti release installs with its data plane:
 
-| OpenChoreo version | Kubernetes Gateway API | `apisix` chart | `apisix-ingress-controller` chart | APISIX Ingress Controller | Apache APISIX |
+| OpenRiti version | Kubernetes Gateway API | `apisix` chart | `apisix-ingress-controller` chart | APISIX Ingress Controller | Apache APISIX |
 | ------------------ | ---------------------- | -------------- | --------------------------------- | ------------------------- | ------------- |
 | v0.x.x             | v1.4.1                 | 2.15.0         | 1.2.0                             | 2.1.0                     | 3.17.0        |
 | v1.0.x             | v1.4.1                 | 2.15.0         | 1.2.0                             | 2.1.0                     | 3.17.0        |
 | v1.1.x             | v1.4.1                 | 2.15.0         | 1.2.0                             | 2.1.0                     | 3.17.0        |
 | v1.2.x             | v1.5.1                 | 2.15.0         | 1.2.0                             | 2.1.0                     | 3.17.0        |
 
-> **⚠️ Gateway API support caveat:** The APISIX Ingress Controller **2.x line bundles Kubernetes Gateway API v1.3.0**. The Gateway API versions OpenChoreo ships — **v1.4.1 and v1.5.1 — are newer than APISIX's bundled version**, so this combination is *ahead of APISIX's documented Gateway API version*.
+> **⚠️ Gateway API support caveat:** The APISIX Ingress Controller **2.x line bundles Kubernetes Gateway API v1.3.0**. The Gateway API versions OpenRiti ships — **v1.4.1 and v1.5.1 — are newer than APISIX's bundled version**, so this combination is *ahead of APISIX's documented Gateway API version*.
 >
-> In practice the controller consumes only the stable Gateway API surface this module relies on (`Gateway`, `HTTPRoute v1`, `parentRefs`/`backendRefs`, rule-level filters including `ExtensionRef`), which is unchanged across v1.3–v1.5. This module was **verified end-to-end on OpenChoreo v1.2.x (Gateway API v1.5.1)** with the versions above — rate limiting (429), key-auth (401→200), and response headers all functioned. Gateway API features introduced in v1.4/v1.5 may not be supported by the 2.x controller.
+> In practice the controller consumes only the stable Gateway API surface this module relies on (`Gateway`, `HTTPRoute v1`, `parentRefs`/`backendRefs`, rule-level filters including `ExtensionRef`), which is unchanged across v1.3–v1.5. This module was **verified end-to-end on OpenRiti v1.2.x (Gateway API v1.5.1)** with the versions above — rate limiting (429), key-auth (401→200), and response headers all functioned. Gateway API features introduced in v1.4/v1.5 may not be supported by the 2.x controller.
 >
-> **Gateway API integration is new in APISIX Ingress Controller 2.0 (released December 2025).** Pin the chart versions above for reproducibility. One consequence of the bundled v1.3.0 CRDs: the controller chart's CRDs must be installed selectively so they don't downgrade OpenChoreo's Gateway API v1.5.1 — see [Step 3](#step-3-install-the-apisix-ingress-controller).
+> **Gateway API integration is new in APISIX Ingress Controller 2.0 (released December 2025).** Pin the chart versions above for reproducibility. One consequence of the bundled v1.3.0 CRDs: the controller chart's CRDs must be installed selectively so they don't downgrade OpenRiti's Gateway API v1.5.1 — see [Step 3](#step-3-install-the-apisix-ingress-controller).
 >
 > The `apisix-api-configuration` trait itself uses only the stable `apisix.apache.org/v1alpha1` `PluginConfig` API and the APISIX plugin schemas (`limit-count`, `key-auth`, `response-rewrite`), which are unaffected by Gateway API version differences.
 
@@ -58,7 +58,7 @@ The table below lists the APISIX versions this module targets against the Gatewa
 
 ## High-Level Architecture
 
-### Gateway Integration in OpenChoreo
+### Gateway Integration in OpenRiti
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -130,7 +130,7 @@ The table below lists the APISIX versions this module targets against the Gatewa
 | **GatewayProxy**               | `apisix.apache.org/v1alpha1` CRD that tells the controller how to connect to the APISIX data plane (admin API endpoint + key)  |
 | **Gateway CR**                 | Kubernetes Gateway API resource that defines listeners (ports, protocols, TLS). Created by Helm during data plane installation  |
 | **GatewayClass**               | Declares that `apisix.apache.org/apisix-ingress-controller` handles Gateway CRs with class `apisix`                            |
-| **HTTPRoute**                  | Gateway API route resource. Created by OpenChoreo per component. References the Gateway CR via `parentRefs`                     |
+| **HTTPRoute**                  | Gateway API route resource. Created by OpenRiti per component. References the Gateway CR via `parentRefs`                     |
 | **PluginConfig**               | APISIX CRD holding a bundle of plugins. Bound to an HTTPRoute rule via an `ExtensionRef` filter                                |
 | **Consumer**                   | APISIX CRD holding a credential (API key, basic-auth user, JWT key) consumed by the auth plugins                              |
 
@@ -173,7 +173,7 @@ Pod (application container)
 
 ### Prerequisites
 
-- An existing OpenChoreo deployment, with or without the default kgateway installed
+- An existing OpenRiti deployment, with or without the default kgateway installed
 - Helm 3.x
 - kubectl configured with cluster access
 - cert-manager installed (for TLS certificate management)
@@ -185,7 +185,7 @@ Pod (application container)
 If the data plane was previously deployed with kgateway, remove the existing Gateway CR so it can be recreated with the APISIX GatewayClass:
 
 ```bash
-kubectl delete gateway gateway-default -n openchoreo-data-plane
+kubectl delete gateway gateway-default -n openriti-data-plane
 ```
 
 > **Single cluster mode:** Do not remove the kgateway controller, GatewayClass, or its deployments. The control plane and observability plane gateways depend on kgateway. Only the data plane gateway is pluggable.
@@ -195,8 +195,8 @@ In multi-cluster deployments where the data plane runs on a separate cluster, kg
 ```bash
 # Multi-cluster only: remove kgateway entirely from the data plane cluster
 kubectl delete gatewayclass kgateway
-kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
-kubectl delete svc -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
+kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openriti-data-plane
+kubectl delete svc -l app.kubernetes.io/name=kgateway -n openriti-data-plane
 ```
 
 ### Step 2: Install Apache APISIX (data plane)
@@ -213,7 +213,7 @@ helm repo update
 # controller can reach it.
 helm install apisix apisix/apisix \
   --version 2.15.0 \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --set service.type=LoadBalancer \
   --set service.http.servicePort=19080 \
   --set service.http.containerPort=19080 \
@@ -225,7 +225,7 @@ helm install apisix apisix/apisix \
 # Wait for APISIX to be ready
 kubectl wait --for=condition=ready pod \
   -l app.kubernetes.io/name=apisix \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -233,25 +233,25 @@ kubectl wait --for=condition=ready pod \
 
 #### Label the APISIX gateway pods
 
-The data plane NetworkPolicy only admits traffic to component pods from pods carrying the `openchoreo.dev/system-component=gateway` label. The APISIX chart has no value for custom pod labels, so patch the Deployment (this recreates the pods with the label):
+The data plane NetworkPolicy only admits traffic to component pods from pods carrying the `openriti.dev/system-component=gateway` label. The APISIX chart has no value for custom pod labels, so patch the Deployment (this recreates the pods with the label):
 
 ```bash
-kubectl patch deployment apisix -n openchoreo-data-plane --type merge \
-  -p '{"spec":{"template":{"metadata":{"labels":{"openchoreo.dev/system-component":"gateway"}}}}}'
+kubectl patch deployment apisix -n openriti-data-plane --type merge \
+  -p '{"spec":{"template":{"metadata":{"labels":{"openriti.dev/system-component":"gateway"}}}}}'
 ```
 
 > **Note:** A later `helm upgrade` re-renders the Deployment without this label, so re-apply the patch after upgrading APISIX. Without the label, requests to component pods are dropped (connection reset / timeout) even though routing is otherwise correct.
 
 ### Step 3: Install the APISIX Ingress Controller
 
-The controller chart bundles **two** sets of CRDs in its `crds/` directory: `apisixic-crds.yaml` (the `apisix.apache.org` CRDs this module needs) and `gwapi-crds.yaml` (Kubernetes Gateway API **v1.3.0**). OpenChoreo already installs Gateway API **v1.5.1** and enforces a `ValidatingAdmissionPolicy` (`safe-upgrades.gateway.networking.k8s.io`) that **rejects installing Gateway API CRDs older than v1.5.0**. If you let Helm install the bundled CRDs, the install fails:
+The controller chart bundles **two** sets of CRDs in its `crds/` directory: `apisixic-crds.yaml` (the `apisix.apache.org` CRDs this module needs) and `gwapi-crds.yaml` (Kubernetes Gateway API **v1.3.0**). OpenRiti already installs Gateway API **v1.5.1** and enforces a `ValidatingAdmissionPolicy` (`safe-upgrades.gateway.networking.k8s.io`) that **rejects installing Gateway API CRDs older than v1.5.0**. If you let Helm install the bundled CRDs, the install fails:
 
 ```
 ... gateways.gateway.networking.k8s.io is forbidden: ValidatingAdmissionPolicy
 'safe-upgrades.gateway.networking.k8s.io' ... Installing CRDs with version before v1.5.0 is prohibited
 ```
 
-So install the APISIX CRDs **only**, and install the controller with `--skip-crds` (leaving OpenChoreo's Gateway API v1.5.1 CRDs untouched):
+So install the APISIX CRDs **only**, and install the controller with `--skip-crds` (leaving OpenRiti's Gateway API v1.5.1 CRDs untouched):
 
 ```bash
 # 1. Pull the chart and apply ONLY the apisix.apache.org CRDs (skip the bundled Gateway API CRDs)
@@ -263,12 +263,12 @@ kubectl apply --server-side -f apisix-ingress-controller/crds/apisixic-crds.yaml
 # and config.disableGatewayAPI=false (Gateway API enabled), so no overrides are needed.
 helm install apisix-ingress-controller apisix/apisix-ingress-controller \
   --version 1.2.0 \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --skip-crds
 
 kubectl wait --for=condition=ready pod \
   -l app.kubernetes.io/name=apisix-ingress-controller \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -284,13 +284,13 @@ apiVersion: apisix.apache.org/v1alpha1
 kind: GatewayProxy
 metadata:
   name: apisix-proxy-config
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
 spec:
   provider:
     type: ControlPlane
     controlPlane:
       endpoints:
-        - http://apisix-admin.openchoreo-data-plane.svc.cluster.local:9180
+        - http://apisix-admin.openriti-data-plane.svc.cluster.local:9180
       auth:
         type: AdminKey
         adminKey:
@@ -320,11 +320,11 @@ kubectl get gatewayclass apisix
 
 ### Step 6: Deploy the Data Plane with APISIX
 
-Install or upgrade the OpenChoreo data plane Helm chart with the APISIX `gatewayClassName`:
+Install or upgrade the OpenRiti data plane Helm chart with the APISIX `gatewayClassName`:
 
 ```bash
-helm upgrade openchoreo-data-plane oci://cr.openchoreo.dev/openchoreo/helm-charts/openchoreo-data-plane \
-  --version 0.0.0-latest-dev --namespace openchoreo-data-plane \
+helm upgrade openriti-data-plane oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-data-plane \
+  --version 0.0.0-latest-dev --namespace openriti-data-plane \
   --set gateway.gatewayClassName=apisix \
   --set gateway.httpPort=19080 \
   --set gateway.httpsPort=19443 --reuse-values
@@ -334,10 +334,10 @@ This creates the `gateway-default` Gateway CR referencing the `apisix` GatewayCl
 
 ### Step 7: Link the Gateway to the GatewayProxy
 
-The APISIX controller needs the Gateway CR to reference the GatewayProxy (the data plane connection config) via `spec.infrastructure.parametersRef`. Patch the OpenChoreo-managed Gateway CR:
+The APISIX controller needs the Gateway CR to reference the GatewayProxy (the data plane connection config) via `spec.infrastructure.parametersRef`. Patch the OpenRiti-managed Gateway CR:
 
 ```bash
-kubectl patch gateway gateway-default -n openchoreo-data-plane --type merge -p '{
+kubectl patch gateway gateway-default -n openriti-data-plane --type merge -p '{
   "spec": {
     "infrastructure": {
       "parametersRef": {
@@ -353,7 +353,7 @@ kubectl patch gateway gateway-default -n openchoreo-data-plane --type merge -p '
 Verify the Gateway becomes programmed:
 
 ```bash
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 # PROGRAMMED should be True
 ```
 
@@ -383,7 +383,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane
 EOF
 ```
 
@@ -419,7 +419,7 @@ kubectl get pods -A
 The trait renders one `PluginConfig` (bundling the enabled plugins) in the component's data plane namespace and adds an `ExtensionRef` filter to the HTTPRoute. Verify:
 
 ```bash
-DP_NS=$(kubectl get httproute -A -l openchoreo.dev/component=greeter-service \
+DP_NS=$(kubectl get httproute -A -l openriti.dev/component=greeter-service \
   -o jsonpath='{.items[0].metadata.namespace}')
 kubectl get pluginconfig -n "$DP_NS" -o jsonpath='{.items[0].spec.plugins[*].name}'
 # limit-count key-auth response-rewrite
@@ -429,11 +429,11 @@ kubectl get pluginconfig -n "$DP_NS" -o jsonpath='{.items[0].spec.plugins[*].nam
 
 The `apisix-api-configuration` trait can enable `key-auth` on routes. The plugin only enforces credential presence — the credential itself lives in an APISIX `Consumer`.
 
-> **Important:** Create the Consumer in the **same namespace as the Gateway CR (`openchoreo-data-plane`)**, not the component's data plane namespace. The Consumer's `gatewayRef` resolves the Gateway in the Consumer's own namespace; if the Gateway isn't found there, the credential never syncs and every request returns `401 Invalid API key`.
+> **Important:** Create the Consumer in the **same namespace as the Gateway CR (`openriti-data-plane`)**, not the component's data plane namespace. The Consumer's `gatewayRef` resolves the Gateway in the Consumer's own namespace; if the Gateway isn't found there, the credential never syncs and every request returns `401 Invalid API key`.
 
 ```bash
 # Create the Consumer with a key-auth credential, in the Gateway's namespace
-kubectl apply -n openchoreo-data-plane -f - <<EOF
+kubectl apply -n openriti-data-plane -f - <<EOF
 apiVersion: apisix.apache.org/v1alpha1
 kind: Consumer
 metadata:
@@ -449,7 +449,7 @@ spec:
 EOF
 
 # The Consumer should report Available=True once synced
-kubectl get consumer test-user -n openchoreo-data-plane \
+kubectl get consumer test-user -n openriti-data-plane \
   -o jsonpath='{.status.conditions[?(@.type=="Available")].reason}'
 # ResourceSynced
 ```
@@ -457,17 +457,17 @@ kubectl get consumer test-user -n openchoreo-data-plane \
 **Invoke the greeter service through APISIX:**
 
 ```bash
-curl "http://development-default.openchoreoapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenChoreo" \
+curl "http://development-default.openritiapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenRiti" \
   -H "apikey: my-test-api-key" -v
 ```
 
 Expected response:
 
 ```
-Hello, OpenChoreo!
+Hello, OpenRiti!
 ```
 
-The response includes the `X-Gateway: APISIX` / `X-Managed-By: OpenChoreo` headers added by the `response-rewrite` plugin, and (when rate limiting is enabled) `X-RateLimit-*` headers. Requests without a valid `apikey` are rejected with `401`; once the per-minute limit is exceeded, APISIX returns `429 Too many requests`.
+The response includes the `X-Gateway: APISIX` / `X-Managed-By: OpenRiti` headers added by the `response-rewrite` plugin, and (when rate limiting is enabled) `X-RateLimit-*` headers. Requests without a valid `apikey` are rejected with `401`; once the per-minute limit is exceeded, APISIX returns `429 Too many requests`.
 
 **Cleanup:**
 
@@ -475,7 +475,7 @@ The response includes the `X-Gateway: APISIX` / `X-Managed-By: OpenChoreo` heade
 
 ```bash
 kubectl delete component greeter-service -n default
-kubectl delete consumer test-user -n openchoreo-data-plane
+kubectl delete consumer test-user -n openriti-data-plane
 ```
 
 ---
@@ -505,7 +505,7 @@ The `apisix-api-configuration` trait provides declarative API management for com
 
 ### How It Works
 
-The trait uses OpenChoreo's template rendering pipeline to:
+The trait uses OpenRiti's template rendering pipeline to:
 
 1. **Create one `PluginConfig`** — its `plugins` list is assembled dynamically with CEL list-concatenation: each enabled feature contributes a plugin entry (`limit-count`, the chosen auth plugin, `response-rewrite`), and disabled features contribute nothing. No no-op placeholder plugin is needed.
 
@@ -516,7 +516,7 @@ The trait uses OpenChoreo's template rendering pipeline to:
 ### Example Usage
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-service
@@ -543,7 +543,7 @@ spec:
           enabled: true
           headers:
             - "X-Gateway:APISIX"
-            - "X-Managed-By:OpenChoreo"
+            - "X-Managed-By:OpenRiti"
 ```
 
 This produces a single PluginConfig with three plugins and an HTTPRoute carrying one `ExtensionRef` filter. The rate limit can be overridden per environment via ReleaseBinding `traitEnvironmentConfigs`:
@@ -561,15 +561,15 @@ traitEnvironmentConfigs:
 
 ### Helm Values Reference
 
-The following values control gateway behavior in the OpenChoreo data plane Helm chart:
+The following values control gateway behavior in the OpenRiti data plane Helm chart:
 
 | Value                         | Type   | Default                        | Description                                                                  |
 | ----------------------------- | ------ | ------------------------------ | ---------------------------------------------------------------------------- |
 | `gateway.gatewayClassName`    | string | `"kgateway"`                   | GatewayClass name referenced by the Gateway CR. Set to `"apisix"` for APISIX |
 | `gateway.httpPort`            | int    | `9080`                         | HTTP listener port                                                           |
 | `gateway.httpsPort`           | int    | `9443`                         | HTTPS listener port                                                          |
-| `gateway.tls.hostname`        | string | `"*.openchoreoapis.localhost"` | Wildcard hostname for TLS certificate                                        |
-| `gateway.tls.certificateRefs` | string | `"openchoreo-gateway-tls"`     | Secret name for the TLS certificate                                          |
+| `gateway.tls.hostname`        | string | `"*.openritiapis.localhost"` | Wildcard hostname for TLS certificate                                        |
+| `gateway.tls.certificateRefs` | string | `"openriti-gateway-tls"`     | Secret name for the TLS certificate                                          |
 | `gateway.infrastructure`      | object | `{}`                           | Gateway infrastructure config (e.g. `parametersRef`, LB annotations)        |
 
 ### ClusterDataPlane/DataPlane CR Gateway Configuration
@@ -583,9 +583,9 @@ kubectl patch clusterdataplane default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-default",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 19080
           }
@@ -658,17 +658,17 @@ filters:
 
 ```bash
 # Check APISIX and controller pods
-kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/name=apisix
-kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/name=apisix-ingress-controller
+kubectl get pods -n openriti-data-plane -l app.kubernetes.io/name=apisix
+kubectl get pods -n openriti-data-plane -l app.kubernetes.io/name=apisix-ingress-controller
 
 # Check the Gateway CR programmed status
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 
 # View controller logs
-kubectl logs -n openchoreo-data-plane -l app.kubernetes.io/name=apisix-ingress-controller -f
+kubectl logs -n openriti-data-plane -l app.kubernetes.io/name=apisix-ingress-controller -f
 
 # View APISIX proxy logs
-kubectl logs -n openchoreo-data-plane -l app.kubernetes.io/name=apisix -f
+kubectl logs -n openriti-data-plane -l app.kubernetes.io/name=apisix -f
 ```
 
 ### Accessing the APISIX Admin API
@@ -677,7 +677,7 @@ The Admin API provides runtime visibility into APISIX's configuration:
 
 ```bash
 # Port-forward to the Admin API
-kubectl port-forward -n openchoreo-data-plane svc/apisix-admin 9180:9180 &
+kubectl port-forward -n openriti-data-plane svc/apisix-admin 9180:9180 &
 
 # List configured routes
 curl http://localhost:9180/apisix/admin/routes \
@@ -698,13 +698,13 @@ curl http://localhost:9180/apisix/admin/consumers \
 helm repo update apisix
 
 helm upgrade apisix apisix/apisix \
-  --namespace openchoreo-data-plane --reuse-values
+  --namespace openriti-data-plane --reuse-values
 
 helm upgrade apisix-ingress-controller apisix/apisix-ingress-controller \
-  --namespace openchoreo-data-plane --reuse-values
+  --namespace openriti-data-plane --reuse-values
 
-kubectl rollout status deployment/apisix -n openchoreo-data-plane
-kubectl rollout status deployment/apisix-ingress-controller -n openchoreo-data-plane
+kubectl rollout status deployment/apisix -n openriti-data-plane
+kubectl rollout status deployment/apisix-ingress-controller -n openriti-data-plane
 ```
 
 ### TLS Certificate Renewal
@@ -712,8 +712,8 @@ kubectl rollout status deployment/apisix-ingress-controller -n openchoreo-data-p
 If using cert-manager, certificates are renewed automatically. To check certificate status:
 
 ```bash
-kubectl get certificate -n openchoreo-data-plane
-kubectl get secret openchoreo-gateway-tls -n openchoreo-data-plane -o jsonpath='{.metadata.annotations}'
+kubectl get certificate -n openriti-data-plane
+kubectl get secret openriti-gateway-tls -n openriti-data-plane -o jsonpath='{.metadata.annotations}'
 ```
 
 ### Troubleshooting
@@ -721,7 +721,7 @@ kubectl get secret openchoreo-gateway-tls -n openchoreo-data-plane -o jsonpath='
 **Gateway not PROGRAMMED**
 
 ```bash
-kubectl describe gateway gateway-default -n openchoreo-data-plane
+kubectl describe gateway gateway-default -n openriti-data-plane
 ```
 
 Common causes:
@@ -796,7 +796,7 @@ service:
 
 ```bash
 # Scale the APISIX proxy
-kubectl scale deployment apisix -n openchoreo-data-plane --replicas=3
+kubectl scale deployment apisix -n openriti-data-plane --replicas=3
 ```
 
 For production, also move rate-limit counting to Redis (`policy: redis`) so limits are enforced consistently across replicas, and run a highly-available etcd (or use the controller's standalone API-driven mode).

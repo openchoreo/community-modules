@@ -1,11 +1,11 @@
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterWorkflow
 metadata:
   name: micro-integrator-builder
   labels:
-    openchoreo.dev/workflow-type: "component"
+    openriti.dev/workflow-type: "component"
   annotations:
-    openchoreo.dev/description: "Containerize Choreo Integrator projects from a Maven-based integration project"
+    openriti.dev/description: "Containerize Choreo Integrator projects from a Maven-based integration project"
 spec:
   workflowPlaneRef:
     kind: ClusterWorkflowPlane
@@ -26,12 +26,12 @@ spec:
             url:
               type: string
               description: "Git repository URL"
-              x-openchoreo-component-parameter-repository-url: true
+              x-openriti-component-parameter-repository-url: true
             secretRef:
               type: string
               default: ""
               description: "Secret reference name for private repository Git credentials (optional for public repos)"
-              x-openchoreo-component-parameter-repository-secret-ref: true
+              x-openriti-component-parameter-repository-secret-ref: true
             revision:
               type: object
               default: {}
@@ -40,17 +40,17 @@ spec:
                   type: string
                   default: main
                   description: "Git branch to checkout"
-                  x-openchoreo-component-parameter-repository-branch: true
+                  x-openriti-component-parameter-repository-branch: true
                 commit:
                   type: string
                   default: ""
                   description: "Git commit SHA (optional, defaults to latest on branch)"
-                  x-openchoreo-component-parameter-repository-commit: true
+                  x-openriti-component-parameter-repository-commit: true
             appPath:
               type: string
               default: "."
               description: "Path to the Choreo Integrator integration project (must contain pom.xml) relative to the repository root"
-              x-openchoreo-component-parameter-repository-app-path: true
+              x-openriti-component-parameter-repository-app-path: true
   runTemplate:
     apiVersion: argoproj.io/v1alpha1
     kind: Workflow
@@ -61,9 +61,9 @@ spec:
       arguments:
         parameters:
           - name: component-name
-            value: ${metadata.labels['openchoreo.dev/component']}
+            value: ${metadata.labels['openriti.dev/component']}
           - name: project-name
-            value: ${metadata.labels['openchoreo.dev/project']}
+            value: ${metadata.labels['openriti.dev/project']}
           - name: workflowrun-name
             value: ${metadata.workflowRunName}
           - name: namespace-name
@@ -77,7 +77,7 @@ spec:
           - name: app-path
             value: ${parameters.repository.appPath}
           - name: image-name
-            value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
+            value: ${metadata.namespaceName}-${metadata.labels['openriti.dev/project']}-${metadata.labels['openriti.dev/component']}
           - name: image-tag
             value: v1
           - name: git-secret
@@ -134,7 +134,7 @@ spec:
                 storage: 5Gi
   externalRefs:
     - id: git-secret-reference
-      apiVersion: openchoreo.dev/v1alpha1
+      apiVersion: openriti.dev/v1alpha1
       kind: SecretReference
       name: ${parameters.repository.secretRef}
   resources:
@@ -161,7 +161,7 @@ spec:
               "secretKey": secret.secretKey,
               "remoteRef": {
                 "key": secret.remoteRef.key,
-                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : oc_omit()
+                "property": has(secret.remoteRef.property) && secret.remoteRef.property != "" ? secret.remoteRef.property : riti_omit()
               }
             })}
     - id: registry-push-secret

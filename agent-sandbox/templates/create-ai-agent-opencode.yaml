@@ -5,12 +5,12 @@ metadata:
   title: OpenCode Agent
   description: Run the multi-provider OpenCode CLI in a kernel-isolated sandbox.
   tags:
-    - openchoreo
+    - openriti
     - ai-agent
     - opencode
 spec:
   type: Component
-  owner: openchoreo
+  owner: openriti
 
   # Injects the logged-in user's token so the create action authorizes as them.
   EXPERIMENTAL_formDecorators:
@@ -25,7 +25,7 @@ spec:
         project_namespace:
           title: Project & Namespace
           type: object
-          description: The OpenChoreo project and namespace to create the component in.
+          description: The OpenRiti project and namespace to create the component in.
           ui:field: ProjectNamespaceField
         name:
           title: Component Name

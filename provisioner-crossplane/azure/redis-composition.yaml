@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds a RedisInstance as an Azure Managed Redis instance.
@@ -22,10 +22,10 @@ metadata:
   name: redis-azure
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   compositeTypeRef:
-    apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+    apiVersion: crossplane.community.openriti.dev/v1alpha1
     kind: RedisInstance
   mode: Pipeline
   pipeline:
@@ -64,7 +64,7 @@ spec:
             {{- /* Managed Redis names are unique per region, up to 60
                    characters. The RedisInstance name only covers the Resource
                    and the environment, so add a hash of its namespace, which
-                   differs per OpenChoreo namespace and project. If the result
+                   differs per OpenRiti namespace and project. If the result
                    is too long, keep it unique with a hash of the full name. A
                    cache that already exists keeps its name. */}}
             {{- $azureName := printf "%s%s-%s" $settings.namePrefix $xr.metadata.name ($xr.metadata.namespace | sha256sum | trunc 8) }}
@@ -138,7 +138,7 @@ spec:
             ---
             {{- /* No resource-name annotation: this updates the
                    RedisInstance's own status instead of composing one. */}}
-            apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+            apiVersion: crossplane.community.openriti.dev/v1alpha1
             kind: RedisInstance
             status:
               address: {{ $address }}

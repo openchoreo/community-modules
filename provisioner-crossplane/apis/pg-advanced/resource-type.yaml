@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # PostgreSQL that can be maintained once provisioned, backed by Crossplane.
@@ -22,16 +22,16 @@
 #     network          firewall rules
 #     configuration     server parameters: connections, memory, timeouts and
 #                       logging
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterResourceType
 metadata:
   name: postgres-crossplane-advanced
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
   annotations:
-    openchoreo.dev/local-dev-addresses: client=outputs.host:outputs.port
-    openchoreo.dev/description: >-
+    openriti.dev/local-dev-addresses: client=outputs.host:outputs.port
+    openriti.dev/description: >-
       PostgreSQL provisioned by Crossplane that can be maintained once
       provisioned: scaling, storage growth, version upgrades, maintenance
       windows, firewall rules and server parameters.
@@ -229,7 +229,7 @@ spec:
     - id: instance
       readyWhen: "${has(applied.instance.status.conditions) && applied.instance.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}"
       template:
-        apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+        apiVersion: crossplane.community.openriti.dev/v1alpha1
         kind: AdvancedPostgresInstance
         metadata:
           name: ${metadata.name}

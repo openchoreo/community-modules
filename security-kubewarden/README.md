@@ -1,24 +1,24 @@
-# Kubewarden Integration for OpenChoreo Data Plane
+# Kubewarden Integration for OpenRiti Data Plane
 
-This integration enforces security policies on OpenChoreo workloads using
+This integration enforces security policies on OpenRiti workloads using
 [Kubewarden](https://kubewarden.io/), with policies from
 [Artifact Hub](https://artifacthub.io/packages/search?kind=13).
 
-Kubewarden runs in the data plane and validates the Kubernetes resources OpenChoreo applies there.
+Kubewarden runs in the data plane and validates the Kubernetes resources OpenRiti applies there.
 When a policy rejects a resource, the deployment fails and the reason appears on the component's
 `ReleaseBinding`.
 
 ## Features
 
-- Enforce admission policies on the Kubernetes resources OpenChoreo deploys to the data plane
+- Enforce admission policies on the Kubernetes resources OpenRiti deploys to the data plane
 - Scope policies by namespace, project, environment, or a platform-engineer-defined label, using
-  labels OpenChoreo already sets on cell namespaces
+  labels OpenRiti already sets on cell namespaces
 - Attach a baseline policy to a `ProjectType` so it is promoted between environments with the
   project
 
 ## Install
 
-Install the Kubewarden admission controller into the cluster running the OpenChoreo **data plane**.
+Install the Kubewarden admission controller into the cluster running the OpenRiti **data plane**.
 
 From version 1.37 Kubewarden ships as a single chart, `kubewarden/admission-controller`. The older
 `kubewarden-controller`, `kubewarden-crds`, and `kubewarden-defaults` charts are still published but
@@ -42,26 +42,26 @@ kubectl get policyservers
 kubectl get pods -n kubewarden
 ```
 
-## Scoping policies to OpenChoreo workloads
+## Scoping policies to OpenRiti workloads
 
 > [!WARNING]
 > A `ClusterAdmissionPolicy` applies to the whole cluster unless you scope it. The data plane
-> cluster runs more than your workloads: OpenChoreo's own components live in
-> `openchoreo-data-plane`, and in a single-cluster setup such as the k3d quick start, the control
+> cluster runs more than your workloads: OpenRiti's own components live in
+> `openriti-data-plane`, and in a single-cluster setup such as the k3d quick start, the control
 > plane, identity provider, and observability plane run there too. An unscoped policy governs all of
-> them, and a restrictive one can stop OpenChoreo from working.
+> them, and a restrictive one can stop OpenRiti from working.
 
 Scope every policy to the cell namespaces that hold your workloads.
 
 Projects live in a namespace on the control plane. For each (namespace, project, environment),
-OpenChoreo creates a **cell namespace** in the data plane and labels it:
+OpenRiti creates a **cell namespace** in the data plane and labels it:
 
 | Label | Value |
 | :---- | :---- |
-| `openchoreo.dev/managed-by` | `renderedrelease-controller` |
-| `openchoreo.dev/namespace` | Namespace the project belongs to |
-| `openchoreo.dev/project` | Project name |
-| `openchoreo.dev/environment` | Environment name |
+| `openriti.dev/managed-by` | `renderedrelease-controller` |
+| `openriti.dev/namespace` | Namespace the project belongs to |
+| `openriti.dev/project` | Project name |
+| `openriti.dev/environment` | Environment name |
 
 A `ClusterAdmissionPolicy` selects cell namespaces with these labels, using `matchExpressions`.
 
@@ -75,10 +75,10 @@ kubectl get validatingwebhookconfiguration clusterwide-<policy-name> \
 Common scopes:
 
 ```yaml
-# All OpenChoreo cell namespaces, every project and environment
+# All OpenRiti cell namespaces, every project and environment
 namespaceSelector:
   matchExpressions:
-    - key: openchoreo.dev/managed-by
+    - key: openriti.dev/managed-by
       operator: In
       values: ["renderedrelease-controller"]
 ```
@@ -87,10 +87,10 @@ namespaceSelector:
 # Production only
 namespaceSelector:
   matchExpressions:
-    - key: openchoreo.dev/managed-by
+    - key: openriti.dev/managed-by
       operator: In
       values: ["renderedrelease-controller"]
-    - key: openchoreo.dev/environment
+    - key: openriti.dev/environment
       operator: In
       values: ["production"]
 ```
@@ -99,22 +99,22 @@ namespaceSelector:
 # One project, all environments
 namespaceSelector:
   matchExpressions:
-    - key: openchoreo.dev/managed-by
+    - key: openriti.dev/managed-by
       operator: In
       values: ["renderedrelease-controller"]
-    - key: openchoreo.dev/namespace
+    - key: openriti.dev/namespace
       operator: In
       values: ["acme"]
-    - key: openchoreo.dev/project
+    - key: openriti.dev/project
       operator: In
       values: ["checkout"]
 ```
 
-`openchoreo.dev/project` holds the project *name*, which is unique within a namespace but not across
-namespaces. Pair it with `openchoreo.dev/namespace` when more than one namespace is in use.
+`openriti.dev/project` holds the project *name*, which is unique within a namespace but not across
+namespaces. Pair it with `openriti.dev/namespace` when more than one namespace is in use.
 
-Keep `openchoreo.dev/managed-by` in every selector, so a policy only applies to namespaces
-OpenChoreo created.
+Keep `openriti.dev/managed-by` in every selector, so a policy only applies to namespaces
+OpenRiti created.
 
 ### Scoping by a custom label
 
@@ -139,7 +139,7 @@ Then scope the policy to the label instead of an environment name:
 ```yaml
 namespaceSelector:
   matchExpressions:
-    - key: openchoreo.dev/managed-by
+    - key: openriti.dev/managed-by
       operator: In
       values: ["renderedrelease-controller"]
     - key: compliance-tier
@@ -153,7 +153,7 @@ and not in development.
 ## Applying policies directly
 
 The [`policies/`](policies) directory has three examples, each wrapping a policy from Artifact Hub
-and scoped to OpenChoreo cell namespaces. Edit the settings to match your own rules before applying.
+and scoped to OpenRiti cell namespaces. Edit the settings to match your own rules before applying.
 
 | File | Enforces |
 | :--- | :------- |
@@ -169,7 +169,7 @@ kubectl apply -f policies/no-latest-tag.yaml
 
 # A policy takes up to about a minute to become active while its module is pulled.
 # It evaluates nothing during that window.
-kubectl get clusteradmissionpolicy openchoreo-no-latest-tag -o wide
+kubectl get clusteradmissionpolicy openriti-no-latest-tag -o wide
 ```
 
 A policy only sees a workload when something is applied, so a component that is already running
@@ -186,7 +186,7 @@ Read the results as described in [Where policy results appear](#where-policy-res
 switch to enforcement once only the workloads you intend to block are reported:
 
 ```bash
-kubectl patch clusteradmissionpolicy openchoreo-no-latest-tag \
+kubectl patch clusteradmissionpolicy openriti-no-latest-tag \
   --type=merge -p '{"spec":{"mode":"protect"}}'
 ```
 
@@ -205,7 +205,7 @@ The two approaches serve different purposes and can be used together.
 
 | | `ClusterAdmissionPolicy` | ProjectType `AdmissionPolicy` |
 | :--- | :--- | :--- |
-| Applies to | Any namespace, including ones OpenChoreo does not manage | Cell namespaces of projects using that ProjectType |
+| Applies to | Any namespace, including ones OpenRiti does not manage | Cell namespaces of projects using that ProjectType |
 | Rollout | Applied directly, takes effect immediately | Cut as a new ProjectRelease, promoted per environment |
 | Scoping | `namespaceSelector` | Inherent to the namespace, nothing to configure |
 
@@ -276,7 +276,7 @@ selector.
 
 When removing this setup, revert the ProjectType and let the bindings finish cleaning up **before**
 deleting the RBAC. If the agent loses `delete` permission while policies still exist, cleanup fails
-silently and leaves an enforcing policy that OpenChoreo can no longer remove.
+silently and leaves an enforcing policy that OpenRiti can no longer remove.
 
 ## What a rejection looks like
 
@@ -291,11 +291,11 @@ kubectl get releasebinding <component>-<environment> -n <namespace> \
 ```
 Failed to apply resources to target plane: failed to apply resource
 deployment-checkout-development-a43512ee: admission webhook
-"clusterwide-openchoreo-no-latest-tag.kubewarden.admission" denied the request:
+"clusterwide-openriti-no-latest-tag.kubewarden.admission" denied the request:
 not allowed, reported errors: tags not allowed: latest
 ```
 
-In the OpenChoreo portal the environment shows a failed state on the component's **Deploy** tab,
+In the OpenRiti portal the environment shows a failed state on the component's **Deploy** tab,
 and **View details** shows the full message including the policy that rejected it. The **Runtime
 Health** card stays green, because the previous version is still serving.
 
@@ -309,7 +309,7 @@ Two things to know about the resulting state:
 
 ## Where policy results appear
 
-A `protect` rejection reaches OpenChoreo, because the apply fails. A `monitor` violation does not,
+A `protect` rejection reaches OpenRiti, because the apply fails. A `monitor` violation does not,
 because the apply succeeds. To see what a policy is flagging, read the audit scanner's reports on
 the data plane:
 
@@ -320,7 +320,7 @@ kubectl get reports.openreports.io -A -o jsonpath=\
 
 ```text
 Deployment/echo-websocket-service-development-a43512ee
-    openchoreo-trusted-registry: not allowed, reported errors: registries not allowed: docker.io
+    openriti-trusted-registry: not allowed, reported errors: registries not allowed: docker.io
 ```
 
 The scanner rewrites these on each run, hourly by default, so reports lag a change by up to that
@@ -337,8 +337,8 @@ The policy server log has the individual admission decisions:
 kubectl logs -n kubewarden -l kubewarden/policy-server=default
 ```
 
-Reports cover every namespace on the cluster, including ones OpenChoreo does not manage, and reading
-them needs data plane access rather than anything surfaced through OpenChoreo. Kubewarden also ships
+Reports cover every namespace on the cluster, including ones OpenRiti does not manage, and reading
+them needs data plane access rather than anything surfaced through OpenRiti. Kubewarden also ships
 [Policy Reporter](https://kyverno.github.io/policy-reporter/), a dashboard over the same reports,
 which is not installed by default (`auditScanner.policyReporter`). The reports above carry
 everything it displays, so it is optional. See the
@@ -347,7 +347,7 @@ everything it displays, so it is optional. See the
 ## Choosing policies
 
 [Artifact Hub](https://artifacthub.io/packages/search?kind=13) hosts the Kubewarden policy library.
-Useful starting points for OpenChoreo workloads:
+Useful starting points for OpenRiti workloads:
 
 | Policy | Enforces |
 | :----- | :------- |
@@ -398,4 +398,4 @@ of a reinstall, those policies would again take effect.
 | Component | Compatible version | Notes |
 | :-------- | :----------------- | :---- |
 | **Kubewarden** | `1.37.x` | Chart `kubewarden/admission-controller` 6.x. Earlier versions use three separate charts. |
-| **OpenChoreo** | `1.2.x` | Verified against 1.2.2. Requires the `openchoreo.dev/*` labels on cell namespaces. |
+| **OpenRiti** | `1.2.x` | Verified against 1.2.2. Requires the `openriti.dev/*` labels on cell namespaces. |

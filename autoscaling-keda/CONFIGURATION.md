@@ -143,7 +143,7 @@ The HTTP path needs a specific shape from the component type:
 
 - A Deployment named `${metadata.name}`
 - A Service named `${metadata.componentName}`, or `${metadata.componentLineName}` on a release line
-- Exactly one external `HTTPRoute` carrying the `openchoreo.dev/endpoint-visibility: external` label
+- Exactly one external `HTTPRoute` carrying the `openriti.dev/endpoint-visibility: external` label
 - For service-style path routing, a `URLRewrite` filter is expected. For web-application-style host routing, the trait adds a hostname-only `URLRewrite` filter.
 
 Any `ClusterComponentType` that produces this shape can allow the trait by adding `keda-scaling` to its `allowedTraits` list. See the README's Install step 3 for the patch command. The change takes effect right away, with no delete or recreate needed.
@@ -166,7 +166,7 @@ The trait doesn't expose every `ScaledObject` field as a parameter. Fields like 
 
 Attaching the trait to a component is what activates it; there's no data-plane flag. The trait assumes every data plane the component promotes across runs KEDA, so it renders KEDA objects unconditionally when attached.
 
-This is deliberately simpler than a per-data-plane backend switch. Heterogeneous fleets, where only some data planes run KEDA (or run a different scaling backend entirely), need a consistent cross-plane mechanism that OpenChoreo doesn't have yet. Until then, keep the data planes in a component's promotion path identical. If a plane in that path doesn't run KEDA, don't attach the trait to components that promote onto it.
+This is deliberately simpler than a per-data-plane backend switch. Heterogeneous fleets, where only some data planes run KEDA (or run a different scaling backend entirely), need a consistent cross-plane mechanism that OpenRiti doesn't have yet. Until then, keep the data planes in a component's promotion path identical. If a plane in that path doesn't run KEDA, don't attach the trait to components that promote onto it.
 
 ### Rendering modes
 
@@ -181,7 +181,7 @@ The three HTTP-mode `HTTPRoute` patches (repoint the `backendRef`, add the `requ
 
 ### In-cluster wake: the ExternalName alias mechanism
 
-OpenChoreo connection bindings inject the callee's in-cluster Service URL (`http://<component>.<ns>.svc.cluster.local:<port>`). Left alone, that URL goes straight to the Deployment pods and gets refused while the service sleeps.
+OpenRiti connection bindings inject the callee's in-cluster Service URL (`http://<component>.<ns>.svc.cluster.local:<port>`). Left alone, that URL goes straight to the Deployment pods and gets refused while the service sleeps.
 
 In HTTP mode the trait closes that gap. Below, `<name>` is `${metadata.componentName}`, or `${metadata.componentLineName}` on a release line:
 
@@ -195,7 +195,7 @@ The Service is born as ExternalName on first render, so there's no ClusterIP-to-
 
 Two constraints force the single-endpoint shape.
 
-First, OpenChoreo gives a component a single Service (one DNS name, possibly many ports), and connection bindings inject that one name. Every endpoint on the component is reached as the same host (`<component>.<ns>.svc.cluster.local`), differing only by port. The KEDA interceptor routes purely by the `Host` header and strips the port first, so it can't tell two endpoints on the same component apart. A second endpoint would be forwarded to the wrong port without warning. So there can be only one endpoint.
+First, OpenRiti gives a component a single Service (one DNS name, possibly many ports), and connection bindings inject that one name. Every endpoint on the component is reached as the same host (`<component>.<ns>.svc.cluster.local`), differing only by port. The KEDA interceptor routes purely by the `Host` header and strips the port first, so it can't tell two endpoints on the same component apart. A second endpoint would be forwarded to the wrong port without warning. So there can be only one endpoint.
 
 Second, a CNAME can't remap ports. An ExternalName Service is a DNS CNAME, so a caller hitting the component on its endpoint port lands on the interceptor on that same port. The endpoint port has to be one the interceptor already answers on. The multiport Service (`keda-interceptor-multiport.yaml`) fronts the interceptor on a set of common ports for exactly this reason, so you're not pinned to a single port. That's why the endpoint port has to be in `wakeablePorts`.
 
@@ -235,7 +235,7 @@ The HTTP service never wakes, scale-up doesn't work, and the HPA shows a `cpu` m
 kubectl get scaledobject -n <wl-ns> -o jsonpath='{.items[0].spec.triggers}'
 ```
 
-Every request 504s after about 60 seconds, even though the pod wakes and is Ready. The interceptor pods are missing the `openchoreo.dev/system-component` label, so the component's NetworkPolicy drops the interceptor's forwards. Re-install the HTTP add-on with the `additionalLabels` flag from the README and check:
+Every request 504s after about 60 seconds, even though the pod wakes and is Ready. The interceptor pods are missing the `openriti.dev/system-component` label, so the component's NetworkPolicy drops the interceptor's forwards. Re-install the HTTP add-on with the `additionalLabels` flag from the README and check:
 
 ```bash
 kubectl get pods -n keda --show-labels
@@ -250,7 +250,7 @@ kubectl get backends.gateway.kgateway.dev,httproute -n <wl-ns> -o yaml
 The agent can't create ScaledObjects (RBAC forbidden in the cluster-agent logs). Confirm the RBAC was applied and bound to the right ServiceAccount:
 
 ```bash
-kubectl get clusterrolebinding openchoreo-cluster-agent-keda -o yaml
+kubectl get clusterrolebinding openriti-cluster-agent-keda -o yaml
 ```
 
 In-cluster (service-to-service) calls don't wake the service. Confirm the callee's Service became an ExternalName:

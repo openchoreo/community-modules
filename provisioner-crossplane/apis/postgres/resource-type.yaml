@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # A Postgres ResourceType backed by Crossplane. Apply on the control plane.
@@ -11,16 +11,16 @@
 #
 # Outputs match the other Postgres ResourceTypes (host, port, database,
 # username, password), so a Workload's envBindings carry over unchanged.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterResourceType
 metadata:
   name: postgres-crossplane
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
   annotations:
-    openchoreo.dev/local-dev-addresses: client=outputs.host:outputs.port
-    openchoreo.dev/description: >-
+    openriti.dev/local-dev-addresses: client=outputs.host:outputs.port
+    openriti.dev/description: >-
       PostgreSQL provisioned by Crossplane. Where it runs is decided by the
       data plane, through the Postgres Composition installed there.
 spec:
@@ -66,7 +66,7 @@ spec:
     - id: instance
       readyWhen: "${has(applied.instance.status.conditions) && applied.instance.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}"
       template:
-        apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+        apiVersion: crossplane.community.openriti.dev/v1alpha1
         kind: PostgresInstance
         metadata:
           name: ${metadata.name}

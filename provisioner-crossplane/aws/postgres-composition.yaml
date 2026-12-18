@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds a PostgresInstance as an Amazon RDS for PostgreSQL instance.
@@ -20,10 +20,10 @@ metadata:
   name: postgres-aws
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   compositeTypeRef:
-    apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+    apiVersion: crossplane.community.openriti.dev/v1alpha1
     kind: PostgresInstance
   mode: Pipeline
   pipeline:
@@ -60,7 +60,7 @@ spec:
                    letter, with no two hyphens in a row and no hyphen at the
                    end. The PostgresInstance name only covers the Resource and
                    the environment, so add a hash of its namespace, which
-                   differs per OpenChoreo namespace and project. If the result
+                   differs per OpenRiti namespace and project. If the result
                    is too long, or had characters to replace or hyphens to
                    collapse, keep it unique with a hash of the full name. An
                    instance that already exists keeps its identifier. */}}
@@ -120,7 +120,7 @@ spec:
             ---
             {{- /* No resource-name annotation: this updates the
                    PostgresInstance's own status instead of composing one. */}}
-            apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+            apiVersion: crossplane.community.openriti.dev/v1alpha1
             kind: PostgresInstance
             status:
               port: 5432

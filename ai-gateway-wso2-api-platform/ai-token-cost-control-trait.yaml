@@ -40,7 +40,7 @@
 #   - "ai-token-cost-control" is listed in the ComponentType's allowedTraits.
 #
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: ai-token-cost-control
@@ -55,7 +55,7 @@ spec:
           description: "Name of the Choreo API Platform gateway-runtime Service in the data plane"
         gatewayRuntimeNamespace:
           type: string
-          default: "openchoreo-data-plane"
+          default: "openriti-data-plane"
           description: "Namespace of the Choreo API Platform gateway-runtime Service"
         gatewayRuntimePort:
           type: integer
@@ -177,7 +177,7 @@ spec:
                       }
                     }]
                   }
-                : oc_omit(),
+                : riti_omit(),
               size(environmentConfigs.costBudgets) > 0
                 ? {
                     "name": "llm-cost-based-ratelimit",
@@ -188,7 +188,7 @@ spec:
                       "params": {"budgetLimits": environmentConfigs.costBudgets}
                     }]
                   }
-                : oc_omit()
+                : riti_omit()
             ]}
 
   # ------------------------------------------------------------------

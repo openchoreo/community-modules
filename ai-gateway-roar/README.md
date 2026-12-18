@@ -1,4 +1,4 @@
-# AI Gateway — Roar AI Cloud Module for OpenChoreo
+# AI Gateway — Roar AI Cloud Module for OpenRiti
 
 This module routes component LLM traffic through the [Roar AI Cloud gateway](https://roar-ai.com/gateway), a managed, OpenAI-compatible gateway with 200+ models from OpenAI, Anthropic, Google, Meta and others behind one API.
 
@@ -27,13 +27,13 @@ flowchart LR
     POD -- "HTTPS (egress)" --> CHK
 ```
 
-The trait only acts at deploy time. At runtime the pod calls Roar directly over HTTPS; OpenChoreo's ingress gateway is not in the LLM request path.
+The trait only acts at deploy time. At runtime the pod calls Roar directly over HTTPS; OpenRiti's ingress gateway is not in the LLM request path.
 
 ## Installation
 
 ### Step 1: Create Roar API Keys
 
-The platform engineer sets up one Roar key per OpenChoreo Environment. Every component that uses the trait in that environment shares the key, and its spend cap, unless the component overrides it (see [Per-Environment Overrides](#per-environment-overrides)).
+The platform engineer sets up one Roar key per OpenRiti Environment. Every component that uses the trait in that environment shares the key, and its spend cap, unless the component overrides it (see [Per-Environment Overrides](#per-environment-overrides)).
 
 List the environments that need a key:
 
@@ -65,7 +65,7 @@ kubectl exec -it -n openbao openbao-0 -- \
 ### Step 3: Apply the ClusterTrait
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/community-modules/main/ai-gateway-roar/roar-ai-gateway-trait.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/ai-gateway-roar/roar-ai-gateway-trait.yaml
 ```
 
 ### Step 4: Allow the Trait on a ComponentType
@@ -180,4 +180,4 @@ In the portal, set these under the component's **Deploy** tab › environment ge
 - **Deployments only**: The trait patches `Deployment` workloads (first container).
 - **Key rotation**: Env vars are read at pod start. After rotating a key, the Secret refreshes within `refreshInterval` (1h), but running pods keep the old key until restarted. Use a tool such as Stakater Reloader to restart them automatically.
 - **Egress policies**: Pods must reach `api.roar-ai.com:443`. With default-deny network policies, allow this egress (FQDN rules need a CNI such as Cilium).
-- **Tracing**: Roar returns an `x-roar-request-id` header on every response; log it to correlate OpenChoreo traces with Roar's request logs.
+- **Tracing**: Roar returns an `x-roar-request-id` header on every response; log it to correlate OpenRiti traces with Roar's request logs.

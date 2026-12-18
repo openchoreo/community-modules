@@ -13,7 +13,7 @@
 
 # --- Component: all three NGF API management features enabled ---
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: greeter-service
@@ -48,11 +48,11 @@ spec:
           enabled: true
           headers:
             - "X-Gateway:Nginx"
-            - "X-Managed-By:OpenChoreo"
+            - "X-Managed-By:OpenRiti"
 
 ---
 # --- Workload ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: greeter-service-workload
@@ -67,7 +67,7 @@ spec:
       port: 9090
       visibility: [external]
   container:
-    image: "cr.openchoreo.dev/openchoreo/samples/greeter-service:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/greeter-service:latest"
     args:
       - --port
       - "9090"

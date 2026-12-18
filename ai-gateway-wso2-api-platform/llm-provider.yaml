@@ -13,7 +13,7 @@
 # data-plane namespace. Create it first, e.g.:
 #
 #   kubectl create secret generic openai-provider-auth \
-#     -n openchoreo-data-plane \
+#     -n openriti-data-plane \
 #     --from-literal=authorization="Bearer sk-..."
 #
 # Or provision it with External Secrets Operator / OpenBao instead of a literal.
@@ -22,7 +22,7 @@ apiVersion: gateway.api-platform.wso2.com/v1alpha1
 kind: LlmProvider
 metadata:
   name: openai-provider
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
 spec:
   displayName: OpenAI Provider
   version: v1.0

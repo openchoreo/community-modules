@@ -1,7 +1,7 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Lets the OpenChoreo data-plane agent manage the composite resources that this
+# Lets the OpenRiti data-plane agent manage the composite resources that this
 # module's ResourceTypes render, such as PostgresInstance. It has no access to
 # them by default, and without this the ResourceReleaseBinding reports an apply
 # failure.
@@ -12,39 +12,39 @@
 # permissions, so no provider API groups are needed.
 #
 # The subject below is the standard data-plane agent ServiceAccount
-# (`cluster-agent-dataplane` in `openchoreo-data-plane`). If your data plane uses
+# (`cluster-agent-dataplane` in `openriti-data-plane`). If your data plane uses
 # a different ServiceAccount name or namespace, edit the ClusterRoleBinding
-# subject. Apply this on the cluster running the OpenChoreo data plane.
+# subject. Apply this on the cluster running the OpenRiti data plane.
 #
 # Keep this grant until every composite resource in the group is gone. If the
-# agent loses `delete` while some still exist, OpenChoreo can no longer remove
+# agent loses `delete` while some still exist, OpenRiti can no longer remove
 # them.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: openchoreo-cluster-agent-crossplane
+  name: openriti-cluster-agent-crossplane
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
     app.kubernetes.io/component: cluster-agent
 rules:
-  - apiGroups: ["crossplane.community.openchoreo.dev"]
+  - apiGroups: ["crossplane.community.openriti.dev"]
     resources: ["*"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: openchoreo-cluster-agent-crossplane
+  name: openriti-cluster-agent-crossplane
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
     app.kubernetes.io/component: cluster-agent
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: openchoreo-cluster-agent-crossplane
+  name: openriti-cluster-agent-crossplane
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane

@@ -49,9 +49,9 @@
   <rect x="40" y="76" width="700" height="74" rx="8" fill="url(#controlPlane)" filter="url(#shadow)" stroke="#9fa8da" stroke-width="1"/>
   <text x="52" y="94" font-size="9" font-weight="600" fill="#3949ab" letter-spacing="1">CONTROL PLANE</text>
 
-  <!-- OpenChoreo Controllers -->
+  <!-- OpenRiti Controllers -->
   <rect x="52" y="102" width="290" height="36" rx="5" fill="url(#controllerGrad)" filter="url(#shadowSm)"/>
-  <text x="197" y="122" text-anchor="middle" font-size="11" font-weight="500" fill="#fff">OpenChoreo Controllers</text>
+  <text x="197" y="122" text-anchor="middle" font-size="11" font-weight="500" fill="#fff">OpenRiti Controllers</text>
   <text x="197" y="134" text-anchor="middle" font-size="8" fill="#c5cae9">Renders Trait templates into APISIX CRDs</text>
 
   <!-- ClusterTrait badge -->

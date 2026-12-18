@@ -1,6 +1,6 @@
-# AI Gateway — Agent Gateway Module for OpenChoreo
+# AI Gateway — Agent Gateway Module for OpenRiti
 
-This module integrates [Agent Gateway](https://agentgateway.dev/) into OpenChoreo,
+This module integrates [Agent Gateway](https://agentgateway.dev/) into OpenRiti,
 providing AI-native gateway capabilities for components.
 
 ## Use Cases
@@ -49,7 +49,7 @@ and call tools from many backends without knowing where each tool lives.
   │  └──────────────────┘       └───────────────────────────┘   │
   │                                                             │
   │  Per-component routing:                                     │
-  │   - x-openchoreo-component header routes to correct backend │
+  │   - x-openriti-component header routes to correct backend │
   │   - Per-component guardrails + rate limits applied          │
   └─────────────────────────────────────────────────────────────┘
 ```
@@ -61,11 +61,11 @@ and call tools from many backends without knowing where each tool lives.
 ```bash
 # Install CRDs
 helm upgrade -i --create-namespace \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --version v1.1.0 agentgateway-crds oci://cr.agentgateway.dev/charts/agentgateway-crds
 
 # Install the controller
-helm upgrade -i -n openchoreo-data-plane agentgateway oci://cr.agentgateway.dev/charts/agentgateway \
+helm upgrade -i -n openriti-data-plane agentgateway oci://cr.agentgateway.dev/charts/agentgateway \
 --version v1.1.0
 ```
 
@@ -81,15 +81,15 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: agentgateway-proxy
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
   labels:
     app.kubernetes.io/name: ai-gateway-agentgateway
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   gatewayClassName: agentgateway
   infrastructure:
     labels:
-      openchoreo.dev/system-component: "true"
+      openriti.dev/system-component: "true"
   listeners:
     # LLM listener — serves OpenAI-compatible API requests.
     - name: llm
@@ -120,9 +120,9 @@ the same namespace (the component's namespace).
 ### Step 3: Verify the Gateway Proxy
 
 ```bash
-kubectl get gateway agentgateway-proxy -n openchoreo-data-plane
+kubectl get gateway agentgateway-proxy -n openriti-data-plane
 
-kubectl get pods -n openchoreo-data-plane \
+kubectl get pods -n openriti-data-plane \
   -l gateway.networking.k8s.io/gateway-name=agentgateway-proxy
 ```
 
@@ -136,7 +136,7 @@ kubectl apply -f ai-mcp-federation-trait.yaml
 ### Step 5: Store LLM API Keys in OpenBao
 
 Store your provider API keys in OpenBao so the trait's ExternalSecret can pull
-them. Refer to the [secret management guide](https://openchoreo.dev/docs/platform-engineer-guide/secret-management/)
+them. Refer to the [secret management guide](https://openriti.dev/docs/platform-engineer-guide/secret-management/)
 for details.
 
 ```bash
@@ -167,7 +167,7 @@ maps to the OpenBao secret path `secret/<apiKeyRef>` with property `value`.
 > When a component with these traits is deployed, the cluster-agent in the data
 > plane needs permissions to create Agent Gateway CRs (`AgentgatewayBackend`,
 > `AgentgatewayPolicy`, etc.). Follow the
-> [cluster-agent RBAC guide](https://openchoreo.dev/docs/platform-engineer-guide/cluster-agent-rbac/)
+> [cluster-agent RBAC guide](https://openriti.dev/docs/platform-engineer-guide/cluster-agent-rbac/)
 > to add the required permissions.
 >
 > For example:
@@ -196,7 +196,7 @@ maps to the OpenBao secret path `secret/<apiKeyRef>` with property `value`.
 > subjects:
 >   - kind: ServiceAccount
 >     name: cluster-agent-dataplane
->     namespace: openchoreo-data-plane
+>     namespace: openriti-data-plane
 > EOF
 > ```
 
@@ -204,7 +204,7 @@ maps to the OpenBao secret path `secret/<apiKeyRef>` with property `value`.
 
 ### 1. AI Chat Service — Unified LLM Routing
 
-**Source code:** [`service-go-ai-chat`](https://github.com/openchoreo/sample-workloads/tree/main/service-go-ai-chat)
+**Source code:** [`service-go-ai-chat`](https://github.com/openriti-platform/sample-workloads/tree/main/service-go-ai-chat)
 | **Component YAML:** [`samples/llm-routing/component.yaml`](samples/llm-routing/component.yaml)
 
 A Go service that exposes a `POST /chat` endpoint. It proxies user messages to
@@ -252,7 +252,7 @@ kubectl apply -f samples/llm-routing/component.yaml
 kubectl get workflowrun -w
 
 # 4. Test the chat endpoint
-curl -X POST http://development-default.openchoreoapis.localhost:19080/ai-chat-service-chat-api/chat \
+curl -X POST http://development-default.openritiapis.localhost:19080/ai-chat-service-chat-api/chat \
   -H "Content-Type: application/json" \
   -d '{"message": "What is Kubernetes?"}'
 ```
@@ -267,8 +267,8 @@ curl -X POST http://development-default.openchoreoapis.localhost:19080/ai-chat-s
 ### 2. AI Reading Assistant — MCP Federation
 
 **Source code:**
-[`service-go-reading-notes-mcp`](https://github.com/openchoreo/sample-workloads/tree/main/service-go-reading-notes-mcp),
-[`service-go-ai-reading-assistant`](https://github.com/openchoreo/sample-workloads/tree/main/service-go-ai-reading-assistant)
+[`service-go-reading-notes-mcp`](https://github.com/openriti-platform/sample-workloads/tree/main/service-go-reading-notes-mcp),
+[`service-go-ai-reading-assistant`](https://github.com/openriti-platform/sample-workloads/tree/main/service-go-ai-reading-assistant)
 | **Component YAML:** [`samples/mcp-federation/component.yaml`](samples/mcp-federation/component.yaml)
 
 This sample deploys two components that work together:
@@ -321,12 +321,12 @@ kubectl apply -f samples/mcp-federation/component.yaml
 kubectl get workflowrun -A -w
 
 # 4. Refresh the agent's tool list (calls /tools/list to discover tools from the MCP server)
-curl -s -X POST http://development-default.openchoreoapis.localhost:19080/ai-reading-assistant-chat-api/refresh-tools
+curl -s -X POST http://development-default.openritiapis.localhost:19080/ai-reading-assistant-chat-api/refresh-tools
 # Sample response:
 # {"tools":["add_note","list_notes","search_notes"]}
 
 # 5. Test adding a note via the agent
-curl -s -X POST http://development-default.openchoreoapis.localhost:19080/ai-reading-assistant-chat-api/chat \
+curl -s -X POST http://development-default.openritiapis.localhost:19080/ai-reading-assistant-chat-api/chat \
     -H 'Content-Type: application/json' \
     -d '{"message": "Add a note for the book Dune saying it has amazing worldbuilding"}' | jq .
 # Sample response:
@@ -339,7 +339,7 @@ curl -s -X POST http://development-default.openchoreoapis.localhost:19080/ai-rea
 
 
 # 6. Test searching for a note via the agent
-curl -s -X POST http://development-default.openchoreoapis.localhost:19080/ai-reading-assistant-chat-api/chat \
+curl -s -X POST http://development-default.openritiapis.localhost:19080/ai-reading-assistant-chat-api/chat \
     -H "Content-Type: application/json" \
     -d '{"message": "Search my notes for worldbuilding"}' | jq .
 # Sample response:
@@ -353,7 +353,7 @@ curl -s -X POST http://development-default.openchoreoapis.localhost:19080/ai-rea
 
 > **Note:** The `mcpTargets[].host` in `component.yaml` must be the full
 > Kubernetes service FQDN of the MCP server in the data plane namespace, in the
-> form `<service>.<namespace>.svc.cluster.local`. OpenChoreo data plane
+> form `<service>.<namespace>.svc.cluster.local`. OpenRiti data plane
 > namespaces follow the pattern `dp-<org>-<project>-<env>-<hash>` (for example,
 > `dp-default-default-development-f8e58905`), so the host for the sample MCP
 > component resolves to
@@ -368,7 +368,7 @@ curl -s -X POST http://development-default.openchoreoapis.localhost:19080/ai-rea
 Add the `ai-llm-routing` trait to your Component spec:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-ai-app
@@ -430,7 +430,7 @@ tools from all federated servers.
 Use `ReleaseBinding.spec.traitEnvironmentConfigs` to set per-environment limits:
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ReleaseBinding
 metadata:
   name: my-ai-app-prod
@@ -458,7 +458,7 @@ spec:
 | Parameter                     | Type   | Default                    | Description                              |
 |-------------------------------|--------|----------------------------|------------------------------------------|
 | `gatewayName`                 | string | `agentgateway-proxy`       | Agent Gateway resource name              |
-| `gatewayNamespace`            | string | `openchoreo-data-plane`    | Agent Gateway namespace                  |
+| `gatewayNamespace`            | string | `openriti-data-plane`    | Agent Gateway namespace                  |
 | `openai.enabled`              | bool   | `false`                    | Enable OpenAI provider                   |
 | `openai.model`                | string | `gpt-4o`                   | Default model                            |
 | `openai.apiKeyRef`            | string | —                          | OpenBao secret key name                  |
@@ -489,7 +489,7 @@ spec:
 | Parameter                  | Type     | Default                 | Description                                    |
 |----------------------------|----------|-------------------------|------------------------------------------------|
 | `gatewayName`              | string   | `agentgateway-proxy`    | Agent Gateway resource name                    |
-| `gatewayNamespace`         | string   | `openchoreo-data-plane` | Agent Gateway namespace                        |
+| `gatewayNamespace`         | string   | `openriti-data-plane` | Agent Gateway namespace                        |
 | `gatewayListenerName`      | string   | `mcp`                   | Gateway listener for MCP traffic               |
 | `mcpTargets[].name`        | string   | —                       | MCP server identifier (required)               |
 | `mcpTargets[].host`        | string   | —                       | MCP server hostname (required)                 |
@@ -534,8 +534,8 @@ spec:
 |--------------------------|-----------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
 | `OPENAI_BASE_URL`        | `ai-llm-routing`                                    | `http://<gatewayName>.<gatewayNamespace>`                                                                    |
 | `MCP_GATEWAY_URL`        | `ai-mcp-federation`                                 | `http://<gatewayName>.<gatewayNamespace>:3000`                                                               |
-| `X_OPENCHOREO_COMPONENT` | `ai-llm-routing`, and `ai-mcp-federation` on a line | Component name, or the release line's `<component>-<line>-<hash>` name on a line (for per-component routing) |
+| `X_OPENRITI_COMPONENT` | `ai-llm-routing`, and `ai-mcp-federation` on a line | Component name, or the release line's `<component>-<line>-<hash>` name on a line (for per-component routing) |
 
 ## Compatibility
 
-The `ai-llm-routing` and `ai-mcp-federation` traits route each release line by its own `X_OPENCHOREO_COMPONENT` value, which needs OpenChoreo v1.4.0 or later. For OpenChoreo v1.3.x and earlier, apply the traits from commit [`a87c195`](https://github.com/openchoreo/community-modules/tree/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/ai-gateway-agentgateway).
+The `ai-llm-routing` and `ai-mcp-federation` traits route each release line by its own `X_OPENRITI_COMPONENT` value, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply the traits from commit [`a87c195`](https://github.com/openriti-platform/ecosystem-modules/tree/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/ai-gateway-agentgateway).

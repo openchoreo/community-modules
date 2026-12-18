@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # The `production` binding of `orders-db`, with every per-environment setting.
@@ -10,7 +10,7 @@
 #
 # spec.resourceRelease is left out, so the binding waits until it is promoted
 # to a ResourceRelease, for example with `occ resource promote`.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ResourceReleaseBinding
 metadata:
   name: orders-db-production

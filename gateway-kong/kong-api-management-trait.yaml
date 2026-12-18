@@ -1,4 +1,4 @@
-# Kong API Management Trait for OpenChoreo
+# Kong API Management Trait for OpenRiti
 #
 # This trait enables Kong API management features on HTTPRoutes:
 #   - Rate Limiting: Configurable request rate limits via Kong's rate-limiting plugin
@@ -21,7 +21,7 @@
 # Workload, and ReleaseBinding.
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: kong-api-management
@@ -64,7 +64,7 @@ spec:
         # --- add-response-headers policy ---
         # Controls Kong's response-transformer plugin to add headers to client responses.
         # Headers use Kong's format: "Header-Name:value"
-        # Example: ["X-Gateway:Kong", "X-Managed-By:OpenChoreo"]
+        # Example: ["X-Gateway:Kong", "X-Managed-By:OpenRiti"]
         AddResponseHeadersConfig:
           type: object
           properties:

@@ -1,6 +1,6 @@
-# NGINX Gateway Fabric Module for OpenChoreo Data Plane
+# NGINX Gateway Fabric Module for OpenRiti Data Plane
 
-This document provides comprehensive documentation for integrating [NGINX Gateway Fabric](https://docs.nginx.com/nginx-gateway-fabric/) (NGF) as the API gateway in the OpenChoreo data plane, replacing the default kgateway (Envoy-based) implementation.
+This document provides comprehensive documentation for integrating [NGINX Gateway Fabric](https://docs.nginx.com/nginx-gateway-fabric/) (NGF) as the API gateway in the OpenRiti data plane, replacing the default kgateway (Envoy-based) implementation.
 
 ## Table of Contents
 
@@ -17,13 +17,13 @@ This document provides comprehensive documentation for integrating [NGINX Gatewa
 
 ## Overview
 
-OpenChoreo uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenChoreo ComponentTypes.
+OpenRiti uses the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) as the standard API for exposing component endpoints to public or internal networks. Because the Gateway API is a vendor-neutral Kubernetes standard, the gateway layer is easily pluggable and extensible across vendors — any Gateway API-compliant controller can serve as the ingress layer without changes to the control plane or the OpenRiti ComponentTypes.
 
 The NGINX Gateway Fabric module replaces the default kgateway (Envoy) with [NGINX Gateway Fabric](https://docs.nginx.com/nginx-gateway-fabric/), NGINX's official implementation of the Kubernetes Gateway API built on NGINX. It provides API management capabilities such as rate limiting, authentication, and response header injection — through first-class Kubernetes CRDs (`RateLimitPolicy`, `AuthenticationFilter`) and native Gateway API filters.
 
 ### Key Design Decisions
 
-- **Standard Gateway API as the contract**: OpenChoreo components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
+- **Standard Gateway API as the contract**: OpenRiti components create `HTTPRoute` resources that reference a `Gateway` by name. The gateway implementation is transparent to the control plane.
 - **First-class CRDs over snippets**: NGF 2.x ships native `RateLimitPolicy` and `AuthenticationFilter` CRDs. This module uses those rather than `SnippetsFilter` (raw NGINX config injection), so there is no need to enable snippets at install time, and the policies work on NGINX OSS (no NGINX Plus required).
 - **Policy attachment + native filters (like Envoy Gateway, not Kong/APISIX annotations)**: Rate limiting attaches to the HTTPRoute via `RateLimitPolicy.spec.targetRefs`. Authentication attaches via a Gateway API `ExtensionRef` filter. Response headers use the native `ResponseHeaderModifier` filter. No annotations on the HTTPRoute.
 - **Helm-driven configuration**: The `gatewayClassName` in the data plane Helm chart determines which gateway controller processes the `Gateway` CR and its routes.
@@ -33,28 +33,28 @@ The NGINX Gateway Fabric module replaces the default kgateway (Envoy) with [NGIN
 
 ## Compatibility
 
-NGINX Gateway Fabric is a pluggable replacement for the default kgateway in the OpenChoreo data plane. It is built on the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/), and **each NGF release supports a specific Gateway API version**. Because OpenChoreo installs its own Gateway API CRDs, install the NGF version whose supported Gateway API matches the version shipped by your OpenChoreo release.
+NGINX Gateway Fabric is a pluggable replacement for the default kgateway in the OpenRiti data plane. It is built on the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/), and **each NGF release supports a specific Gateway API version**. Because OpenRiti installs its own Gateway API CRDs, install the NGF version whose supported Gateway API matches the version shipped by your OpenRiti release.
 
-| OpenChoreo version | Kubernetes Gateway API | NGINX Gateway Fabric |
+| OpenRiti version | Kubernetes Gateway API | NGINX Gateway Fabric |
 | ------------------ | ---------------------- | -------------------- |
 | v0.x.x             | v1.4.1                 | 2.4.2                |
 | v1.0.x             | v1.4.1                 | 2.4.2                |
 | v1.1.x             | v1.4.1                 | 2.4.2                |
 | v1.2.x             | v1.5.1                 | 2.6.5                |
 
-> **Note:** The Gateway API version is the one OpenChoreo installs with its data plane; the NGF version is the one this module installs (see [Installation](#installation)). This mapping follows the official [NGF technical specifications](https://docs.nginx.com/nginx-gateway-fabric/overview/technical-specifications/) — NGF 2.4.x supports Gateway API **v1.4.1** and NGF 2.6.x supports **v1.5.1**. Each NGF release supports exactly one Gateway API version; installing a mismatched NGF version is unsupported.
+> **Note:** The Gateway API version is the one OpenRiti installs with its data plane; the NGF version is the one this module installs (see [Installation](#installation)). This mapping follows the official [NGF technical specifications](https://docs.nginx.com/nginx-gateway-fabric/overview/technical-specifications/) — NGF 2.4.x supports Gateway API **v1.4.1** and NGF 2.6.x supports **v1.5.1**. Each NGF release supports exactly one Gateway API version; installing a mismatched NGF version is unsupported.
 >
 > **Trait feature availability:** The `nginx-gateway-fabric-api-configuration` trait uses `RateLimitPolicy` and Basic-auth `AuthenticationFilter`, **both introduced in NGF 2.4.0** and both available on NGINX OSS. All rows above therefore support the trait. JWT and OIDC authentication were added in NGF 2.5.0 and require **NGINX Plus** (see [Customization](#customization)).
 >
-> **Do not re-install Gateway API CRDs.** The NGF Helm chart does **not** bundle the upstream Gateway API CRDs — normally you install them as a prerequisite. In OpenChoreo they are **already installed** at the matching version, and OpenChoreo enforces a `ValidatingAdmissionPolicy` (`safe-upgrades.gateway.networking.k8s.io`) that rejects installing Gateway API CRDs older than the running version. Skip NGF's "install Gateway API CRDs" step entirely.
+> **Do not re-install Gateway API CRDs.** The NGF Helm chart does **not** bundle the upstream Gateway API CRDs — normally you install them as a prerequisite. In OpenRiti they are **already installed** at the matching version, and OpenRiti enforces a `ValidatingAdmissionPolicy` (`safe-upgrades.gateway.networking.k8s.io`) that rejects installing Gateway API CRDs older than the running version. Skip NGF's "install Gateway API CRDs" step entirely.
 >
-> **Release lines:** the `nginx-gateway-fabric-api-configuration` trait attaches its policies to each release line's own HTTPRoute, which needs OpenChoreo v1.4.0 or later. For OpenChoreo v1.3.x and earlier, apply `nginx-gateway-fabric-api-configuration-trait.yaml` from commit [`a87c195`](https://github.com/openchoreo/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-nginx-gateway-fabric/nginx-gateway-fabric-api-configuration-trait.yaml).
+> **Release lines:** the `nginx-gateway-fabric-api-configuration` trait attaches its policies to each release line's own HTTPRoute, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `nginx-gateway-fabric-api-configuration-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/ecosystem-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-nginx-gateway-fabric/nginx-gateway-fabric-api-configuration-trait.yaml).
 
 ---
 
 ## High-Level Architecture
 
-### Gateway Integration in OpenChoreo
+### Gateway Integration in OpenRiti
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -139,7 +139,7 @@ NGINX Gateway Fabric is a pluggable replacement for the default kgateway in the 
 | **Gateway CR**          | Kubernetes Gateway API resource that defines listeners (ports, protocols, TLS). Created by Helm during data plane installation       |
 | **GatewayClass**        | Declares that `gateway.nginx.org/nginx-gateway-controller` handles Gateway CRs with class `nginx`. Created by the NGF chart          |
 | **NginxProxy**          | NGF CRD (`gateway.nginx.org/v1alpha2`) that configures the provisioned NGINX data plane (here: pod labels, applied via a Deployment `patches` entry). Auto-created by the NGF chart as `ngf-proxy-config` and referenced from the `nginx` GatewayClass via `spec.parametersRef` |
-| **HTTPRoute**           | Gateway API route resource. Created by OpenChoreo per component. References the Gateway CR via `parentRefs`                          |
+| **HTTPRoute**           | Gateway API route resource. Created by OpenRiti per component. References the Gateway CR via `parentRefs`                          |
 | **RateLimitPolicy**     | NGF CRD (`gateway.nginx.org/v1alpha1`) for local rate limiting. Attaches to the HTTPRoute via `targetRefs` (policy attachment)       |
 | **AuthenticationFilter**| NGF CRD (`gateway.nginx.org/v1alpha1`) for Basic/JWT/OIDC auth. Attaches to an HTTPRoute rule via an `ExtensionRef` filter           |
 
@@ -184,20 +184,20 @@ Pod (application container)
 
 ### Prerequisites
 
-- An existing OpenChoreo deployment, with or without the default kgateway installed
+- An existing OpenRiti deployment, with or without the default kgateway installed
 - Helm 3.x
 - kubectl configured with cluster access
 - cert-manager installed (for TLS certificate management)
 - `htpasswd` (from `apache2-utils` / `httpd-tools`) for creating Basic-auth credentials
 
-> **NGF version:** These steps use **NGF 2.6.5** (Gateway API v1.5.1), matching OpenChoreo v1.2.x. For OpenChoreo v0.x–v1.1.x (Gateway API v1.4.1), use **NGF 2.4.2** instead — see the [Compatibility](#compatibility) matrix. RateLimitPolicy and Basic-auth AuthenticationFilter require NGF ≥ 2.4.0.
+> **NGF version:** These steps use **NGF 2.6.5** (Gateway API v1.5.1), matching OpenRiti v1.2.x. For OpenRiti v0.x–v1.1.x (Gateway API v1.4.1), use **NGF 2.4.2** instead — see the [Compatibility](#compatibility) matrix. RateLimitPolicy and Basic-auth AuthenticationFilter require NGF ≥ 2.4.0.
 
 ### Step 1: Remove kgateway (if currently installed)
 
 If the data plane was previously deployed with kgateway, remove the existing Gateway CR so it can be recreated with the NGF GatewayClass:
 
 ```bash
-kubectl delete gateway gateway-default -n openchoreo-data-plane
+kubectl delete gateway gateway-default -n openriti-data-plane
 ```
 
 > **Single cluster mode:** Do not remove the kgateway controller, GatewayClass, or its deployments. The control plane and observability plane gateways depend on kgateway. Only the data plane gateway is pluggable.
@@ -207,25 +207,25 @@ In multi-cluster deployments where the data plane runs on a separate cluster, kg
 ```bash
 # Multi-cluster only: remove kgateway entirely from the data plane cluster
 kubectl delete gatewayclass kgateway
-kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
-kubectl delete svc -l app.kubernetes.io/name=kgateway -n openchoreo-data-plane
+kubectl delete deployment -l app.kubernetes.io/name=kgateway -n openriti-data-plane
+kubectl delete svc -l app.kubernetes.io/name=kgateway -n openriti-data-plane
 ```
 
 ### Step 2: Install NGINX Gateway Fabric
 
-The NGF Helm chart installs the NGF control plane and NGF's own CRDs (`NginxProxy`, `RateLimitPolicy`, `AuthenticationFilter`, etc.). It does **not** install the upstream Gateway API CRDs — and you must **not** install them here, because OpenChoreo already provides them at the matching version (see the [Compatibility](#compatibility) note).
+The NGF Helm chart installs the NGF control plane and NGF's own CRDs (`NginxProxy`, `RateLimitPolicy`, `AuthenticationFilter`, etc.). It does **not** install the upstream Gateway API CRDs — and you must **not** install them here, because OpenRiti already provides them at the matching version (see the [Compatibility](#compatibility) note).
 
 ```bash
 # The chart version is pinned for reproducibility (2.6.5 supports Gateway API v1.5.1).
 # The NGINX data plane Service is a LoadBalancer so :19080/:19443 are reachable.
 helm install ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric \
   --version 2.6.5 \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --set nginx.service.type=LoadBalancer
 
 # Wait for the NGF control plane to be ready
 kubectl wait --for=condition=available deployment/ngf-nginx-gateway-fabric \
-  -n openchoreo-data-plane \
+  -n openriti-data-plane \
   --timeout=300s
 ```
 
@@ -253,14 +253,14 @@ spec:
 
 ### Step 4: Configure the NGINX data plane pod labels
 
-The data plane NetworkPolicy only admits traffic to component pods from pods carrying the `openchoreo.dev/system-component=gateway` label. NGF provisions the NGINX data plane pods dynamically, so the label is set declaratively through an `NginxProxy` CR.
+The data plane NetworkPolicy only admits traffic to component pods from pods carrying the `openriti.dev/system-component=gateway` label. NGF provisions the NGINX data plane pods dynamically, so the label is set declaratively through an `NginxProxy` CR.
 
 The NGF chart already creates an `NginxProxy` named `ngf-proxy-config` (named after the `ngf` release) and wires it to the `nginx` GatewayClass via `spec.parametersRef`, so its config applies to every Gateway of that class. Patch that existing CR rather than creating a new one.
 
 > **Why a patch, not `pod.labels`:** NGF 2.6.x's `NginxProxy` schema has no field for arbitrary pod labels. Apply them through a `spec.kubernetes.deployment.patches` entry (`StrategicMerge`) that merges the label into the provisioned Deployment's pod template:
 
 ```bash
-kubectl patch nginxproxy ngf-proxy-config -n openchoreo-data-plane --type merge -p '{
+kubectl patch nginxproxy ngf-proxy-config -n openriti-data-plane --type merge -p '{
   "spec": {
     "kubernetes": {
       "deployment": {
@@ -272,7 +272,7 @@ kubectl patch nginxproxy ngf-proxy-config -n openchoreo-data-plane --type merge 
                 "template": {
                   "metadata": {
                     "labels": {
-                      "openchoreo.dev/system-component": "gateway"
+                      "openriti.dev/system-component": "gateway"
                     }
                   }
                 }
@@ -290,11 +290,11 @@ kubectl patch nginxproxy ngf-proxy-config -n openchoreo-data-plane --type merge 
 
 ### Step 5: Deploy the Data Plane with NGF
 
-Install or upgrade the OpenChoreo data plane Helm chart with the NGF `gatewayClassName`:
+Install or upgrade the OpenRiti data plane Helm chart with the NGF `gatewayClassName`:
 
 ```bash
-helm upgrade openchoreo-data-plane oci://cr.openchoreo.dev/openchoreo/helm-charts/openchoreo-data-plane \
-  --version 0.0.0-latest-dev --namespace openchoreo-data-plane \
+helm upgrade openriti-data-plane oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-data-plane \
+  --version 0.0.0-latest-dev --namespace openriti-data-plane \
   --set gateway.gatewayClassName=nginx \
   --set gateway.httpPort=19080 \
   --set gateway.httpsPort=19443 --reuse-values
@@ -307,10 +307,10 @@ This creates the `gateway-default` Gateway CR referencing the `nginx` GatewayCla
 Because the `NginxProxy` is already attached at the GatewayClass level (Step 4), no per-Gateway wiring is required — NGF applies the config to every Gateway of the `nginx` class automatically. Verify the Gateway is programmed and the provisioned data plane pod carries the label:
 
 ```bash
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 # PROGRAMMED should be True
 
-kubectl get pods -n openchoreo-data-plane -l openchoreo.dev/system-component=gateway
+kubectl get pods -n openriti-data-plane -l openriti.dev/system-component=gateway
 # the provisioned NGINX data plane pod should be listed
 ```
 
@@ -340,7 +340,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openchoreo-data-plane
+    namespace: openriti-data-plane
 EOF
 ```
 
@@ -376,7 +376,7 @@ kubectl get pods -A
 The trait renders a `RateLimitPolicy` (targeting the HTTPRoute) and, when `security` is enabled, an `AuthenticationFilter` referenced from the HTTPRoute. Verify:
 
 ```bash
-DP_NS=$(kubectl get httproute -A -l openchoreo.dev/component=greeter-service \
+DP_NS=$(kubectl get httproute -A -l openriti.dev/component=greeter-service \
   -o jsonpath='{.items[0].metadata.namespace}')
 echo "Data plane namespace: $DP_NS"
 
@@ -404,17 +404,17 @@ kubectl create secret generic greeter-api-basic-auth \
 **Invoke the greeter service through NGF:**
 
 ```bash
-curl "http://development-default.openchoreoapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenChoreo" \
+curl "http://development-default.openritiapis.localhost:19080/greeter-service-http/greeter/greet?name=OpenRiti" \
   -u user1:password1 -v
 ```
 
 Expected response:
 
 ```
-Hello, OpenChoreo!
+Hello, OpenRiti!
 ```
 
-The response includes the `X-Gateway: Nginx` / `X-Managed-By: OpenChoreo` headers added by the `ResponseHeaderModifier` filter. Requests without valid credentials are rejected with `401 Unauthorized`; once the per-minute rate (plus burst) is exceeded, NGINX returns `429 Too Many Requests`.
+The response includes the `X-Gateway: Nginx` / `X-Managed-By: OpenRiti` headers added by the `ResponseHeaderModifier` filter. Requests without valid credentials are rejected with `401 Unauthorized`; once the per-minute rate (plus burst) is exceeded, NGINX returns `429 Too Many Requests`.
 
 **Cleanup:**
 
@@ -453,22 +453,22 @@ The `nginx-gateway-fabric-api-configuration` trait provides declarative API mana
 
 ### How It Works
 
-The trait uses OpenChoreo's template rendering pipeline to:
+The trait uses OpenRiti's template rendering pipeline to:
 
 1. **Create a `RateLimitPolicy`** (when `rateLimiting.enabled`) — attaches to the component's HTTPRoute via `spec.targetRefs`. NGF translates it into `limit_req_zone` (http context) + `limit_req` (location). The rate uses `r/m` so it tracks the `requestsPerMinute` override; `key: $binary_remote_addr` limits per client IP; excess beyond `burst` is rejected with `429`.
 
 2. **Create an `AuthenticationFilter`** (when `security.enabled`) — type `Basic`, referencing the htpasswd Secret named by `security.secretName`.
 
-3. **Patch the HTTPRoute** — adds an `ExtensionRef` filter pointing at the AuthenticationFilter (only when `security.enabled`) and a `ResponseHeaderModifier` filter (only when `addResponseHeaders.enabled`). Both patches use `oc_omit()` so disabled features add no filter entry (a null filter entry would fail HTTPRoute validation).
+3. **Patch the HTTPRoute** — adds an `ExtensionRef` filter pointing at the AuthenticationFilter (only when `security.enabled`) and a `ResponseHeaderModifier` filter (only when `addResponseHeaders.enabled`). Both patches use `riti_omit()` so disabled features add no filter entry (a null filter entry would fail HTTPRoute validation).
 
 > **Authentication requires a Secret.** Enabling `security` attaches the filter but does not create credentials. Create the `nginx.org/htpasswd` Secret (see [Step 9](#step-9-deploy-and-invoke-the-greeter-service)); until it exists the route returns `401`/`503`.
 
-> **Why `endpointName` is required.** Unlike Kong/APISIX (which patch the HTTPRoute by kind), NGF's `RateLimitPolicy` is a policy attachment that references the route by name. `endpointName` lets the trait resolve the generated HTTPRoute name via `oc_generate_name`.
+> **Why `endpointName` is required.** Unlike Kong/APISIX (which patch the HTTPRoute by kind), NGF's `RateLimitPolicy` is a policy attachment that references the route by name. `endpointName` lets the trait resolve the generated HTTPRoute name via `riti_generate_name`.
 
 ### Example Usage
 
 ```yaml
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: my-service
@@ -496,7 +496,7 @@ spec:
           enabled: true
           headers:
             - "X-Gateway:Nginx"
-            - "X-Managed-By:OpenChoreo"
+            - "X-Managed-By:OpenRiti"
 ```
 
 The rate limit can be overridden per environment via ReleaseBinding `traitEnvironmentConfigs`:
@@ -514,15 +514,15 @@ traitEnvironmentConfigs:
 
 ### Helm Values Reference
 
-The following values control gateway behavior in the OpenChoreo data plane Helm chart:
+The following values control gateway behavior in the OpenRiti data plane Helm chart:
 
 | Value                         | Type   | Default                        | Description                                                                |
 | ----------------------------- | ------ | ------------------------------ | -------------------------------------------------------------------------- |
 | `gateway.gatewayClassName`    | string | `"kgateway"`                   | GatewayClass name referenced by the Gateway CR. Set to `"nginx"` for NGF   |
 | `gateway.httpPort`            | int    | `9080`                         | HTTP listener port                                                         |
 | `gateway.httpsPort`           | int    | `9443`                         | HTTPS listener port                                                        |
-| `gateway.tls.hostname`        | string | `"*.openchoreoapis.localhost"` | Wildcard hostname for TLS certificate                                      |
-| `gateway.tls.certificateRefs` | string | `"openchoreo-gateway-tls"`     | Secret name for the TLS certificate                                        |
+| `gateway.tls.hostname`        | string | `"*.openritiapis.localhost"` | Wildcard hostname for TLS certificate                                      |
+| `gateway.tls.certificateRefs` | string | `"openriti-gateway-tls"`     | Secret name for the TLS certificate                                        |
 | `gateway.infrastructure`      | object | `{}`                           | Gateway infrastructure config (labels/annotations on the Gateway CR). NGF reads data plane config from the GatewayClass-level NginxProxy, not from this field |
 
 ### NGF Helm Values
@@ -546,9 +546,9 @@ kubectl patch clusterdataplane default --type merge -p '{
       "ingress": {
         "external": {
           "name": "gateway-default",
-          "namespace": "openchoreo-data-plane",
+          "namespace": "openriti-data-plane",
           "http": {
-            "host": "openchoreoapis.localhost",
+            "host": "openritiapis.localhost",
             "listenerName": "http",
             "port": 19080
           }
@@ -631,29 +631,29 @@ spec:
 
 ```bash
 # Check the NGF control plane pod
-kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/name=nginx-gateway-fabric
+kubectl get pods -n openriti-data-plane -l app.kubernetes.io/name=nginx-gateway-fabric
 
 # Check the provisioned NGINX data plane pod(s)
-kubectl get pods -n openchoreo-data-plane -l openchoreo.dev/system-component=gateway
+kubectl get pods -n openriti-data-plane -l openriti.dev/system-component=gateway
 
 # Check the Gateway CR programmed status
-kubectl get gateway gateway-default -n openchoreo-data-plane
+kubectl get gateway gateway-default -n openriti-data-plane
 
 # View NGF control plane logs
-kubectl logs -n openchoreo-data-plane deployment/ngf-nginx-gateway-fabric -f
+kubectl logs -n openriti-data-plane deployment/ngf-nginx-gateway-fabric -f
 
 # View NGINX data plane logs
-kubectl logs -n openchoreo-data-plane -l openchoreo.dev/system-component=gateway -f
+kubectl logs -n openriti-data-plane -l openriti.dev/system-component=gateway -f
 ```
 
 ### Inspecting the Generated NGINX Config
 
 ```bash
 # Print the generated nginx.conf from the data plane pod
-POD=$(kubectl get pod -n openchoreo-data-plane \
-  -l openchoreo.dev/system-component=gateway \
+POD=$(kubectl get pod -n openriti-data-plane \
+  -l openriti.dev/system-component=gateway \
   -o jsonpath='{.items[0].metadata.name}')
-kubectl exec -n openchoreo-data-plane "$POD" -c nginx -- nginx -T | less
+kubectl exec -n openriti-data-plane "$POD" -c nginx -- nginx -T | less
 ```
 
 Look for `limit_req_zone` / `limit_req` (rate limiting) and `auth_basic` (Basic auth) to confirm the policies were applied.
@@ -674,21 +674,21 @@ kubectl get httproute <name> -n <namespace> -o yaml | grep -A4 ExtensionRef
 ```bash
 helm upgrade ngf oci://ghcr.io/nginx/charts/nginx-gateway-fabric \
   --version 2.6.5 \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --reuse-values
 
-kubectl rollout status deployment/ngf-nginx-gateway-fabric -n openchoreo-data-plane
+kubectl rollout status deployment/ngf-nginx-gateway-fabric -n openriti-data-plane
 ```
 
-> **Note:** When upgrading across a Gateway API version boundary (e.g. NGF 2.4.x → 2.6.x), make sure the OpenChoreo data plane's Gateway API version matches the target NGF release's supported version first.
+> **Note:** When upgrading across a Gateway API version boundary (e.g. NGF 2.4.x → 2.6.x), make sure the OpenRiti data plane's Gateway API version matches the target NGF release's supported version first.
 
 ### TLS Certificate Renewal
 
 If using cert-manager, certificates are renewed automatically. To check certificate status:
 
 ```bash
-kubectl get certificate -n openchoreo-data-plane
-kubectl get secret openchoreo-gateway-tls -n openchoreo-data-plane -o jsonpath='{.metadata.annotations}'
+kubectl get certificate -n openriti-data-plane
+kubectl get secret openriti-gateway-tls -n openriti-data-plane -o jsonpath='{.metadata.annotations}'
 ```
 
 ### Troubleshooting
@@ -696,22 +696,22 @@ kubectl get secret openchoreo-gateway-tls -n openchoreo-data-plane -o jsonpath='
 **Gateway not PROGRAMMED**
 
 ```bash
-kubectl describe gateway gateway-default -n openchoreo-data-plane
+kubectl describe gateway gateway-default -n openriti-data-plane
 ```
 
 Common causes:
 
 - GatewayClass not accepted. Verify `kubectl get gatewayclass nginx` shows `ACCEPTED=True`.
-- NGF control plane not running. Check `kubectl get pods -n openchoreo-data-plane -l app.kubernetes.io/name=nginx-gateway-fabric`.
+- NGF control plane not running. Check `kubectl get pods -n openriti-data-plane -l app.kubernetes.io/name=nginx-gateway-fabric`.
 - The `NginxProxy` referenced by the GatewayClass `parametersRef` does not exist in the same namespace.
 
 **502 / connection reset reaching the backend**
 
-The NGINX data plane pod is missing the `openchoreo.dev/system-component=gateway` label, so the data plane NetworkPolicy drops its traffic to component pods. Verify the pod is labeled and the NginxProxy carries the label patch:
+The NGINX data plane pod is missing the `openriti.dev/system-component=gateway` label, so the data plane NetworkPolicy drops its traffic to component pods. Verify the pod is labeled and the NginxProxy carries the label patch:
 
 ```bash
-kubectl get pods -n openchoreo-data-plane -l openchoreo.dev/system-component=gateway
-kubectl get nginxproxy ngf-proxy-config -n openchoreo-data-plane -o jsonpath='{.spec.kubernetes.deployment.patches}'
+kubectl get pods -n openriti-data-plane -l openriti.dev/system-component=gateway
+kubectl get nginxproxy ngf-proxy-config -n openriti-data-plane -o jsonpath='{.spec.kubernetes.deployment.patches}'
 ```
 
 If the pod has no such label, re-apply Step 4 (the patch may have been overwritten) and let NGF re-provision the data plane pod.
@@ -780,7 +780,7 @@ apiVersion: gateway.nginx.org/v1alpha2
 kind: NginxProxy
 metadata:
   name: ngf-proxy-config
-  namespace: openchoreo-data-plane
+  namespace: openriti-data-plane
 spec:
   kubernetes:
     deployment:
@@ -791,7 +791,7 @@ spec:
               template:
                 metadata:
                   labels:
-                    openchoreo.dev/system-component: gateway
+                    openriti.dev/system-component: gateway
     service:
       type: LoadBalancer
       patches:

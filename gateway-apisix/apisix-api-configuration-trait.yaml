@@ -1,4 +1,4 @@
-# Apache APISIX API Configuration Trait for OpenChoreo
+# Apache APISIX API Configuration Trait for OpenRiti
 #
 # This ClusterTrait enables Apache APISIX API management features on HTTPRoutes:
 #   - Rate Limiting: Configurable request rate limits via APISIX's limit-count plugin
@@ -25,7 +25,7 @@
 # Authentication note:
 #   Enabling security only installs the auth plugin on the route. The credential itself lives in
 #   an APISIX `Consumer` (apisix.apache.org/v1alpha1) that you create separately. The Consumer must
-#   be created in the SAME namespace as the Gateway CR (openchoreo-data-plane), not the component's
+#   be created in the SAME namespace as the Gateway CR (openriti-data-plane), not the component's
 #   data plane namespace, because its `gatewayRef` resolves the Gateway in the Consumer's own
 #   namespace (see README.md Step 10). Until a matching Consumer exists, the gateway rejects all
 #   requests to the route with 401.
@@ -36,7 +36,7 @@
 #   3. Optionally override the rate limit per environment via ReleaseBinding traitEnvironmentConfigs
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: apisix-api-configuration
@@ -79,7 +79,7 @@ spec:
         # --- response header injection configuration ---
         # Controls APISIX's response-rewrite plugin to set headers on client responses.
         # Headers use "Header-Name:value" format.
-        # Example: ["X-Gateway:APISIX", "X-Managed-By:OpenChoreo"]
+        # Example: ["X-Gateway:APISIX", "X-Managed-By:OpenRiti"]
         AddResponseHeadersConfig:
           type: object
           properties:

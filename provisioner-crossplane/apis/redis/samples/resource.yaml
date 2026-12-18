@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # A Redis cache for the `shop` project. Nothing here names a cloud: the data
@@ -6,7 +6,7 @@
 #
 # Size is per environment, set on the ResourceReleaseBinding through
 # `resourceTypeEnvironmentConfigs`.
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Resource
 metadata:
   name: orders-cache

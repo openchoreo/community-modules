@@ -9,13 +9,13 @@
 # separate namespace value is needed.
 
 # Namespace where the data plane cluster-agent runs.
-dataPlaneNamespace: openchoreo-data-plane
+dataPlaneNamespace: openriti-data-plane
 
 # Data plane service account name (used for RBAC binding).
 dataPlaneServiceAccount: cluster-agent-dataplane
 
 # componentTypes controls registration of the ClusterComponentTypes this module
-# ships (ai-agent and the bundled agent-specific types). These are OpenChoreo
+# ships (ai-agent and the bundled agent-specific types). These are OpenRiti
 # *control plane* resources; set to false on a data-plane-only install.
 componentTypes:
   enabled: true
@@ -43,7 +43,7 @@ componentTypes:
   ai-agent-opencode:
     extraAllowedTraits: []
 
-# rbac controls the openchoreo-agent-sandbox-access ClusterRole/Binding that
+# rbac controls the openriti-agent-sandbox-access ClusterRole/Binding that
 # grants the data plane cluster-agent access to sandbox resources. This is a
 # *data plane* concern; set create to false on a control-plane-only install.
 rbac:

@@ -3,13 +3,13 @@
 # =============================================================================
 #
 # The following resources demonstrate how to use the api-management trait
-# with the standard OpenChoreo service ComponentType. The ComponentType at
+# with the standard OpenRiti service ComponentType. The ComponentType at
 # samples/getting-started/component-types/service.yaml already includes
 # "api-management" in its allowedTraits.
 
 # --- Component: Using Choreo API Platform for API management ---
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Component
 metadata:
   name: greeting-service
@@ -41,11 +41,11 @@ spec:
               value: wso2-api-platform
           responseHeaders:
             - name: X-Powered-By
-              value: OpenChoreo
+              value: OpenRiti
 
 ---
 # --- Workload ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: Workload
 metadata:
   name: greeting-service-workload
@@ -62,7 +62,7 @@ spec:
       visibility: [external]
 
   container:
-    image: "cr.openchoreo.dev/openchoreo/samples/greeter-service:latest"
+    image: "cr.openriti.dev/openriti-platform/samples/greeter-service:latest"
     args:
       - --port
       - "9090"
@@ -85,7 +85,7 @@ spec:
 #      type: Static
 #      static:
 #        hosts:
-#          - host: api-platform-default-gateway-router.openchoreo-data-plane
+#          - host: api-platform-default-gateway-router.openriti-data-plane
 #            port: 8080
 #
 # 2. RestApi: Choreo API Platform API definition
@@ -118,7 +118,7 @@ spec:
 #                value: wso2-api-platform
 #            responseHeaders:
 #              - name: X-Powered-By
-#                value: OpenChoreo
+#                value: OpenRiti
 #      operations:
 #        - method: GET
 #          path: "/*"

@@ -52,7 +52,7 @@ flowchart TB
 ## Prerequisites
 
 - Steps 1 to 4 of the [module install](../README.md#install) done on this data plane
-- The OpenChoreo data plane running on a VPC-native GKE cluster, with Workload Identity on the
+- The OpenRiti data plane running on a VPC-native GKE cluster, with Workload Identity on the
   cluster (`--workload-pool=<project>.svc.id.goog`) and its node pool (`GKE_METADATA` mode). GKE's
   documentation says turning it on for an existing node pool can disrupt running workloads
 - The cluster, the databases and the caches in the same project
@@ -62,7 +62,7 @@ flowchart TB
 
 ## Install
 
-Run these from the module's root directory, against the cluster running the OpenChoreo data plane.
+Run these from the module's root directory, against the cluster running the OpenRiti data plane.
 
 ```bash
 PROJECT=<project ID>
@@ -81,7 +81,7 @@ gcloud services enable iamcredentials.googleapis.com sqladmin.googleapis.com red
   --project=$PROJECT
 
 gcloud iam service-accounts create xp-provider-gcp-sql --project=$PROJECT \
-  --display-name="Crossplane provider-gcp-sql for OpenChoreo"
+  --display-name="Crossplane provider-gcp-sql for OpenRiti"
 gcloud projects add-iam-policy-binding $PROJECT --condition=None --format=none \
   --member="serviceAccount:xp-provider-gcp-sql@$PROJECT.iam.gserviceaccount.com" \
   --role=roles/cloudsql.admin
@@ -91,7 +91,7 @@ gcloud iam service-accounts add-iam-policy-binding \
   --member="serviceAccount:$PROJECT.svc.id.goog[crossplane-system/provider-gcp-sql]"
 
 gcloud iam service-accounts create xp-provider-gcp-redis --project=$PROJECT \
-  --display-name="Crossplane provider-gcp-redis for OpenChoreo"
+  --display-name="Crossplane provider-gcp-redis for OpenRiti"
 gcloud projects add-iam-policy-binding $PROJECT --condition=None --format=none \
   --member="serviceAccount:xp-provider-gcp-redis@$PROJECT.iam.gserviceaccount.com" \
   --role=roles/redis.admin
@@ -196,11 +196,11 @@ range for the instances, then connect it.
 
 ```bash
 gcloud services enable servicenetworking.googleapis.com --project=$PROJECT
-gcloud compute addresses create openchoreo-crossplane-psa --project=$PROJECT \
+gcloud compute addresses create openriti-crossplane-psa --project=$PROJECT \
   --global --purpose=VPC_PEERING --prefix-length=20 --network=$NETWORK \
-  --description="Private Service Access range for Cloud SQL created by Crossplane for OpenChoreo"
+  --description="Private Service Access range for Cloud SQL created by Crossplane for OpenRiti"
 gcloud services vpc-peerings connect --project=$PROJECT \
-  --service=servicenetworking.googleapis.com --ranges=openchoreo-crossplane-psa --network=$NETWORK
+  --service=servicenetworking.googleapis.com --ranges=openriti-crossplane-psa --network=$NETWORK
 ```
 
 GCP picks a free `/20` for the range. Connecting takes about a minute. If the network already has
@@ -326,7 +326,7 @@ Under `postgres` in the `gcp` EnvironmentConfig:
 
 Instance names are unique per project: lowercase letters, digits and hyphens, starting with a
 letter. Each name is `namePrefix`, the `PostgresInstance` name and a short hash of its namespace, so
-Resources with the same name in different OpenChoreo namespaces or projects get different instances.
+Resources with the same name in different OpenRiti namespaces or projects get different instances.
 Names that would be longer than 63 characters, or that had characters to replace or hyphens to
 collapse, get a hash of the full name and are cut to fit. An instance keeps its name once created.
 
@@ -567,7 +567,7 @@ Redis has no settings of its own in the `gcp` EnvironmentConfig.
 Instance IDs are unique per project and region, 1 to 40 lowercase letters, digits and hyphens,
 starting with a letter and ending with a letter or digit. Each ID is `namePrefix`, the
 `RedisInstance` name and a short hash of its namespace, so Resources with the same name in different
-OpenChoreo namespaces or projects get different caches. IDs that would be too long, which most are,
+OpenRiti namespaces or projects get different caches. IDs that would be too long, which most are,
 or that had characters to replace or hyphens to collapse, get a hash of the full name and are cut to
 fit. A cache keeps its ID once created.
 
@@ -648,7 +648,7 @@ fi
 # 4. In GCP: Private Service Access, then its range
 gcloud services vpc-peerings delete --service=servicenetworking.googleapis.com \
   --network=$NETWORK --project=$PROJECT --quiet &&
-  gcloud compute addresses delete openchoreo-crossplane-psa --global --project=$PROJECT --quiet
+  gcloud compute addresses delete openriti-crossplane-psa --global --project=$PROJECT --quiet
 
 # 5. In GCP: the Google service accounts and their project roles
 gcloud projects remove-iam-policy-binding $PROJECT --condition=None --format=none \

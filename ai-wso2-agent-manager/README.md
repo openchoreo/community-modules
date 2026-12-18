@@ -129,7 +129,7 @@ Set these before running any commands in this guide. The base domains are the on
 export AMP_VERSION="1.0.0"
 export HELM_CHART_REGISTRY="ghcr.io/wso2"
 export AMP_RAW="https://raw.githubusercontent.com/wso2/agent-manager/amp/v${AMP_VERSION}"
-export MODULE_RAW="${MODULE_RAW:-https://raw.githubusercontent.com/openchoreo/community-modules/main/ai-wso2-agent-manager}"
+export MODULE_RAW="${MODULE_RAW:-https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/ai-wso2-agent-manager}"
 
 export AMP_NS="wso2-amp"
 export CONTROL_PLANE_NS="openchoreo-control-plane"
@@ -175,7 +175,7 @@ export AGENTS_HTTPS_PORT="443"
 export REGISTRY_ENDPOINT="${REGISTRY_ENDPOINT:-registry.example.com}"
 ```
 
-Set your own values after this block: each line here overwrites the variable, except `MODULE_RAW`, `REGISTRY_ENDPOINT`, and `DEFAULT_NS`, which keep a value you exported earlier. To test changes that are not merged yet, point `MODULE_RAW` at your fork's branch, for example `https://raw.githubusercontent.com/<you>/community-modules/refs/heads/<branch>/ai-wso2-agent-manager`.
+Set your own values after this block: each line here overwrites the variable, except `MODULE_RAW`, `REGISTRY_ENDPOINT`, and `DEFAULT_NS`, which keep a value you exported earlier. To test changes that are not merged yet, point `MODULE_RAW` at your fork's branch, for example `https://raw.githubusercontent.com/<you>/ecosystem-modules/refs/heads/<branch>/ai-wso2-agent-manager`.
 
 ### Read the Values from OpenChoreo
 

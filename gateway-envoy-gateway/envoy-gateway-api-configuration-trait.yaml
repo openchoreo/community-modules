@@ -1,4 +1,4 @@
-# Envoy Gateway API Configuration Trait for OpenChoreo
+# Envoy Gateway API Configuration Trait for OpenRiti
 #
 # This trait enables Envoy Gateway API management features on HTTPRoutes:
 #   - JWT Authentication: JWT validation via SecurityPolicy + Backend
@@ -32,7 +32,7 @@
 #   5. Optionally override rate limits per environment via ReleaseBinding traitOverrides
 
 ---
-apiVersion: openchoreo.dev/v1alpha1
+apiVersion: openriti.dev/v1alpha1
 kind: ClusterTrait
 metadata:
   name: envoy-gateway-api-configuration
@@ -95,7 +95,7 @@ spec:
       properties:
         # Name of the workload endpoint this trait targets.
         # Must match an endpoint key defined in the Workload spec.
-        # Used to resolve the HTTPRoute name via oc_generate_name.
+        # Used to resolve the HTTPRoute name via riti_generate_name.
         endpointName:
           type: string
         jwt:
@@ -175,7 +175,7 @@ spec:
           targetRefs:
             - group: gateway.networking.k8s.io
               kind: HTTPRoute
-              name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
+              name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
           jwt:
             providers:
               - name: ${metadata.name}-${trait.instanceName}-jwt-provider
@@ -205,7 +205,7 @@ spec:
           targetRefs:
             - group: gateway.networking.k8s.io
               kind: HTTPRoute
-              name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
+              name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
           rateLimit:
             type: Local
             local:
@@ -231,6 +231,6 @@ spec:
             ${parameters.addResponseHeaders.enabled ?
               {"type": "ResponseHeaderModifier", "responseHeaderModifier":
                 {"add": parameters.addResponseHeaders.headers}} :
-              oc_omit()}
+              riti_omit()}
 
 ---

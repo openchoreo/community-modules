@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # The RedisInstance API. This is the contract: every Redis Composition in this
@@ -17,13 +17,13 @@
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
-  name: redisinstances.crossplane.community.openchoreo.dev
+  name: redisinstances.crossplane.community.openriti.dev
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   scope: Namespaced
-  group: crossplane.community.openchoreo.dev
+  group: crossplane.community.openriti.dev
   names:
     kind: RedisInstance
     plural: redisinstances

@@ -1,6 +1,6 @@
-# Agent Sandbox Module for OpenChoreo
+# Agent Sandbox Module for OpenRiti
 
-This module installs the [kubernetes-sigs/agent-sandbox](https://github.com/kubernetes-sigs/agent-sandbox) controller on the data plane, enabling kernel-level isolation for AI agent workloads deployed through OpenChoreo.
+This module installs the [kubernetes-sigs/agent-sandbox](https://github.com/kubernetes-sigs/agent-sandbox) controller on the data plane, enabling kernel-level isolation for AI agent workloads deployed through OpenRiti.
 
 > **Important:** The sandbox controller must run on every cluster where agent
 > workloads are scheduled. See [What lands where](#what-lands-where) for how the
@@ -10,7 +10,7 @@ This module installs the [kubernetes-sigs/agent-sandbox](https://github.com/kube
 
 - Installs the upstream `kubernetes-sigs/agent-sandbox` controller and CRDs on the target cluster via a Helm pre-install hook
 - Grants the data plane `cluster-agent` service account permissions to manage `SandboxTemplate`, `SandboxClaim`, `SandboxWarmPool`, and `Sandbox` resources
-- Registers the `ai-agent` ClusterComponentType (`proxy/ai-agent`) that renders sandbox resources via the standard OpenChoreo pipeline; this module provides the upstream controller that fulfills them on the data plane
+- Registers the `ai-agent` ClusterComponentType (`proxy/ai-agent`) that renders sandbox resources via the standard OpenRiti pipeline; this module provides the upstream controller that fulfills them on the data plane
 - Bundles agent-specific ClusterComponentTypes with custom portal scaffolder templates (see below)
 
 ## Bundled agent component types
@@ -48,7 +48,7 @@ HTTP via the annotation URL.
 
 ## Prerequisites
 
-- OpenChoreo installed and running
+- OpenRiti installed and running
 - `kubectl` configured to point at the target cluster
 - `helm` v3.16+
 
@@ -90,9 +90,9 @@ install guides for your distribution.
 
 ```bash
 helm upgrade --install agent-sandbox \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/agent-sandbox \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/agent-sandbox \
   --version 0.0.0-latest-dev \
-  --namespace openchoreo-control-plane \
+  --namespace openriti-control-plane \
   --wait --timeout 10m
 ```
 
@@ -103,8 +103,8 @@ The chart targets a **single cluster** and installs three distinct groups of res
 | Resource | Scope | Lands in |
 |---|---|---|
 | Upstream controller + CRDs | Cluster + namespaced | `agent-sandbox-system` (created by the pre-install Job) |
-| `ClusterComponentType`s (`ai-agent`, …) | Cluster-scoped | The cluster's OpenChoreo **control plane** API |
-| `openchoreo-agent-sandbox-access` RBAC | Cluster-scoped | Bound to the **data plane** SA `cluster-agent-dataplane` |
+| `ClusterComponentType`s (`ai-agent`, …) | Cluster-scoped | The cluster's OpenRiti **control plane** API |
+| `openriti-agent-sandbox-access` RBAC | Cluster-scoped | Bound to the **data plane** SA `cluster-agent-dataplane` |
 
 Everything except the pre-install Job and its ServiceAccount is cluster-scoped.
 The Job runs in the release namespace (the `--namespace` you pass), which must
@@ -112,7 +112,7 @@ already exist on the target cluster.
 
 ### Multi-cluster installs
 
-The command above assumes the default **single-cluster** OpenChoreo install, where
+The command above assumes the default **single-cluster** OpenRiti install, where
 both planes coexist and every resource lands correctly.
 
 On a **split control-plane/data-plane** topology the chart's resources belong to
@@ -126,19 +126,19 @@ select each half:
 ```bash
 # Control plane — register the component types only
 helm upgrade --install agent-sandbox \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/agent-sandbox \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/agent-sandbox \
   --version 0.0.0-latest-dev \
   --kube-context <control-plane-ctx> \
-  --namespace openchoreo-control-plane \
+  --namespace openriti-control-plane \
   --set upstream.install=false \
   --set rbac.create=false
 
 # Each data plane — install the sandbox controller and RBAC
 helm upgrade --install agent-sandbox \
-  oci://cr.openchoreo.dev/openchoreo/helm-charts/agent-sandbox \
+  oci://cr.openriti.dev/openriti-platform/helm-charts/agent-sandbox \
   --version 0.0.0-latest-dev \
   --kube-context <data-plane-ctx> \
-  --namespace openchoreo-data-plane \
+  --namespace openriti-data-plane \
   --set componentTypes.enabled=false \
   --wait --timeout 10m
 ```
@@ -154,26 +154,26 @@ kubectl get pods -n agent-sandbox-system
 # CRDs registered
 kubectl get crd | grep agents.x-k8s.io
 
-# Component types registered with OpenChoreo
+# Component types registered with OpenRiti
 kubectl get clustercomponenttype | grep ai-agent
 
 # RBAC applied
-kubectl get clusterrole openchoreo-agent-sandbox-access
+kubectl get clusterrole openriti-agent-sandbox-access
 ```
 
 If the pre-install Job failed, inspect it with (the Job runs in the release
 namespace — use the `--namespace` you installed with):
 
 ```bash
-kubectl logs -n openchoreo-control-plane job/agent-sandbox-upstream-install
+kubectl logs -n openriti-control-plane job/agent-sandbox-upstream-install
 ```
 
 ## Release resource tree
 
-You need OpenChoreo v1.3 or later. The release resource tree stops at the `SandboxClaim` and `SandboxWarmPool` that the component types render. The upstream controller creates the `Sandbox` and Pod beneath them. Add these rules so the tree can reach them. If you already have an `openchoreoApi.config.resourceTree.rules` list, append the rules to it.
+You need OpenRiti v1.3 or later. The release resource tree stops at the `SandboxClaim` and `SandboxWarmPool` that the component types render. The upstream controller creates the `Sandbox` and Pod beneath them. Add these rules so the tree can reach them. If you already have an `openritiApi.config.resourceTree.rules` list, append the rules to it.
 
 ```yaml
-openchoreoApi:
+openritiApi:
   config:
     resourceTree:
       rules:
@@ -191,18 +191,18 @@ openchoreoApi:
 
 The tree shows a `Sandbox` and its Pod under the `SandboxClaim`, and one pair per unclaimed replica under the `SandboxWarmPool`. Only the generic `ai-agent` type renders a warm pool, and only with `warmPoolSize > 0`. When a claim adopts a sandbox from the pool, the sandbox moves under the claim.
 
-No extra RBAC is needed. The module's `openchoreo-agent-sandbox-access` ClusterRole already grants the data-plane cluster-agent `get` and `list` on `sandboxclaims`, `sandboxwarmpools` and `sandboxes`, and the data plane chart covers Pods.
+No extra RBAC is needed. The module's `openriti-agent-sandbox-access` ClusterRole already grants the data-plane cluster-agent `get` and `list` on `sandboxclaims`, `sandboxwarmpools` and `sandboxes`, and the data plane chart covers Pods.
 
-See [Release Resource Tree Rules](https://openchoreo.dev/docs/next/platform-engineer-guide/resource-tree-rules) for how to apply the rules and troubleshoot the tree.
+See [Release Resource Tree Rules](https://openriti.dev/docs/next/platform-engineer-guide/resource-tree-rules) for how to apply the rules and troubleshoot the tree.
 
 ## Configuration
 
 | Value | Default | Description |
 |---|---|---|
-| `dataPlaneNamespace` | `openchoreo-data-plane` | Data plane namespace (for RBAC binding) |
+| `dataPlaneNamespace` | `openriti-data-plane` | Data plane namespace (for RBAC binding) |
 | `dataPlaneServiceAccount` | `cluster-agent-dataplane` | Data plane SA for RBAC |
 | `componentTypes.enabled` | `true` | Register the `ClusterComponentType`s (control plane). Set to `false` on data-plane-only installs |
-| `rbac.create` | `true` | Create the `openchoreo-agent-sandbox-access` RBAC (data plane). Set to `false` on control-plane-only installs |
+| `rbac.create` | `true` | Create the `openriti-agent-sandbox-access` RBAC (data plane). Set to `false` on control-plane-only installs |
 | `upstream.install` | `true` | Install upstream controller via pre-install Job |
 | `upstream.version` | `v0.4.6` | Upstream release version |
 | `upstream.manifestURL` | `""` | Override core manifest URL (auto-built from version if empty) |
@@ -211,13 +211,13 @@ See [Release Resource Tree Rules](https://openchoreo.dev/docs/next/platform-engi
 ## Uninstall
 
 ```bash
-helm uninstall agent-sandbox -n openchoreo-control-plane
+helm uninstall agent-sandbox -n openriti-control-plane
 ```
 
 This removes only the resources Helm tracks: the `ClusterComponentType`s and the
-`openchoreo-agent-sandbox-access` RBAC. On a split topology there are two releases
+`openriti-agent-sandbox-access` RBAC. On a split topology there are two releases
 — also uninstall the data plane one (`helm uninstall agent-sandbox -n
-openchoreo-data-plane --kube-context <data-plane-ctx>`) on each data plane cluster.
+openriti-data-plane --kube-context <data-plane-ctx>`) on each data plane cluster.
 
 > **Important:** The upstream controller is applied by a pre-install Job using
 > `kubectl apply --server-side`, so **Helm does not track any of it**. The
@@ -243,8 +243,8 @@ kubectl delete crd sandboxwarmpools.extensions.agents.x-k8s.io
 
 ## Compatibility
 
-> **Note:** The Helm chart version specified in the installation command above is for the latest module version compatible with the development version of OpenChoreo. Refer to the compatibility table below to determine the appropriate module version for your OpenChoreo installation.
+> **Note:** The Helm chart version specified in the installation command above is for the latest module version compatible with the development version of OpenRiti. Refer to the compatibility table below to determine the appropriate module version for your OpenRiti installation.
 
-| Module Version | OpenChoreo Version |
+| Module Version | OpenRiti Version |
 | -------------- | ------------------ |
 | v0.1.x         | v1.x.x             |

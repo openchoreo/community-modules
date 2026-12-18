@@ -1,8 +1,8 @@
 # Autoscaling with KEDA
 
-This module scales OpenChoreo components on demand with [KEDA](https://keda.sh). An HTTP service can drop to zero replicas while it's idle and wake up on the first request. The KEDA HTTP Add-on interceptor holds that request while a pod starts, so nothing gets dropped, and in-cluster service-to-service calls wake the service the same way. Workers scale on cron or queue triggers instead. You get all of this by attaching the `keda-scaling` trait to a plain service or worker component and setting a few parameters.
+This module scales OpenRiti components on demand with [KEDA](https://keda.sh). An HTTP service can drop to zero replicas while it's idle and wake up on the first request. The KEDA HTTP Add-on interceptor holds that request while a pod starts, so nothing gets dropped, and in-cluster service-to-service calls wake the service the same way. Workers scale on cron or queue triggers instead. You get all of this by attaching the `keda-scaling` trait to a plain service or worker component and setting a few parameters.
 
-The module is just the OpenChoreo glue: a `ClusterTrait` that renders the right KEDA objects, RBAC so the data-plane cluster-agent can manage them, and a multi-port Service that lets in-cluster calls wake a sleeping service. KEDA core and the KEDA HTTP Add-on come from their own upstream Helm charts (see Install below). The module ships no component types of its own. Add `keda-scaling` to the `allowedTraits` of whatever `service`/`web-application`/`worker` types your platform already runs (a one-line patch, Install step 3) and attach the trait to a component.
+The module is just the OpenRiti glue: a `ClusterTrait` that renders the right KEDA objects, RBAC so the data-plane cluster-agent can manage them, and a multi-port Service that lets in-cluster calls wake a sleeping service. KEDA core and the KEDA HTTP Add-on come from their own upstream Helm charts (see Install below). The module ships no component types of its own. Add `keda-scaling` to the `allowedTraits` of whatever `service`/`web-application`/`worker` types your platform already runs (a one-line patch, Install step 3) and attach the trait to a component.
 
 ## How it works
 
@@ -23,13 +23,13 @@ In HTTP mode the component scales to zero when idle, and the first request wakes
 
 The trait assumes every data plane it targets runs KEDA. Mixed fleets, where only some data planes run KEDA, are a separate design still being worked out; for now keep the data planes a component promotes across identical.
 
-You need OpenChoreo v1.4.0 or later. For OpenChoreo v1.2.x and v1.3.x, see [Compatibility](#compatibility). For the architecture, tuning, and extension details, see [CONFIGURATION.md](./CONFIGURATION.md).
+You need OpenRiti v1.4.0 or later. For OpenRiti v1.2.x and v1.3.x, see [Compatibility](#compatibility). For the architecture, tuning, and extension details, see [CONFIGURATION.md](./CONFIGURATION.md).
 
 ## Prerequisites
 
-- An OpenChoreo v1.4.0+ control plane and data plane, or the older trait in [Compatibility](#compatibility) for v1.2.x and v1.3.x. For a fresh local cluster, follow the [single-cluster k3d guide](https://github.com/openchoreo/openchoreo/blob/main/install/k3d/single-cluster/README.md) through step 5.
+- An OpenRiti v1.4.0+ control plane and data plane, or the older trait in [Compatibility](#compatibility) for v1.2.x and v1.3.x. For a fresh local cluster, follow the [single-cluster k3d guide](https://github.com/openriti-platform/openriti/blob/main/install/k3d/single-cluster/README.md) through step 5.
 - `kubectl`, `helm`, `jq`, `yq`, and access to the cluster.
-- The data-plane gateway needs to be kgateway, which is the OpenChoreo default. For other Gateway API implementations, see [CONFIGURATION.md](./CONFIGURATION.md).
+- The data-plane gateway needs to be kgateway, which is the OpenRiti default. For other Gateway API implementations, see [CONFIGURATION.md](./CONFIGURATION.md).
 
 ## Install
 
@@ -50,20 +50,20 @@ kubectl wait --for=condition=Available deployment/keda-operator -n keda --timeou
 # KEDA HTTP Add-on (interceptor + scaler)
 helm upgrade --install keda-add-ons-http kedacore/keda-add-ons-http --version 0.14.1 \
   --namespace keda \
-  --set 'additionalLabels.openchoreo\.dev/system-component=keda-http-addon'
+  --set 'additionalLabels.openriti\.dev/system-component=keda-http-addon'
 kubectl wait --for=condition=Established crd/interceptorroutes.http.keda.sh --timeout=120s
 ```
 
-> Don't skip the `additionalLabels` flag. OpenChoreo renders a NetworkPolicy for each component that only admits traffic from the same namespace or from pods carrying the `openchoreo.dev/system-component` label. Without the label, on any cluster whose CNI enforces NetworkPolicy (k3s and k3d included), the interceptor's forwarded requests get dropped silently and every request times out with a 504, even though the wake-up itself worked.
+> Don't skip the `additionalLabels` flag. OpenRiti renders a NetworkPolicy for each component that only admits traffic from the same namespace or from pods carrying the `openriti.dev/system-component` label. Without the label, on any cluster whose CNI enforces NetworkPolicy (k3s and k3d included), the interceptor's forwarded requests get dropped silently and every request times out with a 504, even though the wake-up itself worked.
 
 ### 2. Apply the trait and data-plane resources
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openchoreo/community-modules/main/autoscaling-keda/keda-scaling-trait.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/keda-scaling-trait.yaml
 
 kubectl apply \
-  -f https://raw.githubusercontent.com/openchoreo/community-modules/main/autoscaling-keda/cluster-agent-keda-rbac.yaml \
-  -f https://raw.githubusercontent.com/openchoreo/community-modules/main/autoscaling-keda/keda-interceptor-multiport.yaml
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/cluster-agent-keda-rbac.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/keda-interceptor-multiport.yaml
 ```
 
 ### 3. Enable the trait on your component types
@@ -86,7 +86,7 @@ kubectl rollout status deploy/keda-add-ons-http-external-scaler -n keda --timeou
 kubectl get clustertrait keda-scaling
 kubectl get clustercomponenttype service web-application worker \
   -o jsonpath='{range .items[*]}{.metadata.name}{": "}{.spec.allowedTraits[*].name}{"\n"}{end}'
-kubectl get clusterrolebinding openchoreo-cluster-agent-keda
+kubectl get clusterrolebinding openriti-cluster-agent-keda
 
 # Non-empty Endpoints means the interceptor multiport Service is working:
 kubectl get endpoints keda-add-ons-http-interceptor-multiport -n keda
@@ -97,10 +97,10 @@ kubectl get endpoints keda-add-ons-http-interceptor-multiport -n keda
 ### HTTP service that scales to zero
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/community-modules/main/autoscaling-keda/samples/http-service.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/samples/http-service.yaml
 ```
 
-Find the workload namespace OpenChoreo created. Re-run it if the output is empty, it shows up once the ReleaseBinding has rendered:
+Find the workload namespace OpenRiti created. Re-run it if the output is empty, it shows up once the ReleaseBinding has rendered:
 
 ```bash
 WL_NS=$(kubectl get ns -o name | sed 's|namespace/||' | grep '^dp-default-default-development')
@@ -116,8 +116,8 @@ kubectl get deploy -n "$WL_NS" -w        # replicas -> 0, then Ctrl-C
 Hit it, and the interceptor holds the request while it wakes a pod:
 
 ```bash
-curl http://development-default.openchoreoapis.localhost:19080/greeter-http/
-# Hello from OpenChoreo Autoscaling with KEDA!
+curl http://development-default.openritiapis.localhost:19080/greeter-http/
+# Hello from OpenRiti Autoscaling with KEDA!
 ```
 
 ```bash
@@ -129,7 +129,7 @@ The very first cold start after you deploy can be slow, or return a 504 while KE
 ### HTTP web application that scales to zero
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/community-modules/main/autoscaling-keda/samples/http-webapp.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/samples/http-webapp.yaml
 ```
 
 Find its generated hostname and call the root path:
@@ -137,7 +137,7 @@ Find its generated hostname and call the root path:
 ```bash
 WL_NS=$(kubectl get ns -o name | sed 's|namespace/||' | grep '^dp-default-default-development')
 WEBAPP_HOST=$(kubectl get httproute -n "$WL_NS" \
-  -l openchoreo.dev/component=keda-webapp,openchoreo.dev/endpoint-visibility=external \
+  -l openriti.dev/component=keda-webapp,openriti.dev/endpoint-visibility=external \
   -o jsonpath='{.items[0].spec.hostnames[0]}')
 curl "http://$WEBAPP_HOST:19080/"
 ```
@@ -145,7 +145,7 @@ curl "http://$WEBAPP_HOST:19080/"
 ### Cron worker that scales to zero
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openchoreo/community-modules/main/autoscaling-keda/samples/cron-worker.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/samples/cron-worker.yaml
 ```
 
 The worker runs at 1 replica inside its cron window (`03:00–04:00 UTC` in the sample) and sits at zero the other 23 hours. So right after you apply it, you see the scaled-to-zero state:
@@ -204,9 +204,9 @@ The full parameter reference, tuning notes (request rate vs. concurrency), exten
 # Detach the trait from your components first (remove the keda-scaling entry from
 # spec.traits), then:
 kubectl delete \
-  -f https://raw.githubusercontent.com/openchoreo/community-modules/main/autoscaling-keda/keda-interceptor-multiport.yaml \
-  -f https://raw.githubusercontent.com/openchoreo/community-modules/main/autoscaling-keda/cluster-agent-keda-rbac.yaml \
-  -f https://raw.githubusercontent.com/openchoreo/community-modules/main/autoscaling-keda/keda-scaling-trait.yaml
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/keda-interceptor-multiport.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/cluster-agent-keda-rbac.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/keda-scaling-trait.yaml
 # To revert the component types, remove keda-scaling from allowedTraits:
 #   kubectl patch clustercomponenttype service web-application worker --type=json \
 #     -p '[{"op":"remove","path":"/spec/allowedTraits/<index>"}]'
@@ -217,4 +217,4 @@ kubectl delete \
 
 ## Compatibility
 
-The `keda-scaling` trait names its KEDA objects and routing after each release line, which needs OpenChoreo v1.4.0 or later. For OpenChoreo v1.3.x and earlier, apply `keda-scaling-trait.yaml` from commit [`a87c195`](https://github.com/openchoreo/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/autoscaling-keda/keda-scaling-trait.yaml).
+The `keda-scaling` trait names its KEDA objects and routing after each release line, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `keda-scaling-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/ecosystem-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/autoscaling-keda/keda-scaling-trait.yaml).

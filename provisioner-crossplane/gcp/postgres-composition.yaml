@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds a PostgresInstance as a Cloud SQL for PostgreSQL instance.
@@ -25,10 +25,10 @@ metadata:
   name: postgres-gcp
   labels:
     app.kubernetes.io/name: provisioner-crossplane
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   compositeTypeRef:
-    apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+    apiVersion: crossplane.community.openriti.dev/v1alpha1
     kind: PostgresInstance
   mode: Pipeline
   pipeline:
@@ -65,7 +65,7 @@ spec:
                    at most 98 characters together with the project ID and a
                    colon. 63 fits any project ID. The PostgresInstance name
                    only covers the Resource and the environment, so add a hash
-                   of its namespace, which differs per OpenChoreo namespace and
+                   of its namespace, which differs per OpenRiti namespace and
                    project. If the result is too long, or had characters to
                    replace or hyphens to collapse, keep it unique with a hash
                    of the full name. An instance that already exists keeps its
@@ -182,7 +182,7 @@ spec:
             ---
             {{- /* No resource-name annotation: this updates the
                    PostgresInstance's own status instead of composing one. */}}
-            apiVersion: crossplane.community.openchoreo.dev/v1alpha1
+            apiVersion: crossplane.community.openriti.dev/v1alpha1
             kind: PostgresInstance
             status:
               port: 5432

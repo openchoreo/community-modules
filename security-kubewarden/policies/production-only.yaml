@@ -1,4 +1,4 @@
-# Copyright 2026 The OpenChoreo Authors
+# Copyright 2026 The OpenRiti Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Example of scoping a policy to a single environment. This one applies only to
@@ -7,19 +7,19 @@
 #
 # The same pattern works for other axes by swapping the second matchExpression:
 #
-#   openchoreo.dev/namespace     namespace the project belongs to
-#   openchoreo.dev/project       project name (unique within a namespace)
-#   openchoreo.dev/environment   environment name
+#   openriti.dev/namespace     namespace the project belongs to
+#   openriti.dev/project       project name (unique within a namespace)
+#   openriti.dev/environment   environment name
 #
 # Expressions are ANDed, so add more entries to narrow further. Keep the
-# `managed-by` entry so the policy only governs OpenChoreo-managed cells.
+# `managed-by` entry so the policy only governs OpenRiti-managed cells.
 apiVersion: policies.kubewarden.io/v1
 kind: ClusterAdmissionPolicy
 metadata:
-  name: openchoreo-production-no-latest-tag
+  name: openriti-production-no-latest-tag
   labels:
     app.kubernetes.io/name: security-kubewarden
-    app.kubernetes.io/part-of: openchoreo
+    app.kubernetes.io/part-of: openriti
 spec:
   policyServer: default
   module: ghcr.io/kubewarden/policies/trusted-repos:v2.1.3
@@ -27,10 +27,10 @@ spec:
   mutating: false
   namespaceSelector:
     matchExpressions:
-      - key: openchoreo.dev/managed-by
+      - key: openriti.dev/managed-by
         operator: In
         values: ["renderedrelease-controller"]
-      - key: openchoreo.dev/environment
+      - key: openriti.dev/environment
         operator: In
         values: ["production"]
   rules:

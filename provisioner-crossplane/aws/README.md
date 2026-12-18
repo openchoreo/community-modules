@@ -54,7 +54,7 @@ flowchart TB
 ## Prerequisites
 
 - Steps 1 to 4 of the [module install](../README.md#install) done on this data plane
-- The OpenChoreo data plane running on EKS, with the EKS Pod Identity Agent add-on
+- The OpenRiti data plane running on EKS, with the EKS Pod Identity Agent add-on
   (`eks-pod-identity-agent`)
 - Permission to create IAM roles and CloudFormation stacks (eksctl creates each role through a
   stack), Pod Identity associations, a security group and subnet groups
@@ -62,7 +62,7 @@ flowchart TB
 
 ## Install
 
-Run these from the module's root directory, against the cluster running the OpenChoreo data plane.
+Run these from the module's root directory, against the cluster running the OpenRiti data plane.
 
 ```bash
 CLUSTER=<EKS cluster name>
@@ -203,8 +203,8 @@ aws ec2 describe-subnets --region "$REGION" --filters "Name=vpc-id,Values=$VPC_I
 PRIVATE_SUBNETS=(<subnet-id> <subnet-id>)
 
 SG=$(aws ec2 create-security-group --region "$REGION" --vpc-id "$VPC_ID" \
-  --group-name openchoreo-crossplane \
-  --description "RDS and ElastiCache created by Crossplane for OpenChoreo" \
+  --group-name openriti-crossplane \
+  --description "RDS and ElastiCache created by Crossplane for OpenRiti" \
   --query GroupId --output text)
 aws ec2 authorize-security-group-ingress --region "$REGION" --group-id "$SG" --ip-permissions \
   "IpProtocol=tcp,FromPort=5432,ToPort=5432,UserIdGroupPairs=[{GroupId=$CLUSTER_SG}]" \
@@ -212,12 +212,12 @@ aws ec2 authorize-security-group-ingress --region "$REGION" --group-id "$SG" --i
   --query 'SecurityGroupRules[].SecurityGroupRuleId' --output text
 
 aws rds create-db-subnet-group --region "$REGION" \
-  --db-subnet-group-name openchoreo-crossplane \
-  --db-subnet-group-description "Private subnets for RDS created by Crossplane for OpenChoreo" \
+  --db-subnet-group-name openriti-crossplane \
+  --db-subnet-group-description "Private subnets for RDS created by Crossplane for OpenRiti" \
   --subnet-ids "${PRIVATE_SUBNETS[@]}" --query DBSubnetGroup.SubnetGroupStatus --output text
 aws elasticache create-cache-subnet-group --region "$REGION" \
-  --cache-subnet-group-name openchoreo-crossplane \
-  --cache-subnet-group-description "Private subnets for ElastiCache created by Crossplane for OpenChoreo" \
+  --cache-subnet-group-name openriti-crossplane \
+  --cache-subnet-group-description "Private subnets for ElastiCache created by Crossplane for OpenRiti" \
   --subnet-ids "${PRIVATE_SUBNETS[@]}" --query CacheSubnetGroup.CacheSubnetGroupName --output text
 
 echo "$VPC_ID $SG"
@@ -242,7 +242,7 @@ metadata:
   name: credentials-check
   namespace: default
   annotations:
-    crossplane.io/external-name: openchoreo-crossplane
+    crossplane.io/external-name: openriti-crossplane
 spec:
   managementPolicies: ["Observe"]
   forProvider:
@@ -254,7 +254,7 @@ metadata:
   name: credentials-check
   namespace: default
   annotations:
-    crossplane.io/external-name: openchoreo-crossplane
+    crossplane.io/external-name: openriti-crossplane
 spec:
   managementPolicies: ["Observe"]
   forProvider:
@@ -358,7 +358,7 @@ Under `postgres` in the `aws` EnvironmentConfig:
 
 Instance identifiers are unique per account and region, limited to 63 letters, digits and hyphens,
 with no two hyphens in a row. Each identifier is `namePrefix`, the `PostgresInstance` name and a
-short hash of its namespace, so Resources with the same name in different OpenChoreo namespaces or
+short hash of its namespace, so Resources with the same name in different OpenRiti namespaces or
 projects get different instances. Identifiers that would be too long, or that had hyphens to
 collapse, are shortened, with a hash of the full name appended. An instance keeps its identifier
 once created.
@@ -615,7 +615,7 @@ Under `redis` in the `aws` EnvironmentConfig:
 
 Replication group IDs are unique per account and region, limited to 40 letters, digits and hyphens,
 with no two hyphens in a row. Each ID is `namePrefix`, the `RedisInstance` name and a short hash of
-its namespace, so Resources with the same name in different OpenChoreo namespaces or projects get
+its namespace, so Resources with the same name in different OpenRiti namespaces or projects get
 different caches. IDs that would be too long, which most are, or that had hyphens to collapse, are
 shortened, with a hash of the full name appended. A cache keeps its ID once created.
 
@@ -682,10 +682,10 @@ kubectl delete providers.pkg.crossplane.io crossplane-contrib-provider-family-aw
 VPC_ID=$(aws eks describe-cluster --name "$CLUSTER" --region "$REGION" \
   --query cluster.resourcesVpcConfig.vpcId --output text)
 SG=$(aws ec2 describe-security-groups --region "$REGION" \
-  --filters "Name=vpc-id,Values=$VPC_ID" Name=group-name,Values=openchoreo-crossplane \
+  --filters "Name=vpc-id,Values=$VPC_ID" Name=group-name,Values=openriti-crossplane \
   --query 'SecurityGroups[0].GroupId' --output text)
-aws elasticache delete-cache-subnet-group --region "$REGION" --cache-subnet-group-name openchoreo-crossplane
-aws rds delete-db-subnet-group --region "$REGION" --db-subnet-group-name openchoreo-crossplane
+aws elasticache delete-cache-subnet-group --region "$REGION" --cache-subnet-group-name openriti-crossplane
+aws rds delete-db-subnet-group --region "$REGION" --db-subnet-group-name openriti-crossplane
 aws ec2 delete-security-group --region "$REGION" --group-id "$SG"
 eksctl delete podidentityassociation -f pod-identity.yaml
 ```

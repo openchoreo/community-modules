@@ -6,7 +6,7 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.50.0
 	github.com/aws/aws-sdk-go-v2/config v1.34.0
 	github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.79.0
-	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.93.1
+	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.94.0
 	github.com/aws/aws-sdk-go-v2/service/sts v1.57.0
 	github.com/aws/smithy-go v1.31.0
 	github.com/getkin/kin-openapi v0.154.0
@@ -16,7 +16,7 @@ require (
 
 require (
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
-	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.30 // indirect
+	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.31 // indirect
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.0 // indirect
 	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.14 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.17 // indirect

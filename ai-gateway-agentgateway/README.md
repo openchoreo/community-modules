@@ -538,4 +538,4 @@ spec:
 
 ## Compatibility
 
-The `ai-llm-routing` and `ai-mcp-federation` traits route each release line by its own `X_OPENRITI_COMPONENT` value, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply the traits from commit [`a87c195`](https://github.com/openriti-platform/community-modules/tree/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/ai-gateway-agentgateway).
+The `ai-llm-routing` and `ai-mcp-federation` traits route each release line by its own `X_OPENRITI_COMPONENT` value, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply the traits from commit [`a87c195`](https://github.com/openriti-platform/ecosystem-modules/tree/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/ai-gateway-agentgateway).

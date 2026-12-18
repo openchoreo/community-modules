@@ -109,7 +109,7 @@ kubectl create secret generic aws-rds-credentials \
 
 | Parameter | Required | Default | Description |
 |-----------|----------|---------|-------------|
-| `git.repoUrl` | No | `https://github.com/openriti-platform/community-modules.git` | Git repository URL (HTTPS) that contains the Terraform files. Override to use your own repo. |
+| `git.repoUrl` | No | `https://github.com/openriti-platform/ecosystem-modules.git` | Git repository URL (HTTPS) that contains the Terraform files. Override to use your own repo. |
 | `git.branch` | No | `main` | Branch or tag to check out |
 | `git.tfPath` | No | `workflow-aws-rds-postgres/terraform` | Relative path inside the cloned repo to the directory containing the Terraform files |
 | `aws.region` | No | `us-east-1` | AWS region for the RDS instance |
@@ -142,7 +142,7 @@ spec:
     parameters:
       # Override these to point to your own repo/branch/terraform path.
       git:
-        repoUrl: "https://github.com/openriti-platform/community-modules.git"
+        repoUrl: "https://github.com/openriti-platform/ecosystem-modules.git"
         branch: "main"
         tfPath: "workflow-aws-rds-postgres/terraform"
       aws:

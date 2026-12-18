@@ -2,7 +2,7 @@
 
 A REST API that exposes employee data from a MySQL database, built with Choreo Integrator. This sample deploys three components on OpenRiti: a MySQL database, a one-time database initializer, and the MI data service.
 
-**Source:** [openriti/community-modules — data-service-mi](https://github.com/openriti-platform/community-modules/tree/main/componenttype-micro-integrator/data-service-mi)
+**Source:** [openriti-platform/ecosystem-modules — data-service-mi](https://github.com/openriti-platform/ecosystem-modules/tree/main/componenttype-micro-integrator/data-service-mi)
 
 ## Endpoints
 
@@ -51,7 +51,7 @@ You should see both `mysql-development-*` and `db-init-development-*` reach `1/1
 3. Complete the required fields in the create form: enter `mi-data-service` as the **Component Name**.
 
 4. Set the deployment source to **Build from Source**, select **wso2-micro-integrator** as the build workflow, then provide the Git repository URL, branch, and application path:
-   - Repository URL: `https://github.com/openriti-platform/community-modules`
+   - Repository URL: `https://github.com/openriti-platform/ecosystem-modules`
    - Branch: `main`
    - Application path: `./componenttype-micro-integrator/data-service-mi/micro-integrator-ds`
 

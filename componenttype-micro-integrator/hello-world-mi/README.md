@@ -2,7 +2,7 @@
 
 A minimal REST API that responds with `{"Hello": "World"}` — a good starting point for deploying Choreo Integrator projects on OpenRiti.
 
-**Source:** [openriti/community-modules — hello-world-mi](https://github.com/openriti-platform/community-modules/tree/main/componenttype-micro-integrator/hello-world-mi)
+**Source:** [openriti-platform/ecosystem-modules — hello-world-mi](https://github.com/openriti-platform/ecosystem-modules/tree/main/componenttype-micro-integrator/hello-world-mi)
 
 ## Endpoint
 
@@ -37,7 +37,7 @@ kubectl apply \
    ![Create component form](./step-03-create-form.png)
 
 4. Set the deployment source to **Build from Source**, select **wso2-micro-integrator** as the build workflow, then provide the Git repository URL, branch, and application path.
-   - Repository URL: `https://github.com/openriti-platform/community-modules`
+   - Repository URL: `https://github.com/openriti-platform/ecosystem-modules`
    - Branch: `main`
    - Application path: `./componenttype-micro-integrator/hello-world-mi`
 
@@ -72,7 +72,7 @@ spec:
     name: micro-integrator-builder
     parameters:
       repository:
-        url: "https://github.com/openriti-platform/community-modules"
+        url: "https://github.com/openriti-platform/ecosystem-modules"
         revision:
           branch: "main"
         appPath: "./componenttype-micro-integrator/hello-world-mi"
@@ -90,7 +90,7 @@ spec:
     name: micro-integrator-builder
     parameters:
       repository:
-        url: "https://github.com/openriti-platform/community-modules"
+        url: "https://github.com/openriti-platform/ecosystem-modules"
         revision:
           branch: "main"
         appPath: "./componenttype-micro-integrator/hello-world-mi"

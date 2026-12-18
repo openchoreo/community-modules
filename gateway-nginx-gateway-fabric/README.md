@@ -48,7 +48,7 @@ NGINX Gateway Fabric is a pluggable replacement for the default kgateway in the 
 >
 > **Do not re-install Gateway API CRDs.** The NGF Helm chart does **not** bundle the upstream Gateway API CRDs — normally you install them as a prerequisite. In OpenRiti they are **already installed** at the matching version, and OpenRiti enforces a `ValidatingAdmissionPolicy` (`safe-upgrades.gateway.networking.k8s.io`) that rejects installing Gateway API CRDs older than the running version. Skip NGF's "install Gateway API CRDs" step entirely.
 >
-> **Release lines:** the `nginx-gateway-fabric-api-configuration` trait attaches its policies to each release line's own HTTPRoute, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `nginx-gateway-fabric-api-configuration-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-nginx-gateway-fabric/nginx-gateway-fabric-api-configuration-trait.yaml).
+> **Release lines:** the `nginx-gateway-fabric-api-configuration` trait attaches its policies to each release line's own HTTPRoute, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `nginx-gateway-fabric-api-configuration-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/ecosystem-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-nginx-gateway-fabric/nginx-gateway-fabric-api-configuration-trait.yaml).
 
 ---
 

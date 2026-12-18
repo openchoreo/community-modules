@@ -45,7 +45,7 @@ kgateway is built on the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.i
 
 > **Note:** kgateway requires the Gateway API CRDs to be installed in the cluster before it is deployed. OpenRiti install scripts handle this automatically. The Gateway API version above is the minimum that ships with each OpenRiti release; newer compatible versions generally work but are not officially verified.
 >
-> **Release lines:** the `kgateway-api-management` trait attaches its policies to each release line's own HTTPRoute, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `kgateway-api-management-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-kgateway/kgateway-api-management-trait.yaml).
+> **Release lines:** the `kgateway-api-management` trait attaches its policies to each release line's own HTTPRoute, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `kgateway-api-management-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/ecosystem-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/gateway-kgateway/kgateway-api-management-trait.yaml).
 
 ---
 

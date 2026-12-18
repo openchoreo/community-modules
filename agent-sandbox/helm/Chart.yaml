@@ -15,9 +15,9 @@ keywords:
   - gvisor
   - kata
   - security
-home: https://github.com/openriti-platform/community-modules/tree/main/agent-sandbox
+home: https://github.com/openriti-platform/ecosystem-modules/tree/main/agent-sandbox
 sources:
-  - https://github.com/openriti-platform/community-modules
+  - https://github.com/openriti-platform/ecosystem-modules
   - https://github.com/kubernetes-sigs/agent-sandbox
 annotations:
   openriti.dev/module-category: AI

@@ -65,7 +65,7 @@ kubectl exec -it -n openbao openbao-0 -- \
 ### Step 3: Apply the ClusterTrait
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/ai-gateway-roar/roar-ai-gateway-trait.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/ai-gateway-roar/roar-ai-gateway-trait.yaml
 ```
 
 ### Step 4: Allow the Trait on a ComponentType

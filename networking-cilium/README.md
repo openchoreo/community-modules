@@ -25,8 +25,8 @@ This module enables advanced network security and observability in OpenRiti usin
 
 - [Cilium](https://cilium.io/) must be installed on the dataplane Kubernetes clusters and configured as the Container Network Interface (CNI) plugin.
 - [OpenRiti](https://openriti.dev) must be installed with the **observability plane** enabled. If you want network observability, one of the following community modules must also be installed to serve the HTTP metrics and runtime cell diagram from the Hubble data this module produces:
-  - [observability-metrics-prometheus](https://github.com/openriti-platform/community-modules/tree/main/observability-metrics-prometheus)
-  - [observability-metrics-aws-cloudwatch](https://github.com/openriti-platform/community-modules/tree/main/observability-metrics-aws-cloudwatch)
+  - [observability-metrics-prometheus](https://github.com/openriti-platform/ecosystem-modules/tree/main/observability-metrics-prometheus)
+  - [observability-metrics-aws-cloudwatch](https://github.com/openriti-platform/ecosystem-modules/tree/main/observability-metrics-aws-cloudwatch)
 
 ## Configuration
 

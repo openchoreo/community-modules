@@ -240,7 +240,7 @@ spec:
           properties:
             repoUrl:
               type: string
-              default: "https://github.com/openriti-platform/community-modules.git"
+              default: "https://github.com/openriti-platform/ecosystem-modules.git"
               description: "Git repository URL to clone at runtime (HTTPS)"
             branch:
               type: string
@@ -334,7 +334,7 @@ spec:
     name: aws-rds-postgres-delete
     parameters:
       git:
-        repoUrl: "https://github.com/openriti-platform/community-modules.git"
+        repoUrl: "https://github.com/openriti-platform/ecosystem-modules.git"
         branch: "main"
         tfPath: "workflow-aws-rds-postgres/terraform"
       aws:

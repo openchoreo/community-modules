@@ -57,4 +57,4 @@ The `deployment/micro-integrator` component type exposes these per-environment s
 
 ## Compatibility
 
-The `micro-integrator` component type gives each release line its own Service and routes, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `micro-integrator.yaml` from commit [`a87c195`](https://github.com/openriti-platform/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/componenttype-micro-integrator/micro-integrator.yaml).
+The `micro-integrator` component type gives each release line its own Service and routes, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `micro-integrator.yaml` from commit [`a87c195`](https://github.com/openriti-platform/ecosystem-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/componenttype-micro-integrator/micro-integrator.yaml).

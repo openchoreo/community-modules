@@ -101,7 +101,7 @@ kubectl create secret generic azure-sql-credentials \
 
 | Parameter | Required | Default | Description |
 |-----------|----------|---------|-------------|
-| `git.repoUrl` | No | `https://github.com/openriti-platform/community-modules.git` | Git repository URL (HTTPS) that contains the Terraform files. Override to use your own repo. |
+| `git.repoUrl` | No | `https://github.com/openriti-platform/ecosystem-modules.git` | Git repository URL (HTTPS) that contains the Terraform files. Override to use your own repo. |
 | `git.branch` | No | `main` | Branch or tag to check out |
 | `git.tfPath` | No | `workflow-azure-sql-database/terraform` | Relative path inside the cloned repo to the directory containing the Terraform files |
 | `azure.location` | No | `eastus` | Azure region for the Terraform state storage account (SQL Server location is inherited from the resource group) |
@@ -135,7 +135,7 @@ spec:
     name: azure-sql-database-create
     parameters:
       git:
-        repoUrl: "https://github.com/openriti-platform/community-modules.git"
+        repoUrl: "https://github.com/openriti-platform/ecosystem-modules.git"
         branch: "main"
         tfPath: "workflow-azure-sql-database/terraform"
       azure:

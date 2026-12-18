@@ -7,7 +7,7 @@ metadata:
     openriti.dev/display-name: "AI Agent — Gemini CLI"
     openriti.dev/description: "Gemini CLI running in a kernel-isolated sandbox."
     # Portal fetches this custom scaffolder template instead of auto-generating Build & Deploy steps.
-    scaffolder.openriti.dev/backstage-template-url: "https://raw.githubusercontent.com/openriti-platform/community-modules/main/agent-sandbox/templates/create-ai-agent-gemini.yaml"
+    scaffolder.openriti.dev/backstage-template-url: "https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/agent-sandbox/templates/create-ai-agent-gemini.yaml"
 spec:
   # Fixed image, kata isolation, terminal-only — no user-tunable parameters.
   workloadType: proxy

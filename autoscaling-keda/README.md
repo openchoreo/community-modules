@@ -59,11 +59,11 @@ kubectl wait --for=condition=Established crd/interceptorroutes.http.keda.sh --ti
 ### 2. Apply the trait and data-plane resources
 
 ```bash
-kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/autoscaling-keda/keda-scaling-trait.yaml
+kubectl apply --server-side -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/keda-scaling-trait.yaml
 
 kubectl apply \
-  -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/autoscaling-keda/cluster-agent-keda-rbac.yaml \
-  -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/autoscaling-keda/keda-interceptor-multiport.yaml
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/cluster-agent-keda-rbac.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/keda-interceptor-multiport.yaml
 ```
 
 ### 3. Enable the trait on your component types
@@ -97,7 +97,7 @@ kubectl get endpoints keda-add-ons-http-interceptor-multiport -n keda
 ### HTTP service that scales to zero
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/autoscaling-keda/samples/http-service.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/samples/http-service.yaml
 ```
 
 Find the workload namespace OpenRiti created. Re-run it if the output is empty, it shows up once the ReleaseBinding has rendered:
@@ -129,7 +129,7 @@ The very first cold start after you deploy can be slow, or return a 504 while KE
 ### HTTP web application that scales to zero
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/autoscaling-keda/samples/http-webapp.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/samples/http-webapp.yaml
 ```
 
 Find its generated hostname and call the root path:
@@ -145,7 +145,7 @@ curl "http://$WEBAPP_HOST:19080/"
 ### Cron worker that scales to zero
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/autoscaling-keda/samples/cron-worker.yaml
+kubectl apply -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/samples/cron-worker.yaml
 ```
 
 The worker runs at 1 replica inside its cron window (`03:00–04:00 UTC` in the sample) and sits at zero the other 23 hours. So right after you apply it, you see the scaled-to-zero state:
@@ -204,9 +204,9 @@ The full parameter reference, tuning notes (request rate vs. concurrency), exten
 # Detach the trait from your components first (remove the keda-scaling entry from
 # spec.traits), then:
 kubectl delete \
-  -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/autoscaling-keda/keda-interceptor-multiport.yaml \
-  -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/autoscaling-keda/cluster-agent-keda-rbac.yaml \
-  -f https://raw.githubusercontent.com/openriti-platform/community-modules/main/autoscaling-keda/keda-scaling-trait.yaml
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/keda-interceptor-multiport.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/cluster-agent-keda-rbac.yaml \
+  -f https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/autoscaling-keda/keda-scaling-trait.yaml
 # To revert the component types, remove keda-scaling from allowedTraits:
 #   kubectl patch clustercomponenttype service web-application worker --type=json \
 #     -p '[{"op":"remove","path":"/spec/allowedTraits/<index>"}]'
@@ -217,4 +217,4 @@ kubectl delete \
 
 ## Compatibility
 
-The `keda-scaling` trait names its KEDA objects and routing after each release line, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `keda-scaling-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/community-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/autoscaling-keda/keda-scaling-trait.yaml).
+The `keda-scaling` trait names its KEDA objects and routing after each release line, which needs OpenRiti v1.4.0 or later. For OpenRiti v1.3.x and earlier, apply `keda-scaling-trait.yaml` from commit [`a87c195`](https://github.com/openriti-platform/ecosystem-modules/blob/a87c1951d46fbe1cd8ee4837de7216f94b6342e3/autoscaling-keda/keda-scaling-trait.yaml).

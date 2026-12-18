@@ -459,11 +459,11 @@ The trait uses OpenRiti's template rendering pipeline to:
 
 2. **Create an `AuthenticationFilter`** (when `security.enabled`) — type `Basic`, referencing the htpasswd Secret named by `security.secretName`.
 
-3. **Patch the HTTPRoute** — adds an `ExtensionRef` filter pointing at the AuthenticationFilter (only when `security.enabled`) and a `ResponseHeaderModifier` filter (only when `addResponseHeaders.enabled`). Both patches use `oc_omit()` so disabled features add no filter entry (a null filter entry would fail HTTPRoute validation).
+3. **Patch the HTTPRoute** — adds an `ExtensionRef` filter pointing at the AuthenticationFilter (only when `security.enabled`) and a `ResponseHeaderModifier` filter (only when `addResponseHeaders.enabled`). Both patches use `riti_omit()` so disabled features add no filter entry (a null filter entry would fail HTTPRoute validation).
 
 > **Authentication requires a Secret.** Enabling `security` attaches the filter but does not create credentials. Create the `nginx.org/htpasswd` Secret (see [Step 9](#step-9-deploy-and-invoke-the-greeter-service)); until it exists the route returns `401`/`503`.
 
-> **Why `endpointName` is required.** Unlike Kong/APISIX (which patch the HTTPRoute by kind), NGF's `RateLimitPolicy` is a policy attachment that references the route by name. `endpointName` lets the trait resolve the generated HTTPRoute name via `oc_generate_name`.
+> **Why `endpointName` is required.** Unlike Kong/APISIX (which patch the HTTPRoute by kind), NGF's `RateLimitPolicy` is a policy attachment that references the route by name. `endpointName` lets the trait resolve the generated HTTPRoute name via `riti_generate_name`.
 
 ### Example Usage
 

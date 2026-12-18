@@ -142,12 +142,12 @@ spec:
         apiVersion: http.keda.sh/v1beta1
         kind: InterceptorRoute
         metadata:
-          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
+          name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
           target:
-            service: '${oc_dns_label(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, "keda-upstream")}'
+            service: '${riti_dns_label(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, "keda-upstream")}'
             port: ${endpoint.value.port}
           rules:
             - hosts:
@@ -168,7 +168,7 @@ spec:
         apiVersion: keda.sh/v1alpha1
         kind: ScaledObject
         metadata:
-          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
+          name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -186,14 +186,14 @@ spec:
             - type: external-push
               metadata:
                 scalerAddress: ${parameters.interceptorScalerService + "." + parameters.interceptorNamespace + ":" + string(parameters.interceptorScalerPort)}
-                interceptorRoute: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
+                interceptorRoute: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, endpoint.key)}'
 
     - includeWhen: '${parameters.trigger.type == "" && size(workload.endpoints.transformList(name, ep, ("external" in ep.visibility && ep.type in ["HTTP", "GraphQL", "Websocket"]) ? [name] : []).flatten()) == 1}'
       template:
         apiVersion: gateway.kgateway.dev/v1alpha1
         kind: Backend
         metadata:
-          name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, "keda-interceptor")}'
+          name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, "keda-interceptor")}'
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -208,7 +208,7 @@ spec:
         apiVersion: v1
         kind: Service
         metadata:
-          name: '${oc_dns_label(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, "keda-upstream")}'
+          name: '${riti_dns_label(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, "keda-upstream")}'
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         spec:
@@ -259,7 +259,7 @@ spec:
           value:
             group: gateway.kgateway.dev
             kind: Backend
-            name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, "keda-interceptor")}'
+            name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, "keda-interceptor")}'
             weight: 1
         - op: add
           path: /spec/rules/[*]/timeouts

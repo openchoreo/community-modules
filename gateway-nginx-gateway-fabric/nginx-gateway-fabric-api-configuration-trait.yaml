@@ -12,9 +12,9 @@
 #   - RateLimitPolicy attaches to the HTTPRoute via `spec.targetRefs` (policy attachment).
 #     It is NOT a route filter, so the HTTPRoute is not patched for rate limiting. Because
 #     targetRefs references the route by name, the trait needs `endpointName` to resolve the
-#     generated HTTPRoute name (via oc_generate_name).
+#     generated HTTPRoute name (via riti_generate_name).
 #   - AuthenticationFilter and ResponseHeaderModifier ARE route filters, attached by patching
-#     `/spec/rules/0/filters/-`. Both patches are conditional via oc_omit(): when the feature is
+#     `/spec/rules/0/filters/-`. Both patches are conditional via riti_omit(): when the feature is
 #     disabled the entry is dropped entirely (a null filter entry would fail HTTPRoute validation).
 #
 # First-class CRDs over snippets:
@@ -151,7 +151,7 @@ spec:
           targetRefs:
             - group: gateway.networking.k8s.io
               kind: HTTPRoute
-              name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
+              name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
           rateLimit:
             local:
               rules:
@@ -183,7 +183,7 @@ spec:
 
   patches:
     # --- Patch HTTPRoute: attach the AuthenticationFilter via ExtensionRef ---
-    # Added only when security.enabled is true; otherwise oc_omit() drops the entry so no null
+    # Added only when security.enabled is true; otherwise riti_omit() drops the entry so no null
     # filter is produced. ExtensionRef (group gateway.nginx.org, kind AuthenticationFilter) is
     # how route-level NGF filters bind to an HTTPRoute rule.
     - target:
@@ -199,7 +199,7 @@ spec:
                 {"group": "gateway.nginx.org",
                  "kind": "AuthenticationFilter",
                  "name": metadata.name + "-" + trait.instanceName + "-auth"}} :
-              oc_omit()}
+              riti_omit()}
 
     # --- Patch HTTPRoute: add Response Headers (native ResponseHeaderModifier) ---
     # Added only when addResponseHeaders.enabled is true. The "Header-Name:value" strings are
@@ -216,6 +216,6 @@ spec:
               {"type": "ResponseHeaderModifier", "responseHeaderModifier":
                 {"add": parameters.addResponseHeaders.headers.map(h,
                   {"name": h.split(":")[0], "value": h.split(":")[1]})}} :
-              oc_omit()}
+              riti_omit()}
 
 ---

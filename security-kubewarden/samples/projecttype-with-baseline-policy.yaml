@@ -63,7 +63,7 @@ spec:
         kind: Namespace
         metadata:
           name: ${metadata.namespace}
-          labels: ${oc_merge(metadata.labels, environmentConfigs.namespaceLabels)}
+          labels: ${riti_merge(metadata.labels, environmentConfigs.namespaceLabels)}
           annotations: ${environmentConfigs.namespaceAnnotations}
 
     - id: cell-baseline-policy

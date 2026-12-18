@@ -130,11 +130,11 @@ spec:
               {"average": environmentConfigs.rateLimiting.average,
                "burst": parameters.rateLimiting.burst,
                "period": "1m"} :
-              oc_omit()}
+              riti_omit()}
           inFlightReq: >-
             ${!parameters.rateLimiting.enabled ?
               {"amount": 1000000} :
-              oc_omit()}
+              riti_omit()}
 
     # --- Middleware: Security (always created) ---
     # When security.enabled=true:  spec.basicAuth references the user-provided Secret.
@@ -150,11 +150,11 @@ spec:
           basicAuth: >-
             ${parameters.security.enabled ?
               {"secret": parameters.security.secretName} :
-              oc_omit()}
+              riti_omit()}
           inFlightReq: >-
             ${!parameters.security.enabled ?
               {"amount": 1000000} :
-              oc_omit()}
+              riti_omit()}
 
     # --- Middleware: Add Headers (always created) ---
     # When addHeaders.enabled=true:  spec.headers sets customRequestHeaders/customResponseHeaders.
@@ -171,11 +171,11 @@ spec:
             ${parameters.addHeaders.enabled ?
               {"customRequestHeaders": parameters.addHeaders.requestHeaders.transformMapEntry(i, h, {h.split(":")[0]: h.split(":")[1]}),
                "customResponseHeaders": parameters.addHeaders.responseHeaders.transformMapEntry(i, h, {h.split(":")[0]: h.split(":")[1]})} :
-              oc_omit()}
+              riti_omit()}
           inFlightReq: >-
             ${!parameters.addHeaders.enabled ?
               {"amount": 1000000} :
-              oc_omit()}
+              riti_omit()}
 
   patches:
     # Attach each Middleware to every HTTPRoute via an ExtensionRef filter.

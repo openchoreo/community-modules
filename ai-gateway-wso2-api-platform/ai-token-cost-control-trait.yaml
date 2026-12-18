@@ -177,7 +177,7 @@ spec:
                       }
                     }]
                   }
-                : oc_omit(),
+                : riti_omit(),
               size(environmentConfigs.costBudgets) > 0
                 ? {
                     "name": "llm-cost-based-ratelimit",
@@ -188,7 +188,7 @@ spec:
                       "params": {"budgetLimits": environmentConfigs.costBudgets}
                     }]
                   }
-                : oc_omit()
+                : riti_omit()
             ]}
 
   # ------------------------------------------------------------------

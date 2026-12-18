@@ -300,17 +300,17 @@ spec:
                   ? {"providers": [{"name": "openai",
                        "openai": {"model": parameters.openai.model},
                        "policies": {"auth": {"secretRef": {"name": metadata.name + "-" + trait.instanceName + "-openai-auth"}}}}]}
-                  : oc_omit(),
+                  : riti_omit(),
                 parameters.anthropic.enabled
                   ? {"providers": [{"name": "anthropic",
                        "anthropic": {"model": parameters.anthropic.model},
                        "policies": {"auth": {"secretRef": {"name": metadata.name + "-" + trait.instanceName + "-anthropic-auth"}}}}]}
-                  : oc_omit(),
+                  : riti_omit(),
                 parameters.vertex.enabled
                   ? {"providers": [{"name": "vertex",
                        "vertexai": {"model": parameters.vertex.model},
                        "policies": {"auth": {"secretRef": {"name": metadata.name + "-" + trait.instanceName + "-vertex-auth"}}}}]}
-                  : oc_omit(),
+                  : riti_omit(),
                 parameters.openaiCompatible.enabled
                   ? {"providers": [{"name": parameters.openaiCompatible.name,
                        "openai": {"model": parameters.openaiCompatible.model},
@@ -318,7 +318,7 @@ spec:
                        "port": parameters.openaiCompatible.port,
                        "pathPrefix": parameters.openaiCompatible.pathPrefix,
                        "policies": {"auth": {"secretRef": {"name": metadata.name + "-" + trait.instanceName + "-" + parameters.openaiCompatible.name + "-auth"}}}}]}
-                  : oc_omit()
+                  : riti_omit()
               ]}
 
     # ==================================================================

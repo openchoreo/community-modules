@@ -95,7 +95,7 @@ spec:
       properties:
         # Name of the workload endpoint this trait targets.
         # Must match an endpoint key defined in the Workload spec.
-        # Used to resolve the HTTPRoute name via oc_generate_name.
+        # Used to resolve the HTTPRoute name via riti_generate_name.
         endpointName:
           type: string
         jwt:
@@ -175,7 +175,7 @@ spec:
           targetRefs:
             - group: gateway.networking.k8s.io
               kind: HTTPRoute
-              name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
+              name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
           jwt:
             providers:
               - name: ${metadata.name}-${trait.instanceName}-jwt-provider
@@ -205,7 +205,7 @@ spec:
           targetRefs:
             - group: gateway.networking.k8s.io
               kind: HTTPRoute
-              name: '${oc_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
+              name: '${riti_generate_name(metadata.releaseLineName == "" ? metadata.componentName : metadata.componentLineName, parameters.endpointName)}'
           rateLimit:
             type: Local
             local:
@@ -231,6 +231,6 @@ spec:
             ${parameters.addResponseHeaders.enabled ?
               {"type": "ResponseHeaderModifier", "responseHeaderModifier":
                 {"add": parameters.addResponseHeaders.headers}} :
-              oc_omit()}
+              riti_omit()}
 
 ---

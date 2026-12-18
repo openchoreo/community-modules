@@ -9,7 +9,7 @@ require (
 	github.com/oapi-codegen/runtime v1.8.0
 	google.golang.org/api v0.318.0
 	google.golang.org/genproto/googleapis/api v0.0.0-20261123191846-1e707ab9fbc2
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )
 

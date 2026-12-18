@@ -7,7 +7,7 @@ metadata:
     openriti.dev/display-name: "AI Agent — OpenCode CLI"
     openriti.dev/description: "Multi-provider OpenCode CLI running in a kernel-isolated sandbox."
     # Portal fetches this custom scaffolder template instead of auto-generating Build & Deploy steps.
-    scaffolder.openriti.dev/backstage-template-url: "https://github.com/openriti-platform/ecosystem-modules/blob/main/agent-sandbox/templates/create-ai-agent-opencode.yaml"
+    scaffolder.openchoreo.dev/backstage-template-url: "https://github.com/openriti-platform/ecosystem-modules/blob/main/agent-sandbox/templates/create-ai-agent-opencode.yaml"
 spec:
   # Fixed image, kata isolation, terminal-only — no user-tunable parameters.
   workloadType: proxy

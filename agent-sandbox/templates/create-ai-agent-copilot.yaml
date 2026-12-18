@@ -14,7 +14,7 @@ spec:
 
   # Injects the logged-in user's token so the create action authorizes as them.
   EXPERIMENTAL_formDecorators:
-    - id: openriti:inject-user-token
+    - id: openchoreo:inject-user-token
 
   parameters:
     - title: Component Metadata
@@ -68,7 +68,7 @@ spec:
   steps:
     - id: create-component
       name: Create Component
-      action: openriti:component:create
+      action: openchoreo:component:create
       input:
         projectName: ${{ parameters.project_namespace.project_name }}
         namespaceName: ${{ parameters.project_namespace.namespace_name }}

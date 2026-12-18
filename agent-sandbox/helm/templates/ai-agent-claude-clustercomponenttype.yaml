@@ -7,7 +7,7 @@ metadata:
     openriti.dev/display-name: "AI Agent — Claude Code"
     openriti.dev/description: "Claude Code CLI running in a kernel-isolated sandbox."
     # Portal fetches this custom scaffolder template instead of auto-generating Build & Deploy steps.
-    scaffolder.openriti.dev/backstage-template-url: "https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/agent-sandbox/templates/create-ai-agent-claude.yaml"
+    scaffolder.openchoreo.dev/backstage-template-url: "https://raw.githubusercontent.com/openriti-platform/ecosystem-modules/main/agent-sandbox/templates/create-ai-agent-claude.yaml"
 spec:
   # Fixed image, kata isolation, terminal-only — no user-tunable parameters.
   workloadType: proxy

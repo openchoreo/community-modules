@@ -88,7 +88,7 @@ Example:
 
 ```bash
 helm upgrade --install openriti-data-plane oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-data-plane \
-  --version 1.2.0 \
+  --version 0.0.0-latest-dev \
   --namespace openriti-data-plane \
   --create-namespace \
   --reuse-values \

@@ -129,10 +129,14 @@ func TestQueryResourceLogs_Success(t *testing.T) {
 		t.Fatalf("expected 200 response, got %T", resp)
 	}
 
-	if ok.Total == nil || *ok.Total != 1 || ok.Logs == nil || len(*ok.Logs) != 1 {
-		t.Fatalf("expected one log entry, got total=%v logs=%v", ok.Total, ok.Logs)
+	if ok.Headers.OpenChoreoRegexPhraseApplied != "true" {
+		t.Errorf("expected the regexPhrase confirmation header, got %q", ok.Headers.OpenChoreoRegexPhraseApplied)
 	}
-	entry := (*ok.Logs)[0]
+	body := ok.Body
+	if body.Total == nil || *body.Total != 1 || body.Logs == nil || len(*body.Logs) != 1 {
+		t.Fatalf("expected one log entry, got total=%v logs=%v", body.Total, body.Logs)
+	}
+	entry := (*body.Logs)[0]
 	if entry.Log != "FATAL: password authentication failed" || entry.Level == nil || *entry.Level != "FATAL" {
 		t.Errorf("unexpected log entry: log=%q level=%v", entry.Log, entry.Level)
 	}

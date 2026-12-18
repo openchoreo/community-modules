@@ -103,7 +103,10 @@ func TestBuildWorkflowRunLogsQuery(t *testing.T) {
 			StepName:      "build",
 		}
 
-		query := qb.BuildWorkflowRunLogsQuery(params)
+		query, err := qb.BuildWorkflowRunLogsQuery(params)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 
 		boolQuery := query["query"].(map[string]interface{})["bool"].(map[string]interface{})
 		mustConditions := boolQuery["must"].([]map[string]interface{})
@@ -131,7 +134,10 @@ func TestBuildWorkflowRunLogsQuery(t *testing.T) {
 			WorkflowRunID: "run-456",
 		}
 
-		query := qb.BuildWorkflowRunLogsQuery(params)
+		query, err := qb.BuildWorkflowRunLogsQuery(params)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 
 		boolQuery := query["query"].(map[string]interface{})["bool"].(map[string]interface{})
 		mustConditions := boolQuery["must"].([]map[string]interface{})
@@ -154,7 +160,10 @@ func TestBuildWorkflowRunLogsQuery(t *testing.T) {
 			WorkflowRunID: "run-789",
 		}
 
-		query := qb.BuildWorkflowRunLogsQuery(params)
+		query, err := qb.BuildWorkflowRunLogsQuery(params)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 
 		// Marshal and check for the workflows- prefix
 		queryBytes, _ := json.Marshal(query)

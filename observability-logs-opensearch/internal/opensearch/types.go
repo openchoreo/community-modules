@@ -75,6 +75,7 @@ type QueryParams struct {
 	StartTime     string   `json:"startTime"`
 	EndTime       string   `json:"endTime"`
 	SearchPhrase  string   `json:"searchPhrase"`
+	RegexPhrase   string   `json:"regexPhrase,omitempty"`
 	LogLevels     []string `json:"logLevels"`
 	Limit         int      `json:"limit"`
 	SortOrder     string   `json:"sortOrder"`
@@ -97,6 +98,7 @@ type ComponentLogsQueryParamsV1 struct {
 	// AllReleaseLines covers every line of the component instead of its main line.
 	AllReleaseLines bool     `json:"allReleaseLines,omitempty"`
 	SearchPhrase    string   `json:"searchPhrase,omitempty"`
+	RegexPhrase     string   `json:"regexPhrase,omitempty"`
 	LogLevels       []string `json:"logLevels,omitempty"`
 	Limit           int      `json:"limit"`
 	SortOrder       string   `json:"sortOrder"`
@@ -112,6 +114,7 @@ type ResourceLogsQueryParams struct {
 	ResourceID    string   `json:"resourceId"`
 	EnvironmentID string   `json:"environmentId"`
 	SearchPhrase  string   `json:"searchPhrase,omitempty"`
+	RegexPhrase   string   `json:"regexPhrase,omitempty"`
 	LogLevels     []string `json:"logLevels,omitempty"`
 	Limit         int      `json:"limit"`
 	SortOrder     string   `json:"sortOrder"`

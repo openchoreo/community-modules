@@ -1,7 +1,7 @@
 apiVersion: v1
 data:
   values.yaml: |
-    # Default values for the Open Choreo Gateway chart.
+    # Default values for the OpenRiti Gateway chart.
     # This file is intended to be exhaustive and well documented; adjust per environment.
     
     nameOverride: ""

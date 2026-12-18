@@ -1,0 +1,116 @@
+# Copyright 2026 The OpenChoreo Authors
+# SPDX-License-Identifier: Apache-2.0
+
+{{- $collector := index .Values "opentelemetry-collector" }}
+{{- if and $collector.enabled (not $collector.configMap.create) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $collector.configMap.existingName }}
+  namespace: {{ .Release.Namespace }}
+data:
+  relay: |
+    extensions:
+      health_check:
+        endpoint: ${env:MY_POD_IP}:13133
+      file_storage:
+        directory: /var/lib/otelcol
+        create_directory: true
+
+    receivers:
+      file_log:
+        include: [/var/log/pods/*/*/*.log]
+        exclude:
+          # The collector's own logs: an error about a record would otherwise become another record.
+          - /var/log/pods/{{ .Release.Namespace }}_{{ $collector.fullnameOverride }}-*/*/*.log
+          {{- range .Values.collectorCustomizations.excludeNamespaces }}
+          - /var/log/pods/{{ . }}_*/*/*.log
+          {{- end }}
+        start_at: beginning
+        include_file_path: true
+        include_file_name: false
+        storage: file_storage
+        # The runtime splits long lines anywhere, so a part can end with a space that belongs to the line.
+        preserve_trailing_whitespaces: true
+        # Wait instead of dropping records when the exporter's queue is full.
+        retry_on_failure:
+          enabled: true
+          max_elapsed_time: 0
+        operators:
+          # Parses the container runtime's line format, joins split lines, and reads the namespace, pod
+          # and container from the file path.
+          - type: container
+
+    processors:
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 80
+        spike_limit_percentage: 25
+      k8s_attributes:
+        auth_type: serviceAccount
+        filter:
+          node_from_env_var: OTEL_K8S_NODE_NAME
+        # Without this, records read before the pod list arrives have no labels, and no query finds them.
+        wait_for_metadata: true
+        pod_association:
+          - sources:
+              - from: resource_attribute
+                name: k8s.pod.uid
+          # A static pod's log path has another UID than its pod in the API.
+          - sources:
+              - from: resource_attribute
+                name: k8s.namespace.name
+              - from: resource_attribute
+                name: k8s.pod.name
+        extract:
+          metadata: [k8s.pod.ip, k8s.node.name, container.image.name, container.image.tags]
+          # The adapter reads labels under this prefix.
+          labels:
+            - tag_name: k8s.pod.label.$$1
+              key_regex: (.*)
+              from: pod
+      resource:
+        attributes:
+          - key: k8s.cluster.name
+            value: {{ .Values.collectorCustomizations.clusterInstance | quote }}
+            action: upsert
+      transform:
+        error_mode: ignore
+        log_statements:
+          - context: resource
+            statements:
+              - set(attributes["service.name"], attributes["k8s.pod.label.openchoreo.dev/component"]) where attributes["service.name"] == nil and attributes["k8s.pod.label.openchoreo.dev/component"] != nil
+
+    exporters:
+      clickhouse:
+        endpoint: {{ .Values.clickhouse.endpoint | quote }}
+        username: ${env:CLICKHOUSE_USERNAME}
+        password: ${env:CLICKHOUSE_PASSWORD}
+        database: {{ .Values.clickhouse.database | quote }}
+        logs_table_name: {{ .Values.clickhouse.logsTable | quote }}
+        # The setup job creates the table, with columns the exporter does not know about.
+        create_schema: false
+        timeout: 30s
+        retry_on_failure:
+          enabled: true
+          max_elapsed_time: 0
+        # Batches in the queue rather than in a batch processor, which would accept records it can lose.
+        sending_queue:
+          enabled: true
+          storage: file_storage
+          sizer: items
+          queue_size: 200000
+          batch:
+            sizer: items
+            flush_timeout: 5s
+            min_size: 5000
+            max_size: 20000
+
+    service:
+      extensions: [health_check, file_storage]
+      pipelines:
+        logs:
+          receivers: [file_log]
+          processors: [memory_limiter, k8s_attributes, resource, transform]
+          exporters: [clickhouse]
+{{- end }}

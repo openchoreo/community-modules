@@ -1,0 +1,52 @@
+# Copyright 2026 The OpenChoreo Authors
+# SPDX-License-Identifier: Apache-2.0
+
+{{- if .Values.adapter.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logs-adapter-clickhouse
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: logs-adapter-clickhouse
+spec:
+  # The adapter evaluates the alert rules. A second one, even during a rollout, would send every
+  # alert twice.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: logs-adapter-clickhouse
+  template:
+    metadata:
+      labels:
+        app: logs-adapter-clickhouse
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "observability-logs-clickhouse.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: logs-adapter-clickhouse
+          image: {{ include "observability-logs-clickhouse.image" . | quote }}
+          imagePullPolicy: {{ .Values.adapter.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 9098
+          env:
+            {{- include "observability-logs-clickhouse.clickhouseEnv" . | nindent 12 }}
+            - name: SERVER_PORT
+              value: "9098"
+            - name: OBSERVER_URL
+              value: {{ .Values.adapter.observerUrl | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.adapter.logLevel | quote }}
+          # Not /health, which reports on ClickHouse: without it the adapter can still say what is wrong.
+          readinessProbe:
+            tcpSocket:
+              port: http
+          securityContext:
+            {{- include "observability-logs-clickhouse.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.adapter.resources | nindent 12 }}
+{{- end }}

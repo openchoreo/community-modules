@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Copyright 2026 The OpenRiti Authors
+# Copyright 2026 The OpenChoreo Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Checks, before anything is installed, whether Agent Manager fits the
-# OpenRiti installation in the current kubectl context, including what other
+# OpenChoreo installation in the current kubectl context, including what other
 # products on it already use. It changes nothing. Each finding is one of:
 #
 #   FAIL  the installation would fail, or would break something already there
@@ -19,10 +19,10 @@ set -uo pipefail
 
 AMP_VERSION="${AMP_VERSION:-1.0.0}"
 HELM_CHART_REGISTRY="${HELM_CHART_REGISTRY:-ghcr.io/wso2}"
-CONTROL_PLANE_NS="${CONTROL_PLANE_NS:-openriti-control-plane}"
-DATA_PLANE_NS="${DATA_PLANE_NS:-openriti-data-plane}"
-WORKFLOW_NS="${WORKFLOW_NS:-openriti-workflow-plane}"
-OBSERVABILITY_NS="${OBSERVABILITY_NS:-openriti-observability-plane}"
+CONTROL_PLANE_NS="${CONTROL_PLANE_NS:-openchoreo-control-plane}"
+DATA_PLANE_NS="${DATA_PLANE_NS:-openchoreo-data-plane}"
+WORKFLOW_NS="${WORKFLOW_NS:-openchoreo-workflow-plane}"
+OBSERVABILITY_NS="${OBSERVABILITY_NS:-openchoreo-observability-plane}"
 DEFAULT_NS="${DEFAULT_NS:-default}"
 THUNDER_NAMESPACE="${THUNDER_NAMESPACE:-thunder}"
 GATEWAY_OPERATOR_VERSION="${GATEWAY_OPERATOR_VERSION:-0.11.0}"
@@ -47,8 +47,8 @@ helm list -A --deployed --failed --pending -o json > "${WORK}/releases.json" 2>/
 
 echo "Checking the cluster in context '$(kubectl config current-context)'. Nothing is changed."
 
-# --- OpenRiti ---------------------------------------------------------------
-step "OpenRiti"
+# --- OpenChoreo ---------------------------------------------------------------
+step "OpenChoreo"
 release_chart() {  # release namespace -> chart name with version, or empty
   python3 -c '
 import json, sys
@@ -59,18 +59,18 @@ for r in json.load(open(sys.argv[1])):
 for plane in "control-plane ${CONTROL_PLANE_NS}" "data-plane ${DATA_PLANE_NS}" \
              "workflow-plane ${WORKFLOW_NS}" "observability-plane ${OBSERVABILITY_NS}"; do
   namespace="${plane#* }" plane="${plane%% *}"
-  chart="$(release_chart "openriti-${plane}" "${namespace}")"
+  chart="$(release_chart "openchoreo-${plane}" "${namespace}")"
   case "${chart}" in
-    *-1.3.*) ok "OpenRiti ${plane} ${chart##*-}" ;;
-    "") fail "OpenRiti ${plane} release openriti-${plane} not found in ${namespace}" ;;
-    *) fail "OpenRiti ${plane} is ${chart##*-}; this module supports OpenRiti 1.3.x" ;;
+    *-1.3.*) ok "OpenChoreo ${plane} ${chart##*-}" ;;
+    "") fail "OpenChoreo ${plane} release openchoreo-${plane} not found in ${namespace}" ;;
+    *) fail "OpenChoreo ${plane} is ${chart##*-}; this module supports OpenChoreo 1.3.x" ;;
   esac
 done
 thunder_chart="$(release_chart thunder "${THUNDER_NAMESPACE}")"
 case "${thunder_chart}" in
   thunderid-1.0.*) ok "ThunderID ${thunder_chart##*-}" ;;
   "") fail "ThunderID release thunder not found in ${THUNDER_NAMESPACE}" ;;
-  *) fail "OpenRiti's identity provider is ${thunder_chart}; Agent Manager ${AMP_VERSION} needs ThunderID 1.0.x" ;;
+  *) fail "OpenChoreo's identity provider is ${thunder_chart}; Agent Manager ${AMP_VERSION} needs ThunderID 1.0.x" ;;
 esac
 if kubectl get clustersecretstore default >/dev/null 2>&1; then
   provider="$(kubectl get clustersecretstore default -o jsonpath='{.spec.provider}' | python3 -c 'import json,sys; print(",".join(json.load(sys.stdin)))' 2>/dev/null)"
@@ -108,19 +108,19 @@ else
   fi
 fi
 
-# --- Agent Manager's OpenRiti namespace --------------------------------------
+# --- Agent Manager's OpenChoreo namespace --------------------------------------
 # Agent Manager v1.0.0 shows every project in its namespace, and every
 # component in them, as its own agents, and can delete them.
 step "Agent Manager's namespace ${DEFAULT_NS}"
 if ! kubectl get namespace "${DEFAULT_NS}" >/dev/null 2>&1; then
-  fail "Namespace ${DEFAULT_NS} does not exist; create it as an OpenRiti namespace first"
+  fail "Namespace ${DEFAULT_NS} does not exist; create it as an OpenChoreo namespace first"
 else
-  if [ "$(kubectl get namespace "${DEFAULT_NS}" -o jsonpath='{.metadata.labels.openriti\.dev/control-plane}')" = true ]; then
-    ok "Namespace ${DEFAULT_NS} is an OpenRiti namespace"
+  if [ "$(kubectl get namespace "${DEFAULT_NS}" -o jsonpath='{.metadata.labels.openchoreo\.dev/control-plane}')" = true ]; then
+    ok "Namespace ${DEFAULT_NS} is an OpenChoreo namespace"
   else
-    warn "Namespace ${DEFAULT_NS} is not labelled as an OpenRiti namespace yet; Step 6 labels it"
+    warn "Namespace ${DEFAULT_NS} is not labelled as an OpenChoreo namespace yet; Step 6 labels it"
   fi
-  others="$(kubectl get components.openriti.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | python3 -c '
+  others="$(kubectl get components.openchoreo.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | python3 -c '
 import json, sys
 for c in json.load(sys.stdin)["items"]:
     spec = c.get("spec") or {}
@@ -182,7 +182,7 @@ else
 fi
 render amp-evaluation-extension "${WORKFLOW_NS}" "oci://${HELM_CHART_REGISTRY}/wso2-amp-evaluation-extension" "${AMP_VERSION}" \
   --set ampEvaluation.workflowNamespace="${DEFAULT_NS}"
-render agent-sandbox "${DATA_PLANE_NS}" oci://cr.openriti.dev/openriti-platform/helm-charts/agent-sandbox "${AGENT_SANDBOX_VERSION}" \
+render agent-sandbox "${DATA_PLANE_NS}" oci://cr.openchoreo.dev/openchoreo/helm-charts/agent-sandbox "${AGENT_SANDBOX_VERSION}" \
   --set namespace="${CONTROL_PLANE_NS}" --set dataPlaneNamespace="${DATA_PLANE_NS}" \
   --set dataPlaneServiceAccount=cluster-agent-dataplane
 render gateway-operator "${DATA_PLANE_NS}" oci://ghcr.io/wso2/api-platform/helm-charts/gateway-operator "${GATEWAY_OPERATOR_VERSION}" \
@@ -261,14 +261,14 @@ for release in $(sed -n 's/^CRD [^ ]* //p' "${WORK}/existing" | sort -u); do
   fi
 done
 grep -q "^FAIL" "${WORK}/existing" 2>/dev/null && \
-  note "Agent Manager uses these exact names. Install it on an OpenRiti installation where they are free (see README, Resource Conflicts)."
+  note "Agent Manager uses these exact names. Install it on an OpenChoreo installation where they are free (see README, Resource Conflicts)."
 
 # Workflows that already reference the build templates Agent Manager ships:
 # they would run Agent Manager's versions, and uninstalling it would delete them.
 templates="$(sed -n '/^kind: ClusterWorkflowTemplate/,/^---/p' "${WORK}/amp-platform-resources.yaml" 2>/dev/null \
   | sed -n 's/^  name: *//p' | tr '\n' ' ')"
 if [ -n "${templates// /}" ]; then
-  users="$(for type in clusterworkflows.openriti.dev workflows.openriti.dev clusterworkflowtemplates.argoproj.io workflowtemplates.argoproj.io; do
+  users="$(for type in clusterworkflows.openchoreo.dev workflows.openchoreo.dev clusterworkflowtemplates.argoproj.io workflowtemplates.argoproj.io; do
       kubectl get "${type}" -A -o json 2>/dev/null
     done | TEMPLATES="${templates}" python3 -c '
 import json, os, sys
@@ -302,7 +302,7 @@ fi
 
 # --- Environments -------------------------------------------------------------
 step "Environments in ${DEFAULT_NS}"
-envs="$(kubectl get environments.openriti.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | python3 -c '
+envs="$(kubectl get environments.openchoreo.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | python3 -c '
 import json, sys
 for e in json.load(sys.stdin)["items"]:
     ref = (e["spec"].get("dataPlaneRef") or {})
@@ -325,11 +325,11 @@ fi
 
 # --- Settings Agent Manager changes for everyone ------------------------------
 step "Shared settings"
-cp_values="$(helm get values openriti-control-plane -n "${CONTROL_PLANE_NS}" -a -o json 2>/dev/null || echo '{}')"
+cp_values="$(helm get values openchoreo-control-plane -n "${CONTROL_PLANE_NS}" -a -o json 2>/dev/null || echo '{}')"
 if [ "$(printf '%s' "${cp_values}" | python3 -c 'import json,sys; print(((json.load(sys.stdin).get("features") or {}).get("secretManagement") or {}).get("enabled"))' 2>/dev/null)" = True ]; then
-  ok "OpenRiti's secret API is already enabled"
+  ok "OpenChoreo's secret API is already enabled"
 else
-  warn "Step 2 enables OpenRiti's secret API with a control plane upgrade, which restarts the OpenRiti API"
+  warn "Step 2 enables OpenChoreo's secret API with a control plane upgrade, which restarts the OpenChoreo API"
 fi
 # Argo mounts the ConfigMaps in its workflow defaults, such as a registry CA,
 # from the namespace each build runs in.
@@ -345,19 +345,19 @@ issuer="$(printf '%s' "${cp_values}" | python3 -c 'import json,sys; print(((json
 token="${THUNDER_ADMIN_TOKEN:-}"
 ca_args=()
 if [ -n "${issuer}" ] && [ -z "${token}" ]; then
-  secret="${OPENRITI_SYSTEM_APP_SECRET:-$(helm get values thunder -n "${THUNDER_NAMESPACE}" -a -o json 2>/dev/null | python3 -c '
+  secret="${OPENCHOREO_SYSTEM_APP_SECRET:-$(helm get values thunder -n "${THUNDER_NAMESPACE}" -a -o json 2>/dev/null | python3 -c '
 import json, re, sys
 for text in ((json.load(sys.stdin).get("bootstrap") or {}).get("scripts") or {}).values():
-    m = re.search(r"clientId:\s*openriti-system-app\s*\n\s*clientSecret:\s*\"?([^\s\"]+)", text)
+    m = re.search(r"clientId:\s*openchoreo-system-app\s*\n\s*clientSecret:\s*\"?([^\s\"]+)", text)
     if m:
         print(m.group(1)); break' 2>/dev/null)}"
-  if kubectl get secret openriti-ca-secret -n cert-manager >/dev/null 2>&1; then
-    kubectl get secret openriti-ca-secret -n cert-manager -o jsonpath='{.data.ca\.crt}' | base64 -d > "${WORK}/ca.crt"
+  if kubectl get secret openchoreo-ca-secret -n cert-manager >/dev/null 2>&1; then
+    kubectl get secret openchoreo-ca-secret -n cert-manager -o jsonpath='{.data.ca\.crt}' | base64 -d > "${WORK}/ca.crt"
     ca_args=(--cacert "${WORK}/ca.crt")
   fi
   if [ -n "${secret}" ]; then
     token="$(printf '%s' "${secret}" | curl -fsS --max-time 20 "${ca_args[@]+"${ca_args[@]}"}" -X POST "${issuer}/oauth2/token" \
-      -d grant_type=client_credentials -d client_id=openriti-system-app --data-urlencode client_secret@- \
+      -d grant_type=client_credentials -d client_id=openchoreo-system-app --data-urlencode client_secret@- \
       -d scope=system --data-urlencode "resource=${issuer}/mcp" 2>/dev/null \
       | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' 2>/dev/null || true)"
   fi
@@ -376,7 +376,7 @@ if [ -n "${token}" ]; then
     fail "Thunder already has another default resource server; IDENTITY.md refuses to replace it, and Agent Manager needs it"
   fi
 else
-  note "Thunder's default resource server was not checked: set THUNDER_ADMIN_TOKEN, or OPENRITI_SYSTEM_APP_SECRET, to include it."
+  note "Thunder's default resource server was not checked: set THUNDER_ADMIN_TOKEN, or OPENCHOREO_SYSTEM_APP_SECRET, to include it."
 fi
 
 step "Result"

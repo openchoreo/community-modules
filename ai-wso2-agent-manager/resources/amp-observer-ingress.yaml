@@ -1,6 +1,6 @@
 # Lets Agent Manager reach the Agent Manager Observer directly.
 #
-# OpenRiti v1.3.x restricts ingress in the observability plane namespace to
+# OpenChoreo v1.3.x restricts ingress in the observability plane namespace to
 # pods in that namespace (observability-plane-ingress). Two Agent Manager
 # callers sit outside it and dial amp-observer directly:
 #   - the Agent Manager API (wso2-amp), for build and monitor run logs

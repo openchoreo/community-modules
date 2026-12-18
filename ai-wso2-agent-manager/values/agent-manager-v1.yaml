@@ -38,4 +38,4 @@ agentManagerService:
       clientId: amp-system-client
       clientSecret: "${AMP_SYSTEM_CLIENT_SECRET}"
     openChoreo:
-      baseURL: "${OPENRITI_URL}"
+      baseURL: "${OPENCHOREO_URL}"

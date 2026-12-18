@@ -1,5 +1,5 @@
 # Values for oci://ghcr.io/wso2/wso2-amp-observability-extension 1.0.0 on an
-# existing OpenRiti v1.3.x installation.
+# existing OpenChoreo v1.3.x installation.
 #
 # The Thunder endpoints, public hostname, public URL, issuer, and client secret
 # are set with --set in the README install command, from its configuration

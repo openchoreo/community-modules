@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Copyright 2026 The OpenRiti Authors
+# Copyright 2026 The OpenChoreo Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Removes everything this module installs on top of OpenRiti, in the reverse
+# Removes everything this module installs on top of OpenChoreo, in the reverse
 # order of the README installation steps:
 #
 #   1. Agents, their projects, Agent Manager's deployment pipelines, and the
@@ -12,11 +12,11 @@
 #   3. The Agent Manager Helm releases and namespace, Agent Sandbox, and the
 #      Gateway Operator
 #   4. Shared configuration: the tracing collector and the OpenBao entries
-#   5. The Agent Manager identities in OpenRiti's Thunder
+#   5. The Agent Manager identities in OpenChoreo's Thunder
 #
 # Every step skips what is already gone, and a failed removal is reported and
-# skipped, so the script can be re-run. OpenRiti itself, its Thunder,
-# OpenBao, and the observability modules are kept, as are OpenRiti projects,
+# skipped, so the script can be re-run. OpenChoreo itself, its Thunder,
+# OpenBao, and the observability modules are kept, as are OpenChoreo projects,
 # environments, and pipelines that Agent Manager did not create.
 #
 # Run it from a checkout of this module, with the README's Configuration
@@ -32,15 +32,15 @@ ASSUME_YES=false
 : "${AMP_API_URL:?Export the README Configuration Variables first (AMP_API_URL is not set)}"
 : "${THUNDER_PUBLIC_URL:?Export the README Configuration Variables first (THUNDER_PUBLIC_URL is not set)}"
 AMP_NS="${AMP_NS:-wso2-amp}"
-DATA_PLANE_NS="${DATA_PLANE_NS:-openriti-data-plane}"
-WORKFLOW_NS="${WORKFLOW_NS:-openriti-workflow-plane}"
-OBSERVABILITY_NS="${OBSERVABILITY_NS:-openriti-observability-plane}"
+DATA_PLANE_NS="${DATA_PLANE_NS:-openchoreo-data-plane}"
+WORKFLOW_NS="${WORKFLOW_NS:-openchoreo-workflow-plane}"
+OBSERVABILITY_NS="${OBSERVABILITY_NS:-openchoreo-observability-plane}"
 DEFAULT_NS="${DEFAULT_NS:-default}"
-# Agent Manager's organization is its OpenRiti namespace: it finds each
+# Agent Manager's organization is its OpenChoreo namespace: it finds each
 # environment's ThunderID at amp-thunder-<namespace>-<env>.
 ORG_NAME="${ORG_NAME:-${DEFAULT_NS}}"
-# Where OpenRiti keeps the Secrets it pushes to OpenBao for the namespace.
-KV_NS="${KV_NS:-openriti-kv-${DEFAULT_NS}}"
+# Where OpenChoreo keeps the Secrets it pushes to OpenBao for the namespace.
+KV_NS="${KV_NS:-openchoreo-kv-${DEFAULT_NS}}"
 SCRIPT_BASE_URL="${AMP_RAW}/deployments/scripts"
 # Shared components other modules may use. Set to true to keep them. Without
 # it, they are still kept while resources of their types remain.
@@ -109,7 +109,7 @@ wait_until_unused() {
 }
 
 echo "This removes WSO2 Agent Manager, its agents, environments, and identities from"
-echo "the cluster in context '$(kubectl config current-context)'. OpenRiti is kept."
+echo "the cluster in context '$(kubectl config current-context)'. OpenChoreo is kept."
 if [ "$ASSUME_YES" != true ]; then
   read -r -p "Type 'uninstall' to continue: " answer
   [ "$answer" = "uninstall" ] || { echo "Aborted."; exit 1; }
@@ -126,18 +126,18 @@ amp_environment() {
   kubectl get namespace "amp-thunder-${ORG_NAME}-$1" >/dev/null 2>&1 \
     || grep -qx "api-platform-${ORG_NAME}-$1" <<<"${helm_releases}"
 }
-# Environments that existed in OpenRiti before Agent Manager, labelled by
+# Environments that existed in OpenChoreo before Agent Manager, labelled by
 # configure-environments.sh. They are kept; step 2 removes only their ThunderID
 # and gateway.
 ADOPTED_LABEL="amp.wso2.com/adopted"
-adopted_environments="$(kubectl get environments.openriti.dev -n "${DEFAULT_NS}" -l "${ADOPTED_LABEL}=true" \
+adopted_environments="$(kubectl get environments.openchoreo.dev -n "${DEFAULT_NS}" -l "${ADOPTED_LABEL}=true" \
   -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)"
 is_adopted() { grep -qx "$1" <<<"${adopted_environments}"; }
 
 # Agent Manager's agents: the components of its component types, as
 # project/name. Other products' components are never included.
 agent_components() {
-  kubectl get components.openriti.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | python3 -c '
+  kubectl get components.openchoreo.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | python3 -c '
 import json, sys
 for c in json.load(sys.stdin)["items"]:
     spec = c.get("spec") or {}
@@ -148,7 +148,7 @@ for c in json.load(sys.stdin)["items"]:
 # Read before anything is deleted: step 4 recognizes an agent's leftover
 # secrets by these names.
 known_agents="$(agent_components | sed 's|.*/||')"
-known_environments="$(kubectl get environments.openriti.dev -n "${DEFAULT_NS}" -o name 2>/dev/null | sed 's|.*/||' || true)"
+known_environments="$(kubectl get environments.openchoreo.dev -n "${DEFAULT_NS}" -o name 2>/dev/null | sed 's|.*/||' || true)"
 
 # --- 1. Agents, projects, pipelines, and additional environments -------------
 step "1. Agents, projects, pipelines, and additional environments"
@@ -198,7 +198,7 @@ print(len(items))')" || return 1
   # Agents first: deleting one removes its deployments in every environment.
   # Agent Manager v1.0.0 lists every component of a project as an agent,
   # including other products' components in a shared project, so take the
-  # agents from OpenRiti: the components of Agent Manager's component types.
+  # agents from OpenChoreo: the components of Agent Manager's component types.
   agents="$(agent_components)"
   for agent in ${agents}; do
     deleted=false code=""
@@ -210,7 +210,7 @@ print(len(items))')" || return 1
         2??|404) deleted=true; break ;;
         # A build or other operation still holds the agent; it usually clears quickly.
         409) [ "${attempt}" -lt 6 ] && sleep 10 ;;
-        # Agent Manager v1.0.0 answers its first call after its cached OpenRiti
+        # Agent Manager v1.0.0 answers its first call after its cached OpenChoreo
         # token expires with HTTP 401, then fetches a new token.
         401) [ "${attempt}" -lt 6 ] && sleep 3 ;;
         *) break ;;
@@ -228,7 +228,7 @@ print(len(items))')" || return 1
     for _ in $(seq 1 60); do
       pending=false
       for agent in ${agents}; do
-        kubectl get components.openriti.dev -n "${DEFAULT_NS}" "${agent##*/}" >/dev/null 2>&1 && pending=true
+        kubectl get components.openchoreo.dev -n "${DEFAULT_NS}" "${agent##*/}" >/dev/null 2>&1 && pending=true
       done
       [ "${pending}" = false ] && break
       sleep 5
@@ -245,7 +245,7 @@ print("\n".join(json.loads(line)["name"] for line in sys.stdin if line.strip()))
       [ "${project}" = "default" ] && continue
       # Deleting a project deletes all of its components, so a project that
       # also holds other products' components is kept.
-      others="$(kubectl get components.openriti.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | PROJECT="${project}" python3 -c '
+      others="$(kubectl get components.openchoreo.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | PROJECT="${project}" python3 -c '
 import json, os, sys
 print(sum(1 for c in json.load(sys.stdin)["items"]
           if ((c.get("spec") or {}).get("owner") or {}).get("projectName") == os.environ["PROJECT"]))' 2>/dev/null || echo unknown)"
@@ -286,13 +286,13 @@ print("\n".join(json.loads(line)["name"] for line in sys.stdin if line.strip()))
   # An environment cannot be deleted while a pipeline references it. Delete the
   # pipelines that reference Agent Manager's environments and no others, besides
   # adopted ones, and return the default pipeline to its installed state. A
-  # pipeline of adopted environments only belongs to OpenRiti and is kept.
+  # pipeline of adopted environments only belongs to OpenChoreo and is kept.
   # The default pipeline is Agent Manager's only when its release created it.
-  default_pipeline_owner="$(kubectl get deploymentpipelines.openriti.dev default -n "${DEFAULT_NS}" \
+  default_pipeline_owner="$(kubectl get deploymentpipelines.openchoreo.dev default -n "${DEFAULT_NS}" \
     -o jsonpath='{.metadata.annotations.meta\.helm\.sh/release-name}' 2>/dev/null || true)"
   # Likewise the default environment: an existing one that Agent Manager only
-  # adopted belongs to OpenRiti, and so do the pipelines that use it.
-  default_environment_owner="$(kubectl get environments.openriti.dev default -n "${DEFAULT_NS}" \
+  # adopted belongs to OpenChoreo, and so do the pipelines that use it.
+  default_environment_owner="$(kubectl get environments.openchoreo.dev default -n "${DEFAULT_NS}" \
     -o jsonpath='{.metadata.annotations.meta\.helm\.sh/release-name}' 2>/dev/null || true)"
   amp_environments="${environments}"
   [ "${default_environment_owner}" = amp-platform-resources ] && amp_environments="default ${environments}"
@@ -417,7 +417,7 @@ for environment in $(printf '%s\n' default ${adopted_environments} | awk 'NF && 
         || release_exists "api-platform-${ORG_NAME}-${environment}" "${DATA_PLANE_NS}"; then
       warn "Kept environment ${environment} and its ${ADOPTED_LABEL} label: its ThunderID or gateway is still there; re-run to finish"
     else
-      kubectl label environment.openriti.dev "${environment}" -n "${DEFAULT_NS}" "${ADOPTED_LABEL}-" >/dev/null 2>&1 \
+      kubectl label environment.openchoreo.dev "${environment}" -n "${DEFAULT_NS}" "${ADOPTED_LABEL}-" >/dev/null 2>&1 \
         && info "Kept environment ${environment}"
     fi
   fi
@@ -475,21 +475,21 @@ info "Deleted Helm hook and gateway leftovers (evaluation template, namespace-la
 # components are not touched.
 leftover_agents="$(agent_components | sed 's|.*/||')"
 if [ -n "${leftover_agents}" ]; then
-  echo "${leftover_agents}" | xargs kubectl delete components.openriti.dev -n "${DEFAULT_NS}" \
+  echo "${leftover_agents}" | xargs kubectl delete components.openchoreo.dev -n "${DEFAULT_NS}" \
     --ignore-not-found --timeout=5m >/dev/null 2>&1 \
     && info "Deleted $(echo "${leftover_agents}" | wc -l | tr -d ' ') agent components" \
     || warn "Some agent components are still being removed; re-run to check"
 fi
 # Runs of Agent Manager's build and monitor workflows. Deleting one lets
-# OpenRiti remove its workflow-plane Secrets, ExternalSecrets, and Argo runs.
-amp_runs="$(kubectl get workflowruns.openriti.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | python3 -c '
+# OpenChoreo remove its workflow-plane Secrets, ExternalSecrets, and Argo runs.
+amp_runs="$(kubectl get workflowruns.openchoreo.dev -n "${DEFAULT_NS}" -o json 2>/dev/null | python3 -c '
 import json, sys
 workflows = {"amp-docker", "amp-google-cloud-buildpacks", "amp-ballerina-buildpack", "monitor-evaluation-workflow"}
 for r in json.load(sys.stdin)["items"]:
     if (r.get("spec", {}).get("workflow") or {}).get("name") in workflows:
         print(r["metadata"]["name"])' 2>/dev/null || true)"
 if [ -n "${amp_runs}" ]; then
-  echo "${amp_runs}" | xargs kubectl delete workflowruns.openriti.dev -n "${DEFAULT_NS}" \
+  echo "${amp_runs}" | xargs kubectl delete workflowruns.openchoreo.dev -n "${DEFAULT_NS}" \
     --ignore-not-found --timeout=3m >/dev/null 2>&1 \
     && info "Deleted $(echo "${amp_runs}" | wc -l | tr -d ' ') build and monitor runs" \
     || warn "Some build and monitor runs are still being removed; re-run to check"
@@ -501,8 +501,8 @@ fi
 # Argo workflow uses Agent Manager's amp-* workflow templates. Other products'
 # runs share the namespace, so nothing is removed unless both lookups succeed.
 orphans=0
-run_selector="openriti.dev/managed-by=workflowrun-controller,openriti.dev/workflowrun-namespace=${DEFAULT_NS}"
-if ! live_runs="$(kubectl get workflowruns.openriti.dev -n "${DEFAULT_NS}" -o name 2>/dev/null | sed 's|.*/||')" \
+run_selector="openchoreo.dev/managed-by=workflowrun-controller,openchoreo.dev/workflowrun-namespace=${DEFAULT_NS}"
+if ! live_runs="$(kubectl get workflowruns.openchoreo.dev -n "${DEFAULT_NS}" -o name 2>/dev/null | sed 's|.*/||')" \
     || ! amp_runs="$(kubectl get workflows.argoproj.io -A -o json -l "${run_selector}" 2>/dev/null | python3 -c '
 import json, sys
 def refs(node):
@@ -516,7 +516,7 @@ def refs(node):
         for value in node:
             yield from refs(value)
 for item in json.load(sys.stdin)["items"]:
-    run = (item["metadata"].get("labels") or {}).get("openriti.dev/workflowrun")
+    run = (item["metadata"].get("labels") or {}).get("openchoreo.dev/workflowrun")
     if run and any(refs(item)):
         print(run)')"; then
   warn "Could not list the workflow runs in ${DEFAULT_NS}; their workflow-plane objects were not checked"
@@ -533,7 +533,7 @@ live, amp = set(os.environ["LIVE"].split()), set(os.environ["AMP_RUNS"].split())
 orphans = collections.defaultdict(list)
 for item in json.load(sys.stdin)["items"]:
     meta = item["metadata"]
-    run = meta["labels"].get("openriti.dev/workflowrun") or ""
+    run = meta["labels"].get("openchoreo.dev/workflowrun") or ""
     # Only the run'"'"'s own objects, which are named after it. Shared ones, such
     # as the workflow service account token, carry the label of the last run
     # that applied them.
@@ -544,14 +544,14 @@ for namespace, names in orphans.items():
   done
 fi
 [ "${orphans}" -gt 0 ] && info "Deleted ${orphans} workflow-plane objects of deleted runs"
-# Agent Manager grants its runtime clients OpenRiti access at run time.
-kubectl get clusterauthzrolebindings.openriti.dev -o json 2>/dev/null | python3 -c '
+# Agent Manager grants its runtime clients OpenChoreo access at run time.
+kubectl get clusterauthzrolebindings.openchoreo.dev -o json 2>/dev/null | python3 -c '
 import json, re, sys
 for b in json.load(sys.stdin)["items"]:
     value = ((b.get("spec") or {}).get("entitlement") or {}).get("value") or ""
     if re.match(r"amp-(publisher|scheduler)-", value):
         print(b["metadata"]["name"])' 2>/dev/null \
-  | xargs -r kubectl delete clusterauthzrolebindings.openriti.dev --ignore-not-found >/dev/null 2>&1 || true
+  | xargs -r kubectl delete clusterauthzrolebindings.openchoreo.dev --ignore-not-found >/dev/null 2>&1 || true
 kubectl delete -n "${OBSERVABILITY_NS}" -f "${MODULE_DIR}/resources/amp-observer-ingress.yaml" --ignore-not-found >/dev/null
 uninstall_release amp-observability-traces "${OBSERVABILITY_NS}"
 uninstall_release amp-platform-resources "${DEFAULT_NS}"
@@ -617,7 +617,7 @@ for r in json.load(sys.stdin):
         print(r["name"], r["chart"][len(prefix):]); break' || true) || true
   if [ -z "${tracing_release}" ]; then
     warn "The ${TRACING_CHART} release was not found in ${OBSERVABILITY_NS}; keeping the merged collector ConfigMap"
-  elif helm upgrade "${tracing_release}" "oci://cr.openriti.dev/openriti-platform/helm-charts/${TRACING_CHART}" \
+  elif helm upgrade "${tracing_release}" "oci://cr.openchoreo.dev/openchoreo/helm-charts/${TRACING_CHART}" \
       --version "${tracing_version}" --namespace "${OBSERVABILITY_NS}" --reuse-values \
       --set opentelemetry-collector.configMap.existingName="${TRACING_COLLECTOR_CONFIGMAP}" >/dev/null; then
     kubectl rollout restart deployment/opentelemetry-collector -n "${OBSERVABILITY_NS}" >/dev/null || true
@@ -632,7 +632,7 @@ else
   info "Merged collector ConfigMap not found, skipping"
 fi
 if kubectl get pod openbao-0 -n openbao >/dev/null 2>&1; then
-  # Keep secret/workflow-plane-oauth-client-secret: OpenRiti's builds use it.
+  # Keep secret/workflow-plane-oauth-client-secret: OpenChoreo's builds use it.
   # The token reaches the pod on stdin, so it never appears in a process list.
   bao() {
     printf '%s\n' "${BAO_TOKEN:-root}" | kubectl exec -i -n openbao openbao-0 -- \
@@ -654,7 +654,7 @@ if kubectl get pod openbao-0 -n openbao >/dev/null 2>&1; then
   done
 fi
 
-# Secrets Agent Manager stored through OpenRiti's secret management: agent API
+# Secrets Agent Manager stored through OpenChoreo's secret management: agent API
 # keys and identities, agent environment variables, MCP and LLM proxy keys, and
 # monitor credentials. Each has a SecretReference in the namespace, a Secret and
 # PushSecret in ${KV_NS}, and an OpenBao key. Other products keep theirs in the
@@ -676,9 +676,9 @@ for key in json.load(sys.stdin):
 fi
 # Ownership comes from these two lists; without them nothing is deleted.
 references_listed=true
-labelled="$(kubectl get secretreferences.openriti.dev -n "${DEFAULT_NS}" -l managed-by=amp-agent-manager \
+labelled="$(kubectl get secretreferences.openchoreo.dev -n "${DEFAULT_NS}" -l managed-by=amp-agent-manager \
   -o name 2>/dev/null | sed 's|.*/||')" || references_listed=false
-all_references="$(kubectl get secretreferences.openriti.dev -n "${DEFAULT_NS}" -o name 2>/dev/null | sed 's|.*/||')" \
+all_references="$(kubectl get secretreferences.openchoreo.dev -n "${DEFAULT_NS}" -o name 2>/dev/null | sed 's|.*/||')" \
   || references_listed=false
 candidates="$( { echo "${labelled}"
   kubectl get pushsecrets.external-secrets.io -n "${KV_NS}" -o name 2>/dev/null | sed 's|.*/||'
@@ -700,7 +700,7 @@ if [ -n "${unconfirmed}" ]; then
 fi
 if [ -n "${amp_secrets}" ]; then
   # A PushSecret deletes its OpenBao key when it is deleted.
-  echo "${amp_secrets}" | xargs kubectl delete secretreferences.openriti.dev -n "${DEFAULT_NS}" \
+  echo "${amp_secrets}" | xargs kubectl delete secretreferences.openchoreo.dev -n "${DEFAULT_NS}" \
     --ignore-not-found >/dev/null 2>&1 || true
   echo "${amp_secrets}" | xargs kubectl delete pushsecrets.external-secrets.io -n "${KV_NS}" \
     --ignore-not-found --timeout=2m >/dev/null 2>&1 || warn "Some PushSecrets in ${KV_NS} are still being removed"
@@ -719,17 +719,17 @@ fi
 # --- 5. Identities -----------------------------------------------------------
 step "5. Identities"
 AMP_IDENTITY_CONFIG="${AMP_IDENTITY_CONFIG:-${AMP_IDENTITY_WORK:+${AMP_IDENTITY_WORK}/configuration.yaml}}"
-if [ -n "${OPENRITI_SYSTEM_APP_SECRET:-}" ]; then
+if [ -n "${OPENCHOREO_SYSTEM_APP_SECRET:-}" ]; then
   # The same system-scoped token IDENTITY.md requests. Always request a new one:
   # an exported token from an earlier session has usually expired. The secret
   # reaches curl on stdin, so it never appears in a process list.
-  if ! THUNDER_ADMIN_TOKEN="$(printf '%s' "${OPENRITI_SYSTEM_APP_SECRET}" \
+  if ! THUNDER_ADMIN_TOKEN="$(printf '%s' "${OPENCHOREO_SYSTEM_APP_SECRET}" \
     | curl -fsS --max-time 30 -X POST "${THUNDER_PUBLIC_URL}/oauth2/token" \
-      -d grant_type=client_credentials -d client_id=openriti-system-app \
+      -d grant_type=client_credentials -d client_id=openchoreo-system-app \
       --data-urlencode client_secret@- -d scope=system \
       --data-urlencode "resource=${THUNDER_PUBLIC_URL}/mcp" | json 'print(d["access_token"])')"; then
     THUNDER_ADMIN_TOKEN=""
-    warn "Could not get a Thunder administration token with OPENRITI_SYSTEM_APP_SECRET"
+    warn "Could not get a Thunder administration token with OPENCHOREO_SYSTEM_APP_SECRET"
   fi
 fi
 export THUNDER_ADMIN_TOKEN="${THUNDER_ADMIN_TOKEN:-}"
@@ -738,12 +738,12 @@ if [ -n "${THUNDER_ADMIN_TOKEN}" ] && [ -n "${AMP_IDENTITY_CONFIG}" ] && [ -f "$
   [ -x "${python}" ] || { make -C "${MODULE_DIR}" .venv/bin/python >/dev/null 2>&1 || true; }
   [ -x "${python}" ] || python=python3
   args=(--config "${AMP_IDENTITY_CONFIG}" --thunder-url "${THUNDER_ADMIN_URL:-${THUNDER_PUBLIC_URL}}" --apply)
-  [ -n "${OPENRITI_CA_FILE:-}" ] && args+=(--ca-file "${OPENRITI_CA_FILE}")
+  [ -n "${OPENCHOREO_CA_FILE:-}" ] && args+=(--ca-file "${OPENCHOREO_CA_FILE}")
   [ "${THUNDER_PUBLIC_URL%%:*}" = "http" ] && args+=(--allow-http)
   "${python}" "${MODULE_DIR}/scripts/provision-thunder-identities.py" remove "${args[@]}" \
     || warn "Could not remove every identity; re-run, or follow IDENTITY.md (Remove the identities)"
 else
-  info "Skipped: set OPENRITI_SYSTEM_APP_SECRET (or THUNDER_ADMIN_TOKEN) and AMP_IDENTITY_CONFIG"
+  info "Skipped: set OPENCHOREO_SYSTEM_APP_SECRET (or THUNDER_ADMIN_TOKEN) and AMP_IDENTITY_CONFIG"
   info "(or AMP_IDENTITY_WORK) to remove the identities,"
   info "or follow IDENTITY.md (Remove the identities). A new installation requires it."
 fi

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 The OpenRiti Authors
+# Copyright 2026 The OpenChoreo Authors
 # SPDX-License-Identifier: Apache-2.0
 """Decide which secret names uninstall.sh may delete as Agent Manager's.
 

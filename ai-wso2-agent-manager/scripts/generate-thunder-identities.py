@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 The OpenRiti Authors
+# Copyright 2026 The OpenChoreo Authors
 # SPDX-License-Identifier: Apache-2.0
 """Regenerate the AMP-only template from a local checkout's pinned release."""
 import argparse
@@ -90,7 +90,7 @@ def generate(repo):
         + SOURCE + "/templates/amp-thunder-bootstrap.yaml\n"
         "# This is Thunder import YAML, NOT Kubernetes YAML. Render before import.\n"
         "# Includes the engineer user type the console creates users with.\n"
-        "# Excludes shared configuration, users, and OpenRiti clients.\n"
+        "# Excludes shared configuration, users, and OpenChoreo clients.\n"
     )
     return header + yaml.safe_dump_all(documents, sort_keys=False, width=110)
 

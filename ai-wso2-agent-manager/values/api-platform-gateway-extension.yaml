@@ -1,5 +1,5 @@
 # Values for oci://ghcr.io/wso2/wso2-amp-api-platform-gateway-extension 1.0.0
-# on an existing OpenRiti v1.3.x installation, registered for the default
+# on an existing OpenChoreo v1.3.x installation, registered for the default
 # organization and environment.
 #
 # The Thunder token URL, virtual host, hostname, and key managers are set with

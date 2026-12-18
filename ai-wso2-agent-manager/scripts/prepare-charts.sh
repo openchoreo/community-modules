@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Copyright 2026 The OpenRiti Authors
+# Copyright 2026 The OpenChoreo Authors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Pulls the two Agent Manager charts that cannot be installed as published on an
-# OpenRiti that already has resources, and adapts them:
+# OpenChoreo that already has resources, and adapts them:
 #
-#   wso2-agent-manager                     uses the OpenRiti namespace DEFAULT_NS
+#   wso2-agent-manager                     uses the OpenChoreo namespace DEFAULT_NS
 #                                          (default: `default`); the published chart
 #                                          has no setting for it
 #   wso2-amp-platform-resources-extension  creates its Environment, DeploymentPipeline,
 #                                          and namespace label in DEFAULT_NS; names its
-#                                          build templates amp-*, not OpenRiti's
+#                                          build templates amp-*, not OpenChoreo's
 #                                          names; leaves out the default Environment,
 #                                          Project, DeploymentPipeline, and
 #                                          horizontal-pod-autoscaler trait when they
@@ -29,7 +29,7 @@ DEFAULT_NS="${DEFAULT_NS:-default}"
 OUT="${1:-charts}"
 CORE="${OUT}/wso2-agent-manager"
 PLATFORM="${OUT}/wso2-amp-platform-resources-extension"
-# The build templates OpenRiti's getting-started resources also define.
+# The build templates OpenChoreo's getting-started resources also define.
 TEMPLATES="checkout-source publish-image containerfile-build gcp-buildpacks-build ballerina-buildpack-build"
 
 for tool in helm kubectl python3; do
@@ -63,7 +63,7 @@ object_state() {  # resource [namespace]
   if [ "${out}" = "amp-platform-resources/${DEFAULT_NS}" ]; then echo amp; else echo other; fi
 }
 
-echo "Adapting the charts for OpenRiti namespace '${DEFAULT_NS}':"
+echo "Adapting the charts for OpenChoreo namespace '${DEFAULT_NS}':"
 CORE="${CORE}" PLATFORM="${PLATFORM}" DEFAULT_NS="${DEFAULT_NS}" TEMPLATES="${TEMPLATES}" python3 - <<'EOF'
 import glob, os, re, sys
 
@@ -81,11 +81,11 @@ def edit(path, old, new, count=1, regex=False):
         sys.exit(f"❌ {path}: expected {count} match(es) for {old!r}, found {n}; the chart changed")
     open(path, "w").write(result)
 
-# The service reads its OpenRiti namespace from OPEN_CHOREO_DEFAULT_NAMESPACE,
+# The service reads its OpenChoreo namespace from OPEN_CHOREO_DEFAULT_NAMESPACE,
 # default "default"; the chart neither sets it nor accepts extra variables.
 edit(f"{core}/templates/agent-manager-service/configmap.yaml",
      r"^(\s*)(OPEN_CHOREO_BASE_URL: .*)$", r"\1\2" + "\n" + r"\1OPEN_CHOREO_DEFAULT_NAMESPACE: " + f'"{ns}"', regex=True)
-print(f"  Agent Manager API: OpenRiti namespace {ns}")
+print(f"  Agent Manager API: OpenChoreo namespace {ns}")
 
 # Two templates hard-code `default`; the others use openchoreoNamespace.
 for name in ("environment.yaml", "deployment-pipeline.yaml"):
@@ -116,27 +116,27 @@ if defined != len(templates) or refs == 0:
 print(f"  Build templates: renamed to amp-{', amp-'.join(templates)} ({refs} references)")
 EOF
 
-state="$(object_state clustertrait.openriti.dev/horizontal-pod-autoscaler)" || abort
+state="$(object_state clustertrait.openchoreo.dev/horizontal-pod-autoscaler)" || abort
 if [ "${state}" = other ]; then
   # Agent Manager v1.0.0 never uses this trait: its agent component type
   # creates its own HorizontalPodAutoscaler.
   rm "${PLATFORM}/templates/component-traits/hpa-trait.yaml"
   info "ClusterTrait horizontal-pod-autoscaler: left out; the existing one is kept"
 fi
-state="$(object_state environment.openriti.dev/default "${DEFAULT_NS}")" || abort
+state="$(object_state environment.openchoreo.dev/default "${DEFAULT_NS}")" || abort
 if [ "${state}" = other ]; then
   rm "${PLATFORM}/templates/environment.yaml"
   info "Environment default: left out; Agent Manager uses the existing one"
 fi
-# OpenRiti's getting-started resources include a default Project and
+# OpenChoreo's getting-started resources include a default Project and
 # DeploymentPipeline. Agent Manager's agents then go into that project and follow
 # that pipeline, starting at its first environment.
-state="$(object_state project.openriti.dev/default "${DEFAULT_NS}")" || abort
+state="$(object_state project.openchoreo.dev/default "${DEFAULT_NS}")" || abort
 if [ "${state}" = other ]; then
   rm "${PLATFORM}/templates/project.yaml"
   info "Project default: left out; Agent Manager uses the existing one"
 fi
-state="$(object_state deploymentpipeline.openriti.dev/default "${DEFAULT_NS}")" || abort
+state="$(object_state deploymentpipeline.openchoreo.dev/default "${DEFAULT_NS}")" || abort
 if [ "${state}" = other ]; then
   rm "${PLATFORM}/templates/deployment-pipeline.yaml"
   info "DeploymentPipeline default: left out; Agent Manager uses the existing one"

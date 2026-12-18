@@ -21,4 +21,4 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cluster-agent-dataplane
-    namespace: openriti-data-plane
+    namespace: openchoreo-data-plane

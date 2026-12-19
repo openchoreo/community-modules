@@ -19,7 +19,8 @@
 # container's root filesystem with containerd and CRI-O, and a volume that
 # holds etc/profile at its own root is not taken for /etc/profile. A volume
 # mounted at one of these paths (a volume at /root/.ssh) is not covered for
-# them either.
+# them either. authorized_keys is matched by the end of its path, on any
+# filesystem.
 # Files are matched exactly and directories by prefix, so a path that only
 # starts with a file's name (/etc/profile-old) is not matched. The + and .tmp
 # names are the temporary copies that useradd, passwd and visudo write and
@@ -269,6 +270,51 @@ spec:
               args: [2]
               operator: Equal
               values: ["2035054128"]
+    # authorized_keys of any user moved into place, or moved away, which
+    # with RENAME_EXCHANGE puts another file in its place. Matched by name
+    # on any filesystem, so a home directory on a volume is covered too.
+    - call: security_inode_rename
+      syscall: false
+      args:
+        - {index: 1, type: dentry, label: source}
+        - {index: 3, type: dentry, label: target}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 3
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 3
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 1
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 1
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]
     # A hard link created at one of these paths.
     - call: security_inode_link
       syscall: false
@@ -390,6 +436,50 @@ spec:
               args: [2]
               operator: Equal
               values: ["2035054128"]
+    # A hard link created at an authorized_keys path of any user, or one to
+    # such a file from another path.
+    - call: security_inode_link
+      syscall: false
+      args:
+        - {index: 0, type: dentry, label: source}
+        - {index: 2, type: dentry, label: target}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 2
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 2
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]
     # A symlink created at one of these paths, for example /etc/ld.so.preload
     # pointing at a file the attacker controls. Opens through a symlink that
     # already exists are resolved, and the open above matches them.
@@ -452,3 +542,28 @@ spec:
               args: [2]
               operator: Equal
               values: ["2035054128"]
+    # A symlink created at an authorized_keys path of any user.
+    - call: security_inode_symlink
+      syscall: false
+      args:
+        - {index: 1, type: dentry, label: target}
+        - {index: 2, type: string, label: points_to}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: enforce
+          matchArgs:
+            - index: 1
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/tamper-guard: audit
+          matchArgs:
+            - index: 1
+              operator: Postfix
+              values: [/.ssh/authorized_keys, /.ssh/authorized_keys2]

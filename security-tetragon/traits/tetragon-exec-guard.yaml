@@ -4,7 +4,8 @@
 # tunnel and overlay clients, cryptocurrency miners, the dynamic loader run as
 # a program and binaries from /tmp, /var/tmp, /dev/shm or a memfd started in
 # the component's pods. Also the same files or a memfd mapped executable
-# without exec, and writes to /proc/<pid>/mem. Pods whose entrypoint script or
+# without exec, the READ_IMPLIES_EXEC personality that maps any readable file
+# executable, and writes to /proc/<pid>/mem. Pods whose entrypoint script or
 # exec probes run a shell need audit, or an entrypoint that starts the
 # application directly.
 #

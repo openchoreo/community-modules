@@ -500,6 +500,32 @@ spec:
             - {index: 0, args: [3], operator: NotEqual, values: ["memfd:doublemapper"]}
             - {index: 2, args: [1], operator: Mask, values: ["4"]}
 
+    # READ_IMPLIES_EXEC (0x0400000) turned on with personality(). The kernel
+    # then maps any readable file executable, so a memfd mapped read only
+    # would run code without the execute bit the rules above look for.
+    # 0xffffffff only reads the current personality.
+    - call: sys_personality
+      syscall: true
+      args:
+        - {index: 0, type: uint32, label: persona}
+      selectors:
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: enforce
+          matchArgs:
+            - {index: 0, operator: Mask, values: ["4194304"]}
+            - {index: 0, operator: NotEqual, values: ["4294967295"]}
+          matchActions:
+            - action: Sigkill
+        - matchWorkloads:
+            podSelector:
+              matchLabels:
+                tetragon.openchoreo.dev/exec-guard: audit
+          matchArgs:
+            - {index: 0, operator: Mask, values: ["4194304"]}
+            - {index: 0, operator: NotEqual, values: ["4294967295"]}
+
     # A process opening its own or another's memory for writing, to patch code
     # in place. Reads are left out. Mask 2 is FMODE_WRITE.
     - call: security_file_open

@@ -15,8 +15,11 @@
 # The path is the one the kernel resolved for the open, and the mode is the
 # file's open mode, so a write through a symlink or an O_RDWR open matches.
 # For renames and links the path runs from the root of the file's own
-# filesystem, which in a container is its root. A path on a volume mounted
-# elsewhere (a volume at /root/.ssh) does not start with these names there.
+# filesystem, not the container's. So they are matched only on overlayfs, the
+# container's root filesystem with containerd and CRI-O, and a volume that
+# holds etc/profile at its own root is not taken for /etc/profile. A volume
+# mounted at one of these paths (a volume at /root/.ssh) is not covered for
+# them either.
 # Files are matched exactly and directories by prefix, so a path that only
 # starts with a file's name (/etc/profile-old) is not matched. The + and .tmp
 # names are the temporary copies that useradd, passwd and visudo write and
@@ -151,6 +154,7 @@ spec:
       args:
         - {index: 1, type: dentry, label: source}
         - {index: 3, type: dentry, label: target}
+        - {index: 3, type: uint64, resolve: d_sb.s_magic, label: fsmagic}
       selectors:
         - matchWorkloads:
             podSelector:
@@ -160,6 +164,10 @@ spec:
             - index: 3
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 3
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -170,6 +178,10 @@ spec:
             - index: 3
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 3
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
         - matchWorkloads:
             podSelector:
               matchLabels:
@@ -178,6 +190,10 @@ spec:
             - index: 3
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 3
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -188,6 +204,10 @@ spec:
             - index: 3
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 3
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
     # One of these files moved away, which with RENAME_EXCHANGE puts another
     # file in its place.
     - call: security_inode_rename
@@ -195,6 +215,7 @@ spec:
       args:
         - {index: 1, type: dentry, label: source}
         - {index: 3, type: dentry, label: target}
+        - {index: 3, type: uint64, resolve: d_sb.s_magic, label: fsmagic}
       selectors:
         - matchWorkloads:
             podSelector:
@@ -204,6 +225,10 @@ spec:
             - index: 1
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 3
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -214,6 +239,10 @@ spec:
             - index: 1
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 3
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
         - matchWorkloads:
             podSelector:
               matchLabels:
@@ -222,6 +251,10 @@ spec:
             - index: 1
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 3
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -232,12 +265,17 @@ spec:
             - index: 1
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 3
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
     # A hard link created at one of these paths.
     - call: security_inode_link
       syscall: false
       args:
         - {index: 0, type: dentry, label: source}
         - {index: 2, type: dentry, label: target}
+        - {index: 2, type: uint64, resolve: d_sb.s_magic, label: fsmagic}
       selectors:
         - matchWorkloads:
             podSelector:
@@ -247,6 +285,10 @@ spec:
             - index: 2
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 2
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -257,6 +299,10 @@ spec:
             - index: 2
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 2
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
         - matchWorkloads:
             podSelector:
               matchLabels:
@@ -265,6 +311,10 @@ spec:
             - index: 2
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 2
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -275,6 +325,10 @@ spec:
             - index: 2
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 2
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
     # A hard link to one of these files from another path. A write through
     # that path opens the link, not the file, so the open above misses it.
     - call: security_inode_link
@@ -282,6 +336,7 @@ spec:
       args:
         - {index: 0, type: dentry, label: source}
         - {index: 2, type: dentry, label: target}
+        - {index: 2, type: uint64, resolve: d_sb.s_magic, label: fsmagic}
       selectors:
         - matchWorkloads:
             podSelector:
@@ -291,6 +346,10 @@ spec:
             - index: 0
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 2
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -301,6 +360,10 @@ spec:
             - index: 0
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 2
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
         - matchWorkloads:
             podSelector:
               matchLabels:
@@ -309,6 +372,10 @@ spec:
             - index: 0
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 2
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -319,6 +386,10 @@ spec:
             - index: 0
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 2
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
     # A symlink created at one of these paths, for example /etc/ld.so.preload
     # pointing at a file the attacker controls. Opens through a symlink that
     # already exists are resolved, and the open above matches them.
@@ -327,6 +398,7 @@ spec:
       args:
         - {index: 1, type: dentry, label: target}
         - {index: 2, type: string, label: points_to}
+        - {index: 1, type: uint64, resolve: d_sb.s_magic, label: fsmagic}
       selectors:
         - matchWorkloads:
             podSelector:
@@ -336,6 +408,10 @@ spec:
             - index: 1
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 1
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -346,6 +422,10 @@ spec:
             - index: 1
               operator: Equal
               values: [/etc/ld.so.preload, /etc/ld.so.conf, /etc/passwd, /etc/passwd+, /etc/shadow, /etc/shadow+, /etc/group, /etc/group+, /etc/gshadow, /etc/gshadow+, /etc/sudoers, /etc/sudoers.tmp, /etc/crontab, /etc/profile, /etc/bash.bashrc, /root/.bashrc, /root/.profile]
+            - index: 1
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
         - matchWorkloads:
             podSelector:
               matchLabels:
@@ -354,6 +434,10 @@ spec:
             - index: 1
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 1
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]
           matchActions:
             - action: Sigkill
         - matchWorkloads:
@@ -364,3 +448,7 @@ spec:
             - index: 1
               operator: Prefix
               values: [/etc/ld.so.conf.d/, /etc/sudoers.d/, /etc/pam.d/, /etc/security/, /etc/cron., /var/spool/cron/, /etc/profile.d/, /root/.ssh/]
+            - index: 1
+              args: [2]
+              operator: Equal
+              values: ["2035054128"]

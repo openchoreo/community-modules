@@ -388,7 +388,7 @@ spec:
     # with "memfd:", and by its mount, which is the kernel's internal one
     # (MNT_INTERNAL, 0x4000). A file on a tmpfs volume with the same name is
     # not on that mount. .NET maps its JIT code from a memfd named
-    # doublemapper thousands of times, so that name is left out.
+    # doublemapper thousands of times, so that exact name is left out.
     - call: security_mmap_file
       syscall: false
       args:
@@ -427,7 +427,7 @@ spec:
           matchArgs:
             - {index: 0, args: [2], operator: Mask, values: ["16384"]}
             - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
-            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 0, args: [3], operator: NotEqual, values: ["memfd:doublemapper"]}
             - {index: 1, args: [1], operator: Mask, values: ["4"]}
           matchActions:
             - action: Sigkill
@@ -442,7 +442,7 @@ spec:
           matchArgs:
             - {index: 0, args: [2], operator: Mask, values: ["16384"]}
             - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
-            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 0, args: [3], operator: NotEqual, values: ["memfd:doublemapper"]}
             - {index: 1, args: [1], operator: Mask, values: ["4"]}
 
     # The same, mapped writable first and made executable later. Anonymous
@@ -482,7 +482,7 @@ spec:
           matchArgs:
             - {index: 0, args: [2], operator: Mask, values: ["16384"]}
             - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
-            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 0, args: [3], operator: NotEqual, values: ["memfd:doublemapper"]}
             - {index: 2, args: [1], operator: Mask, values: ["4"]}
           matchActions:
             - action: Sigkill
@@ -497,7 +497,7 @@ spec:
           matchArgs:
             - {index: 0, args: [2], operator: Mask, values: ["16384"]}
             - {index: 0, args: [3], operator: Prefix, values: ["memfd:"]}
-            - {index: 0, args: [3], operator: NotPrefix, values: ["memfd:doublemapper"]}
+            - {index: 0, args: [3], operator: NotEqual, values: ["memfd:doublemapper"]}
             - {index: 2, args: [1], operator: Mask, values: ["4"]}
 
     # A process opening its own or another's memory for writing, to patch code

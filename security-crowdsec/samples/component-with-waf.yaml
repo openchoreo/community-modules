@@ -1,0 +1,21 @@
+# A service whose external endpoint is checked by the CrowdSec WAF.
+# The ComponentType must list crowdsec-waf in allowedTraits.
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: orders
+  namespace: default
+spec:
+  owner:
+    projectName: default
+  autoDeploy: true
+  componentType:
+    kind: ClusterComponentType
+    name: deployment/service
+  traits:
+    - kind: ClusterTrait
+      name: crowdsec-waf
+      instanceName: waf
+      parameters:
+        # Uploads of up to 512 KiB on this component.
+        maxBodyBytes: 524288

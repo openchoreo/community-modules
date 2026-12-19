@@ -1,0 +1,86 @@
+# Alerts for the WAF. Apply where Prometheus evaluates rules: with OpenChoreo's
+# metrics module that is the observability plane (data planes run a Prometheus agent
+# that only forwards). Needs the AppSec PodMonitor and the bouncer ServiceMonitor
+# (crowdsec-values.yaml, bouncer-values.yaml). Remote-written metrics usually carry a
+# cluster or plane label: add it to the "by" clauses to tell data planes apart. No
+# namespace is set: apply it with kubectl apply -n <namespace>.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: crowdsec-waf
+spec:
+  groups:
+    - name: crowdsec-waf
+      rules:
+        # The WAF fails open: when AppSec can't answer, the bouncer lets the request
+        # through uninspected and nothing else shows it. No "for": a fail-open that
+        # recovers within minutes still counts.
+        - alert: WafFailingOpen
+          expr: sum by (namespace) (increase(bouncer_waf_errors_total[10m])) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: The WAF lets requests through uninspected
+            description: >-
+              The bouncer couldn't get a verdict from CrowdSec AppSec (down, slow or
+              unreachable) and failed open. Check the crowdsec-appsec pods.
+        - alert: WafComponentDown
+          expr: up{job=~"crowdsec-envoy-bouncer|crowdsec/crowdsec-appsec"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.pod }} is down"
+            description: >-
+              With the bouncer down the gateway fails open, with AppSec down the
+              bouncer does: requests pass uninspected.
+        # up == 0 only covers targets that still exist: scaled to zero or gone, the
+        # series disappears. This compares each namespace (add your cluster or plane
+        # label) with its last day, so one data plane losing a component fires even
+        # while another is healthy. A component removed on purpose stops alerting
+        # after a day.
+        - alert: WafComponentMissing
+          expr: >-
+            group by (namespace, job) (max_over_time(up{job=~"crowdsec-envoy-bouncer|crowdsec/crowdsec-appsec"}[1d]))
+            unless group by (namespace, job) (up{job=~"crowdsec-envoy-bouncer|crowdsec/crowdsec-appsec"})
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No {{ $labels.job }} target is scraped"
+            description: >-
+              The WAF component has no running pods, or its monitor lost them.
+              Requests pass uninspected.
+        # The bouncer refreshes decisions every 10 seconds. Its connected gauge stays 1
+        # after the first sync even when LAPI goes away, so the sync age is what shows
+        # a lost stream.
+        - alert: WafDecisionStreamDown
+          expr: >-
+            time() - max by (namespace, pod) (bouncer_lapi_last_sync_timestamp_seconds) > 300
+            or max by (namespace, pod) (bouncer_lapi_stream_connected) == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} has lost the LAPI decision stream"
+            description: >-
+              Requests are still inspected, but new IP bans and blocklist updates
+              don't reach the bouncer. Check the crowdsec-lapi pod.
+        # Over 20% blocked and three times the week's share: steady scanning raises
+        # the baseline instead of firing every day.
+        - alert: WafBlockingMore
+          expr: >-
+            (sum by (namespace) (increase(bouncer_waf_requests_total{action="ban"}[30m]))
+            / sum by (namespace) (increase(bouncer_waf_requests_total[30m])))
+            > clamp_min(3 * sum by (namespace) (increase(bouncer_waf_requests_total{action="ban"}[7d]))
+            / sum by (namespace) (increase(bouncer_waf_requests_total[7d])), 0.2)
+            and sum by (namespace) (increase(bouncer_waf_requests_total[30m])) > 100
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The WAF blocks {{ $value | humanizePercentage }} of inspected requests
+            description: >-
+              A scan or a rule blocking real traffic. In the logs, waf.block lines from
+              CrowdSec LAPI that repeat one rule on a path that otherwise works point to
+              a false positive.
